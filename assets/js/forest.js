@@ -281,10 +281,6 @@
         sh.fragmentShader = 'varying float vFDist;\nvarying vec3 vFWorldPos;\n' +
           'uniform vec3 uSunDir;\nuniform vec3 uMoodTint;\n' + HASH_GLSL +
           sh.fragmentShader
-            .replace('#include <clipping_planes_fragment>',
-              '#include <clipping_planes_fragment>\n' +
-              ' if(fHash()>1.0-smoothstep(' + NEAR_IN.toFixed(1) + ',' +
-              NEAR_OUT.toFixed(1) + ',vFDist)) discard;\n')
             .replace('#include <map_fragment>',
               '#include <map_fragment>\n' +
               ' diffuseColor.rgb*=uMoodTint;\n' +
@@ -733,7 +729,7 @@
         ' float fKeep=smoothstep(' + NEAR_IN.toFixed(1) + ',' +
         NEAR_OUT.toFixed(1) + ',vFDist)' +
         '*smoothstep(uFarPx-1.6,uFarPx+1.6,vCrownPx);\n' +
-        ' if(fHash()>fKeep) discard;\n' +
+        ' if(fKeep<0.35) discard;\n' +
         ' vec4 fTex=texture2D(map,vImpUv);\n' +
         ' vec3 fN=texture2D(uNormalAtlas,vImpUv).rgb*2.0-1.0;\n' +
         ' vec3 fWorldN=normalize(vRight*fN.x+vec3(0.0,1.0,0.0)*fN.y' +
@@ -777,12 +773,10 @@
       'uniform vec3 uFogColor;\nuniform float uFogNear;\n' +
       'uniform float uFogFar;\nuniform float uFarPx;\n' +
       'varying vec3 vCol;\nvarying float vPx;\nvarying float vDist;\n' +
-      HASH_GLSL +
       'void main(){\n' +
       ' vec2 pc=gl_PointCoord-0.5;\n' +
       ' if(dot(pc,pc)>0.25) discard;\n' +
-      ' float keep=1.0-smoothstep(uFarPx-1.6,uFarPx+1.6,vPx);\n' +
-      ' if(fHash()>keep) discard;\n' +
+      ' if(vPx>uFarPx) discard;\n' +
       ' vec3 col=vCol*(1.08-gl_PointCoord.y*0.38);\n' +
       ' float fogK=smoothstep(uFogNear,uFogFar,vDist);\n' +
       ' col=mix(col,uFogColor,fogK*0.85);\n' +
@@ -842,6 +836,7 @@
     pGeo.computeBoundingSphere();
     var pts = new THREE.Points(pGeo, farMat);
     pts.name = 'forest-far-points-q' + q;
+    pts.visible = IS_DESKTOP;
     scene.add(pts);
     farMeshes.push(pts);
   }

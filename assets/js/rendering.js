@@ -163,9 +163,10 @@ try{
           'c.rgb=c.rgb*0.995+vec3(0.003,0.002,0.001);'+
           'c.rgb*=1.0-0.13*smoothstep(0.45,0.95,length(d));'+
           'float gr=fract(sin(dot(vUv*vec2(1234.5,987.6)+uTime*60.0,vec2(12.9898,78.233)))*43758.5453);'+
-          'c.rgb+=(gr-0.5)*uGrain;'+
+          'if(uGrain>0.0)c.rgb+=(gr-0.5)*uGrain;'+
           'gl_FragColor=c;}'
       });
+      if(!IS_DESKTOP)gradePass.uniforms.uGrain.value=0;
       composer.addPass(gradePass);
     }
     composer.addPass(new THREE.OutputPass());
@@ -178,7 +179,8 @@ var pPos=new Float32Array(PMAX*3),pVel=new Float32Array(PMAX*3),pLife=new Float3
 for(var pi=0;pi<PMAX;pi++){pPos[pi*3+1]=-100;}
 pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
 var points=new THREE.Points(pGeo,new THREE.PointsMaterial({
-  map:texPuff,color:0xd8c49a,size:0.34,transparent:true,opacity:0.55,depthWrite:false}));
+  map:texPuff,color:0xd8c49a,size:IS_DESKTOP?0.32:0.26,transparent:true,
+  opacity:IS_DESKTOP?0.34:0.20,depthWrite:false}));
 points.frustumCulled=false;scene.add(points);
 var pCursor=0;
 function spawnBurst(x,y,z,n,spread,up,color){

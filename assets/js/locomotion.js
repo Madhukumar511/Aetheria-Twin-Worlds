@@ -29,8 +29,8 @@ function gaitParams(speed,out){
      sprint 6.7 m/s takes 2.2 m steps at 3.0/sec, while foot
      travel relative to the pelvis stays inside what the leg can
      actually reach (~1.25 m), so IK never clamps mid-stride. */
-  var stepLen=clamp(0.46+0.26*speed,0.48,2.3);            /* m per step */
-  var stance=clamp(0.64-0.04*speed-0.002*speed*speed,0.24,0.62);
+  var stepLen=clamp(0.42+0.20*speed,0.44,1.95);            /* m per step */
+  var stance=clamp(0.64-0.036*speed-0.002*speed*speed,0.26,0.62);
   var travel=stance*2*stepLen;                            /* foot travel rel. pelvis in stance */
   var frontFrac=lerp(0.38,0.42,sstep(2,6.7,speed));
   out=out||{};
@@ -204,8 +204,9 @@ function locoStrike(side,footX,footZ,footY,speed){
   /* heel strike thud + toe scuff, surface dependent */
   noiseBurst(0.09,onPath?210:150,0.028+run*0.04+LOCO.plantBoost*0.03);
   noiseBurst(0.13,onPath?640:420,0.016+run*0.022);
-  var dustN=Math.round(2+run*6+LOCO.plantBoost*8);
-  if(dustN>0)spawnBurst(footX,footY+0.05,footZ,dustN,0.5+run*0.5,0.55+run*0.5,0xd8c49a);
+  var dustN=(!IS_DESKTOP&&run<0.35&&LOCO.plantBoost<0.2)?0
+    :Math.round((IS_DESKTOP?2:1)*run*3+LOCO.plantBoost*4);
+  if(dustN>0)spawnBurst(footX,footY+0.05,footZ,dustN,0.4+run*0.35,0.42+run*0.35,0xd8c49a);
   LOCO.plantBoost*=0.35;
 }
 /* Advance phase by distance, update weights/springs. Called every

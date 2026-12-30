@@ -147,7 +147,7 @@ function drivePhysics(dt){
   /* yaw from bicycle-ish model; handbrake + steering = drift rotation */
   var yawRate=0;
   if(Math.abs(vFwd)>0.15){
-    yawRate=carState.steer*clamp(vFwd,-14,20)*0.148*(handbrake?1.85:1);
+    yawRate=-carState.steer*clamp(vFwd,-14,20)*0.148*(handbrake?1.85:1);
     P.facing+=yawRate*dt;
   }
   carState.ry=P.facing;
@@ -277,7 +277,7 @@ function horsePhysics(dt){
   var spd=Math.abs(horseCtrl.speed);
   var turnRate=lerp(1.7,0.6,clamp(spd/15.6,0,1))*(spd<0.35?0.62:1);
   if(horseCtrl.speed<-0.1)turnRate*=-0.65;
-  P.facing+=turnIn*turnRate*dt;
+  P.facing-=turnIn*turnRate*dt;
   horseCtrl.turn=damp(horseCtrl.turn,turnIn,8,dt);
   horseCtrl.headTurn=damp(horseCtrl.headTurn,turnIn*0.62,6.5,dt);
   horseLean=damp(horseLean,-turnIn*clamp(spd/12.5,0,1)*0.3,5.5,dt);

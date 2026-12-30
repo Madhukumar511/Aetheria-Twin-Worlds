@@ -657,16 +657,20 @@ var herd=[];
       if(ms.position.x>190)ms.position.x=-190;
       ms.material.opacity=(0.05+0.11*(1-dayFactor))*(0.75+Math.sin(t*0.21+ms.position.z)*0.25);
     });
-    var arr=pGeo2.attributes.position.array;
-    for(var k=0;k<N;k++){
-      arr[k*3]=pBase[k*3]+Math.sin(t*0.32+k*1.7)*1.6;
-      arr[k*3+1]=pBase[k*3+1]+Math.sin(t*0.85+k*2.3)*0.42;
-      arr[k*3+2]=pBase[k*3+2]+Math.cos(t*0.27+k)*1.6;
+    var nightK=Math.max(0,1-dayFactor*1.45);
+    motes.visible=nightK>0.03;
+    if(motes.visible){
+      var arr=pGeo2.attributes.position.array;
+      for(var k=0;k<N;k++){
+        arr[k*3]=pBase[k*3]+Math.sin(t*0.32+k*1.7)*1.6;
+        arr[k*3+1]=pBase[k*3+1]+Math.sin(t*0.85+k*2.3)*0.42;
+        arr[k*3+2]=pBase[k*3+2]+Math.cos(t*0.27+k)*1.6;
+      }
+      pGeo2.attributes.position.needsUpdate=true;
+      pMat.color.copy(goldC).lerp(fireC,1-dayFactor);
+      pMat.opacity=nightK*0.65;
+      pMat.size=0.18;
     }
-    pGeo2.attributes.position.needsUpdate=true;
-    pMat.color.copy(goldC).lerp(fireC,1-dayFactor);
-    pMat.opacity=0.32*dayFactor+0.85*(1-dayFactor);
-    pMat.size=0.16+0.16*(1-dayFactor);
     auroras.forEach(function(r,i){
       r.material.opacity=(1-dayFactor)*(0.5-i*0.11);
       r.rotation.z=Math.sin(t*0.05+i*2)*0.045;

@@ -328,13 +328,14 @@ var leafPool=(function(){
   return{im:im,items:items,dummy:new THREE.Object3D()};
 })();
 var pollenPool=(function(){
-  var N=IS_DESKTOP?420:160;
-  var pos=new Float32Array(N*3),items=[];
+  var N=IS_DESKTOP?180:0;
+  var pos=new Float32Array(Math.max(1,N)*3),items=[];
   for(var i=0;i<N;i++)items.push({x:rr(-34,34),y:rr(0.3,5.5),z:rr(-34,34),ph:rr(0,9)});
   var geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
   var pts=new THREE.Points(geo,new THREE.PointsMaterial({map:texPuff,
-    color:0xffe9b8,size:0.14,transparent:true,opacity:0.5,depthWrite:false}));
+    color:0xffe9b8,size:0.12,transparent:true,opacity:0.22,depthWrite:false}));
+  pts.visible=N>0;
   pts.frustumCulled=false;scene.add(pts);
   return{pts:pts,items:items,pos:pos};
 })();
@@ -382,17 +383,19 @@ function updateLivingWorld(dt,t){
   lp.im.visible=dayFactor>0.12;
   /* pollen / dust motes drifting in the light */
   var pp=pollenPool;
-  for(var j=0;j<pp.items.length;j++){
-    var M=pp.items[j];
-    M.x+=dt*(0.4+Math.sin(t*0.6+M.ph)*0.35);
-    M.y+=Math.sin(t*0.9+M.ph*2)*dt*0.22;
-    if(M.x>36)M.x=-36;
-    pp.pos[j*3]=P.pos.x+M.x;
-    pp.pos[j*3+1]=P.pos.y+M.y;
-    pp.pos[j*3+2]=P.pos.z+M.z;
+  if(pp.items.length){
+    for(var j=0;j<pp.items.length;j++){
+      var M=pp.items[j];
+      M.x+=dt*(0.4+Math.sin(t*0.6+M.ph)*0.35);
+      M.y+=Math.sin(t*0.9+M.ph*2)*dt*0.22;
+      if(M.x>36)M.x=-36;
+      pp.pos[j*3]=P.pos.x+M.x;
+      pp.pos[j*3+1]=P.pos.y+M.y;
+      pp.pos[j*3+2]=P.pos.z+M.z;
+    }
+    pp.pts.geometry.attributes.position.needsUpdate=true;
+    pp.pts.material.opacity=0.22*dayFactor;
   }
-  pp.pts.geometry.attributes.position.needsUpdate=true;
-  pp.pts.material.opacity=0.5*dayFactor;
   /* tire smoke lifecycle */
   tireSmoke.pool.forEach(function(p){
     if(p.life<=0)return;

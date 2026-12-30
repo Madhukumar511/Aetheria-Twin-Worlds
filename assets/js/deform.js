@@ -150,8 +150,8 @@ var DEFORM_WADE=[
  ' float legPhi2=side>0.0?uLegL:uLegR;',
  ' float wPanel=wBody*dSS(-0.34,-0.16,p0.y)*dSR(0.03,-0.08,p0.y)*dSS(0.015,0.09,abs(p0.z-zc));',
  ' vec3 hipP2=vec3(0.0,-0.02,side>0.0?0.10:-0.07);',
- ' p=mix(p,hipP2+dRotZ(p-hipP2,legPhi2*0.42),wPanel);',
- ' n=mix(n,dRotZ(n,legPhi2*0.42),wPanel);',
+ ' p=mix(p,hipP2+dRotZ(p-hipP2,legPhi2*0.26),wPanel);',
+ ' n=mix(n,dRotZ(n,legPhi2*0.26),wPanel);',
  /* arms: true LBS elbow -> shoulder on measured Wade arm pivots;
     torso & coat skirt stay locked (0.00% ribcage vertices pulled >3cm) */
  ' if(wArm>0.002){',
@@ -615,14 +615,13 @@ function updateDeform(dt){
     deformState.coatSwayV+=((swayTarget-deformState.coatSway)*32
       -deformState.coatSwayV*6.4)*dt;
     deformState.coatSway+=deformState.coatSwayV*dt;
-    /* arms: smooth athletic swing + natural runner elbow bend */
-    var runBend=sstep(0.15,0.85,speedN)*0.42;
-    jointU(u,'uArmL',-player.armL.sh.rotation.x*0.86,-0.58,0.95,38,16,dt);
-    jointU(u,'uArmR',-player.armR.sh.rotation.x*0.86,-0.58,0.95,38,16,dt);
-    jointU(u,'uElbL',-player.armL.el.rotation.x*0.85+runBend,-0.08,1.52,42,18,dt);
-    jointU(u,'uElbR',-player.armR.el.rotation.x*0.85+runBend,-0.08,1.52,42,18,dt);
-    jointU(u,'uArmZL',-player.armL.sh.rotation.z*0.58,-0.18,0.44,34,12,dt);
-    jointU(u,'uArmZR',player.armR.sh.rotation.z*0.58,-0.18,0.44,34,12,dt);
+    /* arms: smooth athletic swing without double-bending elbows */
+    jointU(u,'uArmL',-player.armL.sh.rotation.x*0.82,-0.58,0.92,38,16,dt);
+    jointU(u,'uArmR',-player.armR.sh.rotation.x*0.82,-0.58,0.92,38,16,dt);
+    jointU(u,'uElbL',-player.armL.el.rotation.x*0.82,-0.08,1.35,40,18,dt);
+    jointU(u,'uElbR',-player.armR.el.rotation.x*0.82,-0.08,1.35,40,18,dt);
+    jointU(u,'uArmZL',-player.armL.sh.rotation.z*0.56,-0.18,0.42,34,12,dt);
+    jointU(u,'uArmZR',player.armR.sh.rotation.z*0.56,-0.18,0.42,34,12,dt);
     /* stamina/sprint-coupled exertion drives faster, deeper chest heave
        and subtle shoulder rise after sprinting or combat */
     if(deformState.exertion===undefined){deformState.exertion=0;deformState.breathPh=0;deformState.lookYaw=0;deformState.lookPitch=0;}

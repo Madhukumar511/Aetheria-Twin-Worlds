@@ -185,7 +185,7 @@ function animateWorld(dt){
     window.__carAO.scale.set(1,1,1.9);
   }
   carWheels.forEach(function(w){w.rotation.x=carState.wheelSpin;});
-  carSteerWheels.forEach(function(w){w.rotation.y=carState.steer*0.52;});
+  carSteerWheels.forEach(function(w){w.rotation.y=-carState.steer*0.52;});
   /* GT rig: per-wheel suspension travel from ground under each
      corner + bounce spring; body lean/dive already in carDyn
      pitch/roll springs (physics.js). Doors/hood swing on their
@@ -250,10 +250,18 @@ function animateWorld(dt){
   });
   /* RDR2 / GTA pooled footprints & car tire skid/mud tracks */
   if(!window.__trackPool){
-    var TMAX=IS_DESKTOP?180:90;
+    var TMAX=IS_DESKTOP?180:72;
     var tGeo=new THREE.PlaneGeometry(0.28,0.52);tGeo.rotateX(-Math.PI/2);
-    var tMat=new THREE.MeshBasicMaterial({color:0x1b1712,transparent:true,opacity:0.34,
-      depthWrite:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5});
+    var tCan=document.createElement('canvas');tCan.width=64;tCan.height=64;
+    var tg=tCan.getContext('2d');
+    var tgr=tg.createRadialGradient(32,32,2,32,32,30);
+    tgr.addColorStop(0,'rgba(22,18,13,0.75)');
+    tgr.addColorStop(0.55,'rgba(22,18,13,0.32)');
+    tgr.addColorStop(1,'rgba(22,18,13,0)');
+    tg.fillStyle=tgr;tg.fillRect(0,0,64,64);
+    var tTex=new THREE.CanvasTexture(tCan);
+    var tMat=new THREE.MeshBasicMaterial({map:tTex,color:0x1b1712,transparent:true,opacity:0.22,
+      depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
     var tMesh=new THREE.InstancedMesh(tGeo,tMat,TMAX);
     tMesh.frustumCulled=false;
     var _td=new THREE.Object3D();_td.position.set(0,-999,0);_td.updateMatrix();
@@ -264,7 +272,7 @@ function animateWorld(dt){
   }
   var tp=window.__trackPool;
   function stampTrack(x,z,ry,sx,sz){
-    var y=groundAt(x,z)+0.045;
+    var y=groundAt(x,z)+0.025;
     if(y<(window.WATER_LEVEL!=null?window.WATER_LEVEL:-0.22)+0.05)return;
     tp.dummy.position.set(x,y,z);
     tp.dummy.rotation.set(0,ry,0);

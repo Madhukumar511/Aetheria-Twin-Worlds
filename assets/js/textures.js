@@ -4,8 +4,12 @@
    share one global scope; do not reorder. */
 /* ---------- procedural textures ---------- */
 function canvasTex(w,h,draw,rx,ry){
-  var c=document.createElement('canvas');c.width=w;c.height=h;
-  draw(c.getContext('2d'),w,h);
+  var mScale=(typeof IS_DESKTOP!=='undefined'&&!IS_DESKTOP&&w>=512)?0.5:1;
+  var cw=Math.max(64,Math.round(w*mScale)),ch=Math.max(64,Math.round(h*mScale));
+  var c=document.createElement('canvas');c.width=cw;c.height=ch;
+  var ctx=c.getContext('2d');
+  if(mScale!==1)ctx.scale(mScale,mScale);
+  draw(ctx,w,h);
   var t=new THREE.CanvasTexture(c);
   t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||1);
   t.anisotropy=MAX_ANISO;t.colorSpace=THREE.SRGBColorSpace;
@@ -25,8 +29,10 @@ var texMeadow=imageTex(__texImgs.meadow,1,1),
     texOakPhoto=imageTex(__texImgs.oakLeaves,3.6,3.6),
     texFacadePhoto=imageTex(__texImgs.cityFacade,1,1);
 function speckle(g,w,h,n,cols,smin,smax){
-  for(var i=0;i<n;i++){g.fillStyle=cols[Math.floor(rnd()*cols.length)];
-    g.globalAlpha=rr(0.25,0.9);var s=rr(smin,smax);
+  var cnt=(typeof IS_DESKTOP!=='undefined'&&!IS_DESKTOP)?Math.max(60,Math.round(n*0.28)):n;
+  var szMul=(typeof IS_DESKTOP!=='undefined'&&!IS_DESKTOP)?1.8:1;
+  for(var i=0;i<cnt;i++){g.fillStyle=cols[Math.floor(rnd()*cols.length)];
+    g.globalAlpha=rr(0.25,0.85);var s=rr(smin,smax)*szMul;
     g.fillRect(rnd()*w,rnd()*h,s,s*rr(0.5,1.6));}
   g.globalAlpha=1;
 }
@@ -216,12 +222,13 @@ var texGrassBlade=canvasTex(128,128,function(g,w,h){
     g.quadraticCurveTo(x+1.5,h*0.55,x+3.2,h);g.closePath();g.fill();}
 });
 texGrassBlade.wrapS=texGrassBlade.wrapT=THREE.ClampToEdgeWrapping;
-var texPuff=canvasTex(256,256,function(g,w,h){
+var texPuff=canvasTex(128,128,function(g,w,h){
   g.clearRect(0,0,w,h);
-  for(var i=0;i<26;i++){var x=rr(50,206),y=rr(86,170),r=rr(24,58);
-    var gr=g.createRadialGradient(x,y,0,x,y,r);
-    gr.addColorStop(0,'rgba(255,255,255,.55)');gr.addColorStop(1,'rgba(255,255,255,0)');
-    g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();}
+  var gr=g.createRadialGradient(w*0.5,h*0.5,0,w*0.5,h*0.5,w*0.48);
+  gr.addColorStop(0,'rgba(255,255,255,0.65)');
+  gr.addColorStop(0.45,'rgba(255,255,255,0.28)');
+  gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gr;g.beginPath();g.arc(w*0.5,h*0.5,w*0.48,0,7);g.fill();
 });
 texPuff.wrapS=texPuff.wrapT=THREE.ClampToEdgeWrapping;
 /* sun glare + core: depth-tested so terrain/houses block them,
