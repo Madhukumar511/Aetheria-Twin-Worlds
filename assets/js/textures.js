@@ -4,7 +4,7 @@
    share one global scope; do not reorder. */
 /* ---------- procedural textures ---------- */
 function canvasTex(w,h,draw,rx,ry){
-  var mScale=(typeof IS_DESKTOP!=='undefined'&&!IS_DESKTOP&&w>=512)?0.5:1;
+  var mScale=(typeof SOFTWARE_GL!=='undefined'&&SOFTWARE_GL&&w>=512)?0.5:1;
   var cw=Math.max(64,Math.round(w*mScale)),ch=Math.max(64,Math.round(h*mScale));
   var c=document.createElement('canvas');c.width=cw;c.height=ch;
   var ctx=c.getContext('2d');
@@ -29,8 +29,8 @@ var texMeadow=imageTex(__texImgs.meadow,1,1),
     texOakPhoto=imageTex(__texImgs.oakLeaves,3.6,3.6),
     texFacadePhoto=imageTex(__texImgs.cityFacade,1,1);
 function speckle(g,w,h,n,cols,smin,smax){
-  var cnt=(typeof IS_DESKTOP!=='undefined'&&!IS_DESKTOP)?Math.max(60,Math.round(n*0.28)):n;
-  var szMul=(typeof IS_DESKTOP!=='undefined'&&!IS_DESKTOP)?1.8:1;
+  var cnt=(typeof IS_DESKTOP!=='undefined'&&!IS_DESKTOP)?Math.max(120,Math.round(n*0.48)):n;
+  var szMul=(typeof IS_DESKTOP!=='undefined'&&!IS_DESKTOP)?1.25:1;
   for(var i=0;i<cnt;i++){g.fillStyle=cols[Math.floor(rnd()*cols.length)];
     g.globalAlpha=rr(0.25,0.85);var s=rr(smin,smax)*szMul;
     g.fillRect(rnd()*w,rnd()*h,s,s*rr(0.5,1.6));}

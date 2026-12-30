@@ -17,8 +17,8 @@
 (function () {
   'use strict';
 
-  var SIZE = SOFTWARE_GL ? 96 : (IS_DESKTOP ? 320 : 128);
-  var DETAIL_SIZE = SOFTWARE_GL ? 96 : (IS_DESKTOP ? 256 : 96);
+  var SIZE = SOFTWARE_GL ? 96 : (IS_DESKTOP ? 320 : 256);
+  var DETAIL_SIZE = SOFTWARE_GL ? 96 : (IS_DESKTOP ? 256 : 192);
 
   /* ---------- tileable value noise / fbm / cellular ---------- */
   function hashI(ix, iy, seed) {

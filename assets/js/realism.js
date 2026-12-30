@@ -311,17 +311,17 @@ function updateCloths(dt){
    high everywhere at RTX-3050-friendly cost (a few hundred sprites
    and two Points clouds, no per-frame allocation). */
 var leafPool=(function(){
-  var N=IS_DESKTOP?260:110;
-  var geo=new THREE.PlaneGeometry(0.16,0.11);
+  var N=IS_DESKTOP?180:48;
+  var geo=new THREE.PlaneGeometry(0.14,0.09);
   var mat=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,
-    transparent:true,opacity:0.92});
+    transparent:true,opacity:0.72});
   var im=new THREE.InstancedMesh(geo,mat,N);
   im.frustumCulled=false;im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   var items=[],col=new THREE.Color();
   for(var i=0;i<N;i++){
     items.push({x:rr(-40,40),y:rr(0,9),z:rr(-40,40),ph:rr(0,9),
       fall:rr(0.35,0.8),spin:rr(1.5,4)});
-    col.setHSL(rr(0.05,0.32),rr(0.45,0.75),rr(0.32,0.52));
+    col.setHSL(rr(0.10,0.28),rr(0.38,0.62),rr(0.32,0.48));
     im.setColorAt(i,col);
   }
   scene.add(im);

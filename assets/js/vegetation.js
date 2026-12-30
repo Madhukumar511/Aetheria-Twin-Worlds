@@ -560,8 +560,8 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
   })();
 
   /* grass — two crossed alpha planes per tuft, wind in shader */
-  var grassMat=new THREE.MeshStandardMaterial({map:texGrassBlade,alphaTest:0.42,side:THREE.DoubleSide,roughness:0.95});
-  grassMat.envMapIntensity=0.06;
+  var grassMat=new THREE.MeshStandardMaterial({map:texGrassBlade,alphaTest:0.38,side:THREE.DoubleSide,roughness:0.86});
+  grassMat.envMapIntensity=0.28;
   var grassUniform={value:0};
   grassMat.onBeforeCompile=function(sh){
     sh.uniforms.uTime=grassUniform;
@@ -583,9 +583,13 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
     var gs=rr(0.75,1.5);
     tufts.push({p:new THREE.Vector3(gx,gh-0.03,gz),ry:rr(0,6.28),
       s:new THREE.Vector3(gs,gs*rr(0.8,1.35),gs),
-      c:tmpCol.setHSL(0.24+rnd()*0.05,rr(0.42,0.58),rr(0.3,0.46)).clone()});
+      c:tmpCol.setHSL(0.24+rnd()*0.05,rr(0.42,0.58),rr(0.40,0.54)).clone()});
   }
   var bladeGeo=new THREE.PlaneGeometry(0.95,0.85);bladeGeo.translate(0,0.4,0);
+  /* Upward normals prevent dark backlit grass bars from turning black */
+  var bna=bladeGeo.attributes.normal;
+  for(var bi=0;bi<bna.count;bi++)bna.setXYZ(bi,0,1,0);
+  bna.needsUpdate=true;
   window.__grassA=instanced(bladeGeo,grassMat,tufts,false,
     {maxDist:118,cell:55,grass:true});
   window.__grassB=instanced(bladeGeo,grassMat,tufts.map(function(t){

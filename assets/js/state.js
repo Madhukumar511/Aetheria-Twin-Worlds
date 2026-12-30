@@ -643,33 +643,35 @@ if(__hudBtn)__hudBtn.addEventListener('click',toggleMinimalHUD);
 /* Dynamic resolution starts at a scale the tier can hold and
    climbs only with measured headroom (animation.js). Starting
    at 2x supersampling was a guaranteed slow first minute. */
-var qualityMaxScale=SOFTWARE_GL?0.5:(IS_DESKTOP?1.25:1.0),
-    qualityFloor=SOFTWARE_GL?0.5:(IS_DESKTOP?0.8:0.72), /* protect 60 fps on both laptop and phone */
-    renderScale=SOFTWARE_GL?0.5:Math.min(devicePixelRatio||1,IS_DESKTOP?1.25:1.0);
+var qualityMaxScale=SOFTWARE_GL?0.5:(IS_DESKTOP?1.5:Math.min(devicePixelRatio||1,2.0)),
+    qualityFloor=SOFTWARE_GL?0.5:(IS_DESKTOP?0.9:1.0),
+    renderScale=SOFTWARE_GL?0.5:Math.min(devicePixelRatio||1,IS_DESKTOP?1.35:1.5);
 function applyQuality(q){
-  /* PC is the peak target (supersampling, 2048 shadows, full grass);
-     phone/APK presets stay at crisp native MSAA so GPU stays fast. */
-  if(q==='ultra'){renderTier.shadowScale=0.85;renderTier.mist=true;renderTier.ao=true;
-    qualityMaxScale=IS_DESKTOP?2.25:1.2;qualityFloor=IS_DESKTOP?1.5:0.85;
-    renderScale=IS_DESKTOP?2.25:Math.min(devicePixelRatio||1,1.2);
-    setShadow(IS_DESKTOP?2048:1024);setGrass(IS_DESKTOP?1:0.75);useBloom=IS_DESKTOP;motionBlurOn=IS_DESKTOP;}
-  if(q==='high'){renderTier.shadowScale=IS_DESKTOP?1:0.85;renderTier.mist=true;renderTier.ao=true;
-    qualityMaxScale=IS_DESKTOP?1.25:1.0;qualityFloor=IS_DESKTOP?0.8:0.78;
-    renderScale=IS_DESKTOP?Math.min(devicePixelRatio||1,1.15)
-      :Math.min(devicePixelRatio||1,1.0);
-    setShadow(IS_DESKTOP?2048:1024);setGrass(IS_DESKTOP?1:0.55);
+  /* Sharp native-ish resolution on real GPUs: draw-call/shadow cuts
+     already gave phones headroom, so keep text/edges razor sharp. */
+  if(q==='ultra'){renderTier.shadowScale=0.8;renderTier.mist=true;renderTier.ao=true;
+    qualityMaxScale=IS_DESKTOP?2.25:Math.min(devicePixelRatio||1,2.25);
+    qualityFloor=IS_DESKTOP?1.5:1.4;
+    renderScale=IS_DESKTOP?2.25:Math.min(devicePixelRatio||1,2.0);
+    setShadow(2048);setGrass(IS_DESKTOP?1:0.85);useBloom=IS_DESKTOP;motionBlurOn=IS_DESKTOP;}
+  if(q==='high'){renderTier.shadowScale=IS_DESKTOP?0.95:0.82;renderTier.mist=true;renderTier.ao=true;
+    qualityMaxScale=IS_DESKTOP?1.5:Math.min(devicePixelRatio||1,2.0);
+    qualityFloor=IS_DESKTOP?0.95:1.15;
+    renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.35:1.75);
+    setShadow(IS_DESKTOP?2048:1536);setGrass(IS_DESKTOP?1:0.65);
     useBloom=IS_DESKTOP;motionBlurOn=false;}
-  if(q==='med'){renderTier.shadowScale=IS_DESKTOP?1.15:0.9;renderTier.mist=true;renderTier.ao=true;
-    qualityMaxScale=IS_DESKTOP?1.1:1.0;qualityFloor=IS_DESKTOP?0.75:0.72;
-    renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.1:0.9);
-    setShadow(IS_DESKTOP?1536:512);setGrass(0.45);useBloom=IS_DESKTOP;motionBlurOn=false;}
+  if(q==='med'){renderTier.shadowScale=IS_DESKTOP?1.1:0.9;renderTier.mist=true;renderTier.ao=true;
+    qualityMaxScale=IS_DESKTOP?1.2:1.25;qualityFloor=IS_DESKTOP?0.85:0.9;
+    renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.15:1.15);
+    setShadow(IS_DESKTOP?1536:1024);setGrass(0.45);useBloom=IS_DESKTOP;motionBlurOn=false;}
   if(q==='low'){renderTier.shadowScale=IS_DESKTOP?1.35:1.0;renderTier.mist=false;renderTier.ao=false;
-    qualityMaxScale=1.0;qualityFloor=0.68;renderScale=IS_DESKTOP?1:0.78;
-    setShadow(512);setGrass(0.2);useBloom=false;motionBlurOn=false;}
-  if(q==='auto'){renderTier.shadowScale=IS_DESKTOP?1:0.82;renderTier.mist=IS_DESKTOP;renderTier.ao=true;
-    qualityMaxScale=IS_DESKTOP?1.25:1.0;qualityFloor=IS_DESKTOP?0.8:0.65;
-    renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.15:0.85);
-    setShadow(IS_DESKTOP?2048:768);setGrass(IS_DESKTOP?1:0.35);
+    qualityMaxScale=1.0;qualityFloor=0.78;renderScale=IS_DESKTOP?1:0.85;
+    setShadow(512);setGrass(0.25);useBloom=false;motionBlurOn=false;}
+  if(q==='auto'){renderTier.shadowScale=IS_DESKTOP?0.95:0.8;renderTier.mist=IS_DESKTOP;renderTier.ao=true;
+    qualityMaxScale=IS_DESKTOP?1.5:Math.min(devicePixelRatio||1,2.0);
+    qualityFloor=IS_DESKTOP?0.9:1.0;
+    renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.35:1.5);
+    setShadow(IS_DESKTOP?2048:1536);setGrass(IS_DESKTOP?1:0.5);
     useBloom=IS_DESKTOP;motionBlurOn=false;}
   if(SOFTWARE_GL){renderScale=0.5;qualityMaxScale=0.5;qualityFloor=0.5;useBloom=false;}
   renderer.setPixelRatio(renderScale);

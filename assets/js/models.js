@@ -579,7 +579,7 @@ function releaseHeroGate(){
         'uShLiftL','uShLiftR','uHeadYaw','uHeadPitch','uHeadRoll',
         'uBreath','uCoat','uCoatSway','uSway','uMount']);
       var wrapped=wrapRealModel(glb,{kind:'wade',uniforms:wu,scale:1.82,
-        rotY:-Math.PI/2,yOff:0.91,env:0.42});
+        rotY:-Math.PI/2,yOff:0.91,env:0.65});
       if(!wrapped)return false;
       /* full-detail material: verify the baked colour/normal/ORM
          maps actually arrived, keep them at full anisotropy so
@@ -589,10 +589,10 @@ function releaseHeroGate(){
         if(wm.map){wm.map.colorSpace=THREE.SRGBColorSpace;
           wm.map.anisotropy=MAX_ANISO;}
         if(wm.normalMap){wm.normalMap.anisotropy=MAX_ANISO;
-          if(wm.normalScale)wm.normalScale.set(1,1);}
-        wm.roughness=Math.min(wm.roughness==null?1:wm.roughness,0.92);
+          if(wm.normalScale)wm.normalScale.set(1.25,1.25);}
+        wm.roughness=Math.min(wm.roughness==null?1:wm.roughness,0.82);
         wm.metalness=0;
-        if(wm.color)wm.color.setRGB(1,1,1);
+        if(wm.color)wm.color.setRGB(1.04,1.02,1.0);
       }
       window.__wadeModel={
         verts:wrapped.mesh.geometry.attributes.position.count,
