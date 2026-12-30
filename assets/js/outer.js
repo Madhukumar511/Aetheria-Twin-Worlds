@@ -152,7 +152,7 @@
           (i === points.length - 1 ? 1 : 2);
         [-width, 0, width].forEach(function (off, k) {
           var vx = p[0] - dz * off, vz = p[1] + dx * off;
-          positions.push(vx, heightAt(vx, vz) + 0.07 + (k === 1 ? 0.03 : 0), vz);
+          positions.push(vx, heightAt(vx, vz) + 0.16 + (k === 1 ? 0.04 : 0), vz);
           uvs.push(k / 2, dist / 11);
         });
         if (i > 0) {
@@ -171,7 +171,7 @@
     ribbon(ringPts, 4.6);
     districts.forEach(function (d) {
       var pts = [];
-      for (var r = 235; r <= d.dist0 + 30; r += 9)
+      for (var r = 235; r <= d.dist0 + 30; r += 6)
         pts.push([d.ux * r, d.uz * r]);
       ribbon(pts, 4.2);
     });
@@ -181,7 +181,7 @@
     geo.setIndex(indices);
     geo.computeVertexNormals();
     var mat = std({ map: tex, roughness: 0.92, metalness: 0,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     mat.envMapIntensity = 0.08;
     var mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
@@ -194,7 +194,7 @@
   districts.forEach(function (d) {
     if (d.type !== 'city') return;
     var streetMat = std({ color: 0x3a3833, roughness: 0.94,
-      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     streetMat.envMapIntensity = 0.06;
     var g = new THREE.Group();
     for (var o = -d.padR; o <= d.padR; o += 46) {
@@ -203,7 +203,7 @@
         var strip = new THREE.Mesh(new THREE.PlaneGeometry(s[2], s[3]),
           streetMat);
         strip.rotation.x = -Math.PI / 2;
-        strip.position.set(d.x + s[0], d.padY + 0.05, d.z + s[1]);
+        strip.position.set(d.x + s[0], d.padY + 0.14, d.z + s[1]);
         strip.receiveShadow = true;
         g.add(strip);
       });
@@ -215,7 +215,7 @@
   function landmark(d, build) {
     var g = new THREE.Group();
     build(g);
-    g.position.set(d.lx, heightAt(d.lx, d.lz), d.lz);
+    g.position.set(d.lx, heightAt(d.lx, d.lz) - 0.8, d.lz);
     scene.add(g);
     colliders.push({ x: d.lx, z: d.lz, r: 3.2 });
     return g;

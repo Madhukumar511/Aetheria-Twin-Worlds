@@ -76,21 +76,22 @@ scene.add(cityChar.root);
     }
   },1,14);
   var streetMat=std({map:streetTex,roughness:0.92,metalness:0,
-    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+    polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
   streetMat.envMapIntensity=0.08;
   function street(x,z,w2,d2,ry){
     var m=new THREE.Mesh(new THREE.PlaneGeometry(w2,d2),streetMat);
     m.rotation.x=-Math.PI/2;m.rotation.z=ry||0;
-    m.position.set(x,GY+0.06,z);m.receiveShadow=true;g.add(m);
+    m.position.set(x,GY+0.12,z);m.receiveShadow=true;g.add(m);
     return m;
   }
   [105,145,185].forEach(function(ax){street(ax,101,11,134,0);});
   [55,95,135].forEach(function(sz){street(149,sz,138,11,Math.PI/2);});
   /* sidewalks */
-  var walkMat=std({color:0x77736c,roughness:0.92});
+  var walkMat=std({color:0x7c7870,roughness:0.92,
+    polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
   [98.5,111.5,138.5,151.5,178.5,191.5].forEach(function(sx){
     var sw=new THREE.Mesh(new THREE.PlaneGeometry(2.2,134),walkMat);
-    sw.rotation.x=-Math.PI/2;sw.position.set(sx,GY+0.09,101);
+    sw.rotation.x=-Math.PI/2;sw.position.set(sx,GY+0.16,101);
     sw.receiveShadow=true;g.add(sw);
   });
   /* towers on the blocks */

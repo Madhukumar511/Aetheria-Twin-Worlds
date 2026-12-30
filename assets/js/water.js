@@ -1045,6 +1045,11 @@ var AETHERIA_WATER=(function(){
     }
   }
   function ensureParticles(reason){
+    if(!IS_DESKTOP){
+      stats.particleState='deferred';
+      stats.deferredReason='mobile-surface-water';
+      return stats.particleState;
+    }
     var dims=tierDims(effective);
     if(parts&&partsKey===dims.key&&!seedJob){
       stats.particleState='ready';return stats.particleState;

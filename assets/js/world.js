@@ -329,12 +329,12 @@ var __worldLOD={last:0,builds:0};
       }
     refreshChunkList();
   };
-  window.__streamWorldNow(0,58,SOFTWARE_GL?300:420);
+  window.__streamWorldNow(0,58,SOFTWARE_GL?260:(IS_DESKTOP?420:280));
 
   /* called from the frame loop (throttled inside): stream chunks
      in/out around the camera, nearest first, small build budget */
   window.updateWorldLOD=function(camX,camZ,px,pz,nowMs){
-    if(nowMs-__worldLOD.last<160)return;
+    if(nowMs-__worldLOD.last<(IS_DESKTOP?160:280))return;
     __worldLOD.last=nowMs;
     var pcx=Math.floor(camX/CHUNK),pcz=Math.floor(camZ/CHUNK);
     var span=Math.ceil(RVIEW/CHUNK)+1;
@@ -348,14 +348,14 @@ var __worldLOD={last:0,builds:0};
         var key=cx+','+cz,mesh=chunkMap[key];
         var want=lodFor(dCam,mesh?mesh.userData.lod:undefined);
         var dPlayer=Math.max(Math.abs(px-ccx),Math.abs(pz-ccz));
-        if(dPlayer<CHUNK*(SOFTWARE_GL?0.62:1.6))want=0;
+        if(dPlayer<CHUNK*(SOFTWARE_GL?0.62:(IS_DESKTOP?1.6:1.0)))want=0;
         else if(SOFTWARE_GL&&dPlayer<CHUNK*1.6)want=Math.min(want,1);
         if(!mesh||mesh.userData.lod!==want)
           desired.push({cx:cx,cz:cz,want:want,d:dCam,mesh:mesh});
         else attachWater(mesh);
       }
     desired.sort(function(a,b){return a.d-b.d;});
-    var budget=(typeof started!=='undefined'&&started)?3:2;
+    var budget=(typeof started!=='undefined'&&started)?(IS_DESKTOP?3:2):1;
     for(var i=0;i<desired.length&&budget>0;i++){
       var it=desired[i];
       budget-=[3,2,1,1][it.want];
@@ -386,10 +386,8 @@ var __worldLOD={last:0,builds:0};
    car/sky modes, low quality). */
 var waterUniforms=(function(){
   /* terrain height texture for depth tint + foam + shore fade */
-  /* 512px (1.5 m/texel) and a tight -3..9 m encode range: the old
-     256px / 72 m range quantized the waterline to +-0.14 m and
-     smeared it ~3 m, so blue water climbed dry banks as a slope */
-  var HS=512,hdata=new Uint8Array(HS*HS*4);
+  /* 512px desktop / 256px mobile (4x fewer startup heightAt calls) */
+  var HS=IS_DESKTOP?512:256,hdata=new Uint8Array(HS*HS*4);
   for(var j=0;j<HS;j++)for(var i=0;i<HS;i++){
     var hx=-380+i/(HS-1)*760,hz=-380+j/(HS-1)*760;
     var hv=clamp((heightAt(hx,hz)+3)/12,0,1)*255;
@@ -546,9 +544,9 @@ window.__waterUniforms=waterUniforms;
    peaks, shoulders and saddles; vertex colours grade forest ->
    warm rock -> snow by height. This is what reflects in the lake. */
 (function mountainRing(){
-  var SEG=SOFTWARE_GL?128:256,ROWS=22;
+  var SEG=SOFTWARE_GL?112:(IS_DESKTOP?256:160),ROWS=IS_DESKTOP?22:16;
   var posA=[],colA=[],idx=[];
-  var cForest=new THREE.Color(0x44543c),cRock=new THREE.Color(0x7d7264),
+  var cForest=new THREE.Color(0x4a5e40),cRock=new THREE.Color(0x7d7264),
       cRockHi=new THREE.Color(0x968a78),cSnow=new THREE.Color(0xe9edf0),
       tmp=new THREE.Color();
   for(var j=0;j<=ROWS;j++){
@@ -558,11 +556,12 @@ window.__waterUniforms=waterUniforms;
       var ca=Math.cos(a),sa=Math.sin(a);
       var ridgeN=fbm(ca*2.1+13.7,sa*2.1+7.3);
       var ridge=1-Math.abs(2*ridgeN-1);
-      var peak=40+Math.pow(ridge,1.7)*168+fbm(ca*5.2+3,sa*5.2+17)*42;
-      var crest=0.34+0.3*fbm(ca*3.1+31,sa*3.1+5);
-      var prof=Math.exp(-Math.pow((t-crest)/0.36,2));
-      var rad=1430+t*640+(fbm(ca*4+9,sa*4+t*3)-0.5)*90;
-      var h=-14+peak*prof+(fbm(ca*9+t*6,sa*9+2)-0.5)*13*prof;
+      var peak=42+Math.pow(ridge,1.65)*168+fbm(ca*5.2+3,sa*5.2+17)*40;
+      var crest=0.38+0.26*fbm(ca*3.1+31,sa*3.1+5);
+      var prof=Math.exp(-Math.pow((t-crest)/0.38,2));
+      var rad=1210+t*860+(fbm(ca*4+9,sa*4+t*3)-0.5)*70;
+      var h=-4+peak*prof+(fbm(ca*9+t*6,sa*9+2)-0.5)*11*prof;
+      if(t===0)h=-2.5;
       posA.push(ca*rad,h,sa*rad);
       var snowLine=128+fbm(ca*6+21,sa*6+4)*70; /* broken snowline, no contour band */
       if(h<snowLine-52)tmp.copy(cForest).lerp(cRock,sstep(2,snowLine-52,h));
@@ -583,6 +582,16 @@ window.__waterUniforms=waterUniforms;
   var ring=new THREE.Mesh(g,std({vertexColors:true,roughness:1,metalness:0}));
   ring.material.envMapIntensity=0.02;
   scene.add(ring);
+  /* continuous outer horizon floor skirt: eliminates any sky void
+     showing between streamed terrain chunks and mountain-ring feet */
+  var skirtGeo=new THREE.RingGeometry(480,1650,72,2);
+  skirtGeo.rotateX(-Math.PI/2);
+  var skirtMat=std({color:0x4f613d,roughness:1,metalness:0});
+  skirtMat.envMapIntensity=0.01;
+  var skirt=new THREE.Mesh(skirtGeo,skirtMat);
+  skirt.position.y=-2.6;
+  skirt.name='horizon-floor-skirt';
+  scene.add(skirt);
 })();
 
 /* clouds */

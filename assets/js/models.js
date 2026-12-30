@@ -682,15 +682,15 @@ function releaseHeroGate(){
          Play, competing with hero-water seeding. Non-essential
          models (Nova/car/trees/buildings) wait for a quieter
          window there; real GPUs stream right after Play. */
-      var until=Date.now()+(SOFTWARE_GL?120000:12000);
+      var until=Date.now()+(SOFTWARE_GL?120000:18000);
       var startedAt=0;
       while(Date.now()<until){
         if(typeof started!=='undefined'&&started){
           if(!startedAt)startedAt=Date.now();
-          if(!SOFTWARE_GL||Date.now()-startedAt>25000)return;
+          if(IS_DESKTOP||(!SOFTWARE_GL&&Date.now()-startedAt>3200)||Date.now()-startedAt>25000)return;
         }
         if(window.__readyAt&&Date.now()-window.__readyAt>
-           (SOFTWARE_GL?60000:1500))return;
+           (SOFTWARE_GL?60000:(IS_DESKTOP?2000:7500)))return;
         await new Promise(function(r){setTimeout(r,200);});
       }
     })();
@@ -834,11 +834,12 @@ function releaseHeroGate(){
        repeated silhouette. */
     var species=['twig-oak','twig-beech','twig-birch','twig-willow',
       'twig-pine','twig-spruce','twig-shrub'];
-    species.forEach(function(k,ki){
-      var spName=k.slice(5);
+    for(var ki=0;ki<species.length;ki++){
+      var k=species[ki],spName=k.slice(5);
       M[k]=makeTwiggyTree(spName,1000+ki*733);
       M[k+'-b']=makeTwiggyTree(spName,5000+ki*911);
-    });
+      if(!IS_DESKTOP)await nextFrame();
+    }
     await nextFrame();
     /* Per-species real proportions. The GLBs are ~9-10 m tall with
        7-15 m canopies; the old uniform 0.8-1.55 scale made every
@@ -858,19 +859,20 @@ function releaseHeroGate(){
     var placements={};species.forEach(function(s){placements[s]=[];});
     var litterList=[];
     var treeTries=0;
-    var treeTarget=SOFTWARE_GL?36:(IS_DESKTOP?430:170);
-    while(modelStats.trees<treeTarget&&treeTries++<18000){
-      var ta=rr(0,6.283),trad=14+Math.pow(rnd(),0.62)*268;
+    var treeMaxTries=SOFTWARE_GL?400:(IS_DESKTOP?18000:2400);
+    var treeTarget=SOFTWARE_GL?36:(IS_DESKTOP?430:55);
+    while(modelStats.trees<treeTarget&&treeTries++<treeMaxTries){
+      var ta=rr(0,6.283),trad=22+Math.pow(rnd(),0.62)*260;
       var tx=Math.cos(ta)*trad,tz=Math.sin(ta)*trad;
       var th=heightAt(tx,tz);
       if(th<0.45||th>26)continue;
       if(Math.hypot(tx-145,tz-95)<84)continue;
-      if(Math.abs(tx-riverX(tz))<8.5)continue;
-      if(pathDist(tx,tz)<4.6)continue;
+      if(Math.abs(tx-riverX(tz))<9.5)continue;
+      if(pathDist(tx,tz)<6.2)continue;
       var td2=Math.hypot(tx-TOWN.x,tz-TOWN.z);
       if(td2<24)continue;
       var slopeT=Math.max(Math.abs(heightAt(tx+2,tz)-th),Math.abs(heightAt(tx,tz+2)-th))/2;
-      if(slopeT>0.62)continue;
+      if(slopeT>0.58)continue;
       /* spacing: no two trunks inside 4.5 m (merged canopies read
          as one blob and colliders stack) */
       var tooClose=false;
@@ -900,7 +902,7 @@ function releaseHeroGate(){
       else sp='twig-spruce';
       var spec=SPECIES[sp];
       var targetH=rr(spec.h[0],spec.h[1]);
-      placements[sp].push({x:tx,z:tz,y:th-0.18-slopeT*0.6,ry:rr(0,6.283),
+      placements[sp].push({x:tx,z:tz,y:th-0.36-slopeT*0.85,ry:rr(0,6.283),
         targetH:targetH,wob:rr(0.85,1.18),wob2:rr(0.85,1.18),
         lean:rr(-0.04,0.04),lean2:rr(-0.04,0.04),
         bright:rr(0.95,1.28),hueJit:rr(-0.09,0.09)});

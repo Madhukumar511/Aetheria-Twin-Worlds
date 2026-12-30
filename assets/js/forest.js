@@ -469,7 +469,7 @@
         im.setMatrixAt(i, dummy.matrix);
         im.setColorAt(i, tmpC.setRGB(rec.tint[0], rec.tint[1], rec.tint[2]));
       });
-      im.castShadow = !SOFTWARE_GL;
+      im.castShadow = IS_DESKTOP;
       im.receiveShadow = true;
       im.customDepthMaterial = nearDepth;
       im.computeBoundingSphere();
@@ -804,7 +804,7 @@
     var aImp = new Float32Array(sub2.length * 4);
     var im2 = new THREE.InstancedMesh(geo, impMat, sub2.length);
     sub2.forEach(function (rec, i) {
-      dummy.position.set(rec.x, rec.y, rec.z);
+      dummy.position.set(rec.x, rec.y - 0.65, rec.z);
       dummy.rotation.set(0, 0, 0);
       var iw = rec.w * 1.18;
       dummy.scale.set(iw, rec.h, iw);
@@ -1352,7 +1352,7 @@
     var isStarted = typeof started !== 'undefined' && started;
     var canopyRange = isStarted ? 420 * gov : 0;
     var floorRange = isStarted ? FLOOR_RANGE * gov : Math.min(85, FLOOR_RANGE);
-    farMeshes.forEach(function (m) { m.visible = isStarted; });
+    farMeshes.forEach(function (m) { m.visible = isStarted && IS_DESKTOP; });
     var nearVis = 0, canopyVis = 0, floorVis = 0, i, m, t, d;
     for (i = 0; i < nearTiles.length; i++) {
       m = nearTiles[i]; t = m.userData.forestTile;
