@@ -1,0 +1,426 @@
+/* AETHERIA — Twin Worlds · assets/js/minimap.js — the minimap.
+   Big-world minimap (Gangster-Vegas style): the base image covers
+   the whole 2,560 m world, sampled from the SAME land data the 3D
+   world is built from (baked core grids + seed-generated outer
+   biomes via land.js), and the HUD shows a player-centred 920 m
+   window of it. Highways (ring + spokes), core road/trails, city
+   plateau and district markers are drawn from the same authored /
+   seed definitions, so the map can never disagree with the world.
+   Classic script, loaded before animation.js. */
+var __minimapBase = null;
+var MINIMAP_VIEW = 920; /* metres across the HUD minimap */
+/* Base-map generation must NEVER block Ready/Play. Nina measured
+   the old path at 22.1 s of a 37.9 s desktop load and mobile
+   stuck at 82%: 192x192 cells x3 heightAt() (outerHeight is
+   fbm-heavy) sliced with setTimeout(0) still ran back-to-back,
+   starving module execution, Wade's parse and frame rendering.
+   Now: (1) nothing generates before Play — the HUD paints flat
+   ground + roads + markers as a placeholder; (2) after Play a
+   low-res base (64x64 samples) lands first, then the full
+   192x192-sample base refines it, both in idle slices of
+   <=8 ms with real gaps between them; (3) heights are sampled
+   ONCE into a grid and shading reads grid neighbours (was 3x
+   heightAt per cell); (4) the finished full base is cached in
+   IndexedDB (guarded; any failure just regenerates). */
+var __minimapJob = null;
+var __minimapDetailState = 'placeholder'; /* placeholder|low|full|cached */
+var __minimapCacheTried = false;
+window.__minimapProfile = { slices: 0, maxSliceMs: 0,
+  lowMs: null, fullMs: null, source: 'placeholder' };
+function minimapPlayStarted() {
+  return typeof started !== 'undefined' && started;
+}
+function minimapIdle(cb) {
+  if (window.requestIdleCallback)
+    requestIdleCallback(cb, { timeout: 150 });
+  else setTimeout(function () { cb(null); }, 40);
+}
+var MINIMAP_COL = { G: [119, 137, 74], L: [93, 127, 66],
+  D: [183, 160, 102], F: [66, 96, 56], R: [138, 127, 109],
+  S: [232, 236, 236], B: [201, 181, 134], M: [154, 124, 85],
+  C: [170, 106, 74], P: [116, 110, 100], W: [63, 125, 140] };
+/* Build one base canvas of S px sampling every 2nd px.
+   Two sliced phases: height grid, then colourise from the grid. */
+function buildBaseSliced(S, detail, onDone) {
+  var EXT = window.WORLD_EXTENT || 1280;
+  var wl = window.WATER_LEVEL != null ? window.WATER_LEVEL : -0.22;
+  var N = S / 2, spacing = EXT * 2 / N;
+  var heights = new Float32Array(N * N);
+  var cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+  var g = cv.getContext('2d'), img = g.createImageData(S, S);
+  var job = __minimapJob = { detail: detail, row: 0, phase: 0,
+    t0: performance.now() };
+  function slice(deadline) {
+    if (__minimapJob !== job) return;
+    var sliceT0 = performance.now();
+    var budget = deadline && deadline.timeRemaining
+      ? Math.max(2, Math.min(8, deadline.timeRemaining() - 1)) : 6;
+    var end = sliceT0 + budget;
+    while (job.row < N) {
+      var j = job.row;
+      var z = -EXT + (j + 0.5) * spacing;
+      if (job.phase === 0) {
+        for (var i = 0; i < N; i++)
+          heights[j * N + i] =
+            heightAt(-EXT + (i + 0.5) * spacing, z);
+      } else {
+        for (var i2 = 0; i2 < N; i2++) {
+          var x = -EXT + (i2 + 0.5) * spacing;
+          var h = heights[j * N + i2], c;
+          if (h < wl) {
+            var dep = Math.min(1, (wl - h) / 2.2);
+            c = [58 - 26 * dep, 124 - 38 * dep, 142 - 34 * dep];
+          } else {
+            c = MINIMAP_COL[biomeAtH(x, z, h)] || MINIMAP_COL.G;
+            var hx = (heights[j * N + Math.min(N - 1, i2 + 1)] - h) *
+              (14 / spacing);
+            var hz = (heights[Math.min(N - 1, j + 1) * N + i2] - h) *
+              (14 / spacing);
+            var shade = Math.max(0.58,
+              Math.min(1.28, 1 - (hx + hz) * 0.05));
+            c = [c[0] * shade, c[1] * shade, c[2] * shade];
+          }
+          for (var dj = 0; dj < 2; dj++)
+            for (var di = 0; di < 2; di++) {
+              var o = ((j * 2 + dj) * S + (i2 * 2 + di)) * 4;
+              img.data[o] = c[0]; img.data[o + 1] = c[1];
+              img.data[o + 2] = c[2]; img.data[o + 3] = 255;
+            }
+        }
+      }
+      job.row++;
+      if (performance.now() > end) break;
+    }
+    var sliceMs = performance.now() - sliceT0;
+    var prof = window.__minimapProfile;
+    prof.slices++;
+    if (sliceMs > prof.maxSliceMs)
+      prof.maxSliceMs = Math.round(sliceMs * 10) / 10;
+    if (job.row < N) { minimapIdle(slice); return; }
+    if (job.phase === 0) {
+      job.phase = 1; job.row = 0; minimapIdle(slice); return;
+    }
+    g.putImageData(img, 0, 0);
+    cv.__extent = EXT;
+    __minimapJob = null;
+    var ms = Math.round(performance.now() - job.t0);
+    if (detail === 'low') prof.lowMs = ms; else prof.fullMs = ms;
+    onDone(cv, ms);
+  }
+  minimapIdle(slice);
+}
+/* IndexedDB cache of the finished full base (same world seed =>
+   same map). Every step guarded: private mode / sandbox denial
+   falls through to generation. */
+function minimapCacheKey() {
+  return 'base-384-' + (window.WORLD_EXTENT || 1280) + '-' +
+    (window.AETHERIA_ASSET_V || 'v0');
+}
+function minimapCacheGet(cb) {
+  var done = false;
+  function fin(v) { if (!done) { done = true; cb(v); } }
+  setTimeout(function () { fin(null); }, 1200);
+  try {
+    var req = indexedDB.open('aetheria-minimap', 1);
+    req.onupgradeneeded = function () {
+      req.result.createObjectStore('base');
+    };
+    req.onerror = function () { fin(null); };
+    req.onsuccess = function () {
+      try {
+        var get = req.result.transaction('base')
+          .objectStore('base').get(minimapCacheKey());
+        get.onerror = function () { fin(null); };
+        get.onsuccess = function () { fin(get.result || null); };
+      } catch (e) { fin(null); }
+    };
+  } catch (e) { fin(null); }
+}
+function minimapCachePut(cv) {
+  try {
+    if (!cv.toBlob) return;
+    cv.toBlob(function (blob) {
+      if (!blob) return;
+      try {
+        var req = indexedDB.open('aetheria-minimap', 1);
+        req.onupgradeneeded = function () {
+          req.result.createObjectStore('base');
+        };
+        req.onsuccess = function () {
+          try {
+            req.result.transaction('base', 'readwrite')
+              .objectStore('base').put(blob, minimapCacheKey());
+          } catch (e) {}
+        };
+      } catch (e) {}
+    }, 'image/png');
+  } catch (e) {}
+}
+function scheduleMinimapBase() {
+  if (__minimapJob || __minimapDetailState === 'full' ||
+      __minimapDetailState === 'cached') return;
+  if (!minimapPlayStarted()) return; /* placeholder until Play */
+  if (!__minimapCacheTried) {
+    __minimapCacheTried = true;
+    __minimapJob = { detail: 'cache-lookup' };
+    minimapCacheGet(function (blob) {
+      if (__minimapJob && __minimapJob.detail === 'cache-lookup')
+        __minimapJob = null;
+      if (blob && window.URL && URL.createObjectURL) {
+        var url = URL.createObjectURL(blob);
+        var im = new Image();
+        im.onload = function () {
+          var cv = document.createElement('canvas');
+          cv.width = im.width; cv.height = im.height;
+          cv.getContext('2d').drawImage(im, 0, 0);
+          cv.__extent = window.WORLD_EXTENT || 1280;
+          __minimapBase = cv;
+          __minimapDetailState = 'cached';
+          window.__minimapProfile.source = 'indexeddb-cache';
+          URL.revokeObjectURL(url);
+        };
+        im.onerror = function () {
+          URL.revokeObjectURL(url); scheduleMinimapBase();
+        };
+        im.src = url;
+        return;
+      }
+      scheduleMinimapBase();
+    });
+    return;
+  }
+  if (__minimapDetailState === 'placeholder') {
+    buildBaseSliced(128, 'low', function (cv) {
+      __minimapBase = cv;
+      __minimapDetailState = 'low';
+      window.__minimapProfile.source = 'generated-low-then-full';
+      scheduleMinimapBase();
+    });
+    return;
+  }
+  if (__minimapDetailState === 'low') {
+    buildBaseSliced(384, 'full', function (cv) {
+      __minimapBase = cv;
+      __minimapDetailState = 'full';
+      window.__minimapBuildMs = window.__minimapProfile.fullMs;
+      minimapCachePut(cv);
+    });
+  }
+}
+function buildMinimapBase() {
+  scheduleMinimapBase();
+  return __minimapBase;
+}
+function drawMinimap() {
+  var cv = (typeof hudEls === 'function') ? hudEls().map
+    : document.getElementById('minimap');
+  if (!cv) return;
+  if (!cv.__ctx) cv.__ctx = cv.getContext('2d');
+  var g = cv.__ctx, S = cv.width, C = S / 2;
+  if (typeof gameMode !== 'undefined' && gameMode === 'car') {
+    g.clearRect(0, 0, S, S);
+    g.save(); g.beginPath(); g.arc(C, C, C - 3, 0, 7); g.clip();
+    g.fillStyle = '#2e7d96'; g.fillRect(0, 0, S, S);
+    g.fillStyle = '#5d7a3e'; g.beginPath(); g.arc(C, C, C * 0.92, 0, 7); g.fill();
+    g.strokeStyle = '#34373b'; g.lineWidth = S * 0.085;
+    g.beginPath(); g.ellipse(C, C, S * 0.36, S * 0.22, 0, 0, 7); g.stroke();
+    g.strokeStyle = 'rgba(240,240,232,.8)'; g.lineWidth = 2;
+    g.beginPath(); g.ellipse(C, C, S * 0.36, S * 0.22, 0, 0, 7); g.stroke();
+    trackCheckpoints.forEach(function (cp, i) {
+      g.fillStyle = i === carCheckpoint ? '#ffa63e' : '#d9a441';
+      g.beginPath();
+      g.arc(C + (cp.x - CM.x) / 380 * S, C + (cp.z - CM.z) / 380 * S, 4.5, 0, 7);
+      g.fill();
+    });
+    g.fillStyle = '#fff3d6';
+    g.beginPath();
+    g.arc(C + (P.pos.x - CM.x) / 380 * S, C + (P.pos.z - CM.z) / 380 * S, 5, 0, 7);
+    g.fill();
+    g.fillStyle = '#f3e9d2'; g.font = 'bold 17px Georgia'; g.textAlign = 'center';
+    g.fillText('N', C, 21);
+    g.restore(); return;
+  }
+  if (!__minimapBase) scheduleMinimapBase();
+  var scale = S / MINIMAP_VIEW;
+  function mx(x) { return C + (x - P.pos.x) * scale; }
+  function mz(z) { return C + (z - P.pos.z) * scale; }
+  function inView(x, z, pad) {
+    var px = mx(x), pz = mz(z);
+    return px > -(pad || 0) && px < S + (pad || 0) &&
+      pz > -(pad || 0) && pz < S + (pad || 0);
+  }
+  g.clearRect(0, 0, S, S);
+  g.save();
+  g.beginPath(); g.arc(C, C, C - 3, 0, 7); g.clip();
+  g.fillStyle = '#4c5540'; g.fillRect(0, 0, S, S);
+  if (!__minimapBase) {
+    /* placeholder until Play + idle generation lands the base */
+    g.fillStyle = 'rgba(243,233,210,.75)';
+    g.font = '11px Georgia'; g.textAlign = 'center';
+    g.fillText(minimapPlayStarted() ? 'building map…' : 'map after Play',
+      C, S - 26);
+  }
+  if (__minimapBase) {
+    var EXT = __minimapBase.__extent || 1280;
+    var baseScale = __minimapBase.width / (EXT * 2);
+    var srcSize = MINIMAP_VIEW * baseScale;
+    var srcX = (P.pos.x + EXT) * baseScale - srcSize / 2;
+    var srcZ = (P.pos.z + EXT) * baseScale - srcSize / 2;
+    g.imageSmoothingEnabled = true;
+    g.drawImage(__minimapBase, srcX, srcZ, srcSize, srcSize, 0, 0, S, S);
+  }
+  var cfg = window.LAND_CFG || {};
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  /* highways: ring + spokes from the seed definitions */
+  if (window.ringRadius && window.DISTRICTS) {
+    g.strokeStyle = 'rgba(232,220,192,.85)'; g.lineWidth = 3.2;
+    g.beginPath();
+    for (var t = 0; t <= Math.PI * 2 + 0.01; t += 0.05) {
+      var rr2 = window.ringRadius(t);
+      var px = mx(Math.cos(t) * rr2), pz = mz(Math.sin(t) * rr2);
+      if (t === 0) g.moveTo(px, pz); else g.lineTo(px, pz);
+    }
+    g.stroke();
+    g.strokeStyle = 'rgba(138,107,72,.9)'; g.lineWidth = 1.7; g.stroke();
+    window.DISTRICTS.forEach(function (dd) {
+      g.strokeStyle = 'rgba(232,220,192,.8)'; g.lineWidth = 2.8;
+      g.beginPath();
+      g.moveTo(mx(dd.ux * 235), mz(dd.uz * 235));
+      g.lineTo(mx(dd.x), mz(dd.z));
+      g.stroke();
+      g.strokeStyle = 'rgba(138,107,72,.9)'; g.lineWidth = 1.4; g.stroke();
+    });
+  }
+  /* city plateau outline from land.json */
+  if (cfg.cityPad) {
+    var cp = cfg.cityPad;
+    g.strokeStyle = 'rgba(240,230,200,.55)'; g.lineWidth = 1.4;
+    g.strokeRect(mx(cp.x1), mz(cp.z1), (cp.x2 - cp.x1) * scale,
+      (cp.z2 - cp.z1) * scale);
+  }
+  (cfg.trails || []).forEach(function (tr) {
+    g.strokeStyle = 'rgba(122,92,58,.85)'; g.lineWidth = 2;
+    g.beginPath();
+    tr.nodes.forEach(function (p, i) {
+      if (i === 0) g.moveTo(mx(p[0]), mz(p[1]));
+      else g.lineTo(mx(p[0]), mz(p[1]));
+    });
+    g.stroke();
+  });
+  if (cfg.road && cfg.road.nodes) {
+    g.strokeStyle = '#e8dcc0'; g.lineWidth = 3.4;
+    g.beginPath();
+    cfg.road.nodes.forEach(function (p, i) {
+      if (i === 0) g.moveTo(mx(p[0]), mz(p[1]));
+      else g.lineTo(mx(p[0]), mz(p[1]));
+    });
+    g.stroke();
+    g.strokeStyle = '#8a6b48'; g.lineWidth = 1.8; g.stroke();
+  }
+  /* authored map design (mapdesign.js): village streets, plaza,
+     lots and named trails — same data the world is built from */
+  if (window.WORLD_DESIGN) {
+    var WD = window.WORLD_DESIGN;
+    WD.paths.forEach(function (p) {
+      if (p.kind === 'road') return; /* drawn below from land.json */
+      g.strokeStyle = p.kind === 'street' || p.kind === 'lane' ?
+        'rgba(226,205,165,.95)' : 'rgba(196,164,112,.9)';
+      g.lineWidth = p.kind === 'street' ? 3.6 :
+        p.kind === 'lane' ? 2.6 : 1.9;
+      g.beginPath();
+      p.pts.forEach(function (pt, i) {
+        if (i === 0) g.moveTo(mx(pt[0]), mz(pt[1]));
+        else g.lineTo(mx(pt[0]), mz(pt[1]));
+      });
+      g.stroke();
+    });
+    var V = WD.village;
+    g.fillStyle = 'rgba(226,205,165,.5)';
+    g.fillRect(mx(V.plaza.x - V.plaza.w / 2),
+      mz(V.plaza.z - V.plaza.d / 2),
+      V.plaza.w * scale, V.plaza.d * scale);
+    g.fillStyle = '#6b4a2c';
+    g.strokeStyle = 'rgba(60,40,18,.8)'; g.lineWidth = 0.8;
+    V.lots.forEach(function (lot) {
+      if (!inView(lot.x, lot.z, 8)) return;
+      var lw = Math.max(lot.d * scale, 3), ld = Math.max(lot.w * scale, 3);
+      g.fillRect(mx(lot.x) - lw / 2, mz(lot.z) - ld / 2, lw, ld);
+      g.strokeRect(mx(lot.x) - lw / 2, mz(lot.z) - ld / 2, lw, ld);
+    });
+    if (inView(V.center.x, V.center.z, 30)) {
+      g.fillStyle = '#fff3d6';
+      g.font = 'bold 10.5px Georgia'; g.textAlign = 'center';
+      g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = 3;
+      g.fillText('Dustfall', mx(V.center.x), mz(V.center.z) - 16);
+      g.shadowBlur = 0;
+    }
+    if (inView(0, 58, 30)) {
+      g.fillStyle = '#fff3d6';
+      g.font = 'bold 10px Georgia'; g.textAlign = 'center';
+      g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = 3;
+      g.fillText('Spawn Camp', mx(0), mz(58) - 10);
+      g.shadowBlur = 0;
+    }
+  }
+  g.fillStyle = '#5d4026';
+  if (typeof boxes !== 'undefined') boxes.forEach(function (b) {
+    if (b.hw < 0 || !inView(b.x, b.z, 4)) return;
+    g.fillRect(mx(b.x) - 2.6, mz(b.z) - 2, 5.2, 4);
+  });
+  /* district markers: labelled in view, rim dots when far */
+  if (window.DISTRICTS) window.DISTRICTS.forEach(function (dd) {
+    var px = mx(dd.x), pz = mz(dd.z);
+    var dx = px - C, dz = pz - C, dd2 = Math.hypot(dx, dz);
+    g.fillStyle = dd.type === 'city' ? '#ff8fc7' : '#ffd75e';
+    g.strokeStyle = 'rgba(60,40,10,.85)'; g.lineWidth = 1.2;
+    if (dd2 < C - 14) {
+      g.beginPath(); g.arc(px, pz, 4.6, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = '#fff3d6';
+      g.font = 'bold 10.5px Georgia'; g.textAlign = 'center';
+      g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = 3;
+      g.fillText(dd.name, px, pz - 8);
+      g.shadowBlur = 0;
+    } else if (dd2 > 0) {
+      var ex = C + dx / dd2 * (C - 11), ez = C + dz / dd2 * (C - 11);
+      g.beginPath(); g.arc(ex, ez, 3.6, 0, 7); g.fill(); g.stroke();
+    }
+  });
+  g.fillStyle = '#ffd75e'; g.strokeStyle = '#7a5410'; g.lineWidth = 1;
+  if (typeof nuggets !== 'undefined') nuggets.forEach(function (n) {
+    if (n.taken || !inView(n.x, n.z, 6)) return;
+    g.beginPath(); g.arc(mx(n.x), mz(n.z), 3.6, 0, 7); g.fill(); g.stroke();
+  });
+  g.fillStyle = 'rgba(255,255,255,.9)';
+  if (typeof landmarks !== 'undefined') landmarks.forEach(function (l) {
+    if (!l.found || !inView(l.x, l.z, 6)) return;
+    g.beginPath(); g.arc(mx(l.x), mz(l.z), 2.4, 0, 7); g.fill();
+  });
+  if (typeof carState !== 'undefined' && inView(carState.x, carState.z, 6)) {
+    g.fillStyle = '#dfe6ee'; g.strokeStyle = '#333'; g.lineWidth = 0.8;
+    g.fillRect(mx(carState.x) - 3, mz(carState.z) - 2, 6, 4);
+    g.strokeRect(mx(carState.x) - 3, mz(carState.z) - 2, 6, 4);
+  }
+  if (typeof horseState !== 'undefined' &&
+      inView(horseState.x, horseState.z, 6)) {
+    g.fillStyle = '#e8b13d';
+    g.beginPath(); g.arc(mx(horseState.x), mz(horseState.z), 3.6, 0, 7);
+    g.fill();
+    g.strokeStyle = '#5d3d22'; g.lineWidth = 1.4; g.stroke();
+  }
+  /* player arrow at centre, pointing where the camera looks */
+  var heading = Math.atan2(-Math.sin(camYaw), Math.cos(camYaw));
+  g.save(); g.translate(C, C); g.rotate(heading);
+  g.fillStyle = '#fff3d6'; g.strokeStyle = '#7a5410'; g.lineWidth = 1.4;
+  g.beginPath(); g.moveTo(0, -8); g.lineTo(5, 6); g.lineTo(0, 3);
+  g.lineTo(-5, 6); g.closePath(); g.fill(); g.stroke(); g.restore();
+  g.fillStyle = '#f3e9d2'; g.font = 'bold 17px Georgia'; g.textAlign = 'center';
+  g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 3;
+  g.fillText('N', C, 21);
+  g.font = '10px Georgia';
+  g.fillText(MINIMAP_VIEW + ' m', C, S - 10);
+  g.shadowBlur = 0;
+  g.restore();
+}
+window.__minimapBaseReady = function () { return !!__minimapBase; };
+window.__minimapDetail = function () { return __minimapDetailState; };
+window.__minimapViewM = MINIMAP_VIEW;
