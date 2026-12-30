@@ -1,0 +1,78 @@
+name: Build & Publish Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*-apk']
+    paths:
+      - 'index.html'
+      - 'assets/css/**'
+      - 'assets/js/**'
+      - 'assets/maps/**'
+      - 'assets/models/**'
+      - 'assets/textures/**'
+      - 'android/**'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Ensure Android SDK 35 platform & build-tools
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          if [ ! -d "$SDK/build-tools/35.0.0" ] || [ ! -f "$SDK/platforms/android-35/android.jar" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
+
+      - name: Build & sign APK
+        run: ./android/build-apk.sh
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aetheria-Twin-Worlds-v1.0.0-apk
+          path: android/build/Aetheria-Twin-Worlds-v1.0.0.apk
+          retention-days: 90
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.0-apk"
+          APK="android/build/Aetheria-Twin-Worlds-v1.0.0.apk"
+          python3 - <<'PY' > "$RUNNER_TEMP/release-notes.md"
+          import textwrap
+          print(textwrap.dedent("""\
+          Offline signed Android APK locked to landscape (`sensorLandscape`) with dual-thumb Free Fire / COD Mobile-style controls.
+
+          ### Highlights
+          - **Offline bundled assets (~16 MB):** Full 2.56 km Twin Worlds map, GroveScape V2.1-inspired forest biomes/presets, upgraded Wade/horse/boss animations, and quantized `assets/models/*.glb` models (same mesh detail, faster mobile load). Does not bundle the 50 MB HD statues from `resources-v1`.
+          - **Landscape dual-thumb HUD:** Multi-touch left joystick (with auto-sprint ring), right-side camera drag, 9-button circular action cluster (`ATK`, `JUMP`, `DODGE`, `BLOCK`, `SWORD`, `TALK/USE`, `RUN`, `EMOTE`, `RESET`), safe-area notch insets, and no desktop key-hint overlap.
+          - **Interactive 2.56 km World Map:** Tap the minimap (or open the menu) to view hubs, districts, ring/spoke highways, nuggets, and tap markers to fast travel.
+          - **Forest Mood switcher:** Switch between Default, Bluebell Wood, Ancient, Autumn, Mountain, and Winter presets from the menu.
+          - **Package details:** `com.aetheria.twinworlds`, `versionName 1.0.0`, `minSdkVersion 26` (Android 8.0+), `targetSdkVersion 35` (Android 15), signed v1+v2+v3 with a self-signed keystore. Enable **Install unknown apps** on Android to sideload."""))
+          PY
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --title "Aetheria: Twin Worlds — Android APK v1.0.0" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" \
+              --target main
+          fi
