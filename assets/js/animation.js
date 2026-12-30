@@ -128,8 +128,11 @@ function animateWorld(dt){
       applyPoseBlend(player,sampleClip(dodgeId,1-combat.dodge/0.42),0.96);
       ANIM.current=dodgeId;
     }else if(!(ANIM&&ANIM.oneShot)){
-      applyPoseBlend(player,sampleClip('combat-ready',(elapsed*0.55)%1,
-        {phase:(elapsed*0.55)%1}),0.55);
+      var readyPose=sampleClip('combat-ready',(elapsed*0.55)%1,
+        {phase:(elapsed*0.55)%1});
+      if(P.speedNow>0.45&&typeof applyUpperBodyPoseBlend==='function')
+        applyUpperBodyPoseBlend(player,readyPose,0.68);
+      else applyPoseBlend(player,readyPose,0.55);
     }
     if(combat.hurt>0){
       var hd=((combat.hurtDir+Math.PI*3)%(Math.PI*2))-Math.PI;
@@ -326,10 +329,12 @@ function animateWorld(dt){
     }
     if(n.wave>0){
       n.wave-=dt;
-      if(typeof applyPoseBlend==='function')
-        applyPoseBlend(n.c,sampleClip(
-          n.wave>1.3?'interact-wave':'interact-talk',
-          (2.6-n.wave)/1.3),0.9);
+      var npcClip=sampleClip(n.wave>1.3?'interact-wave':'interact-talk',
+        (2.6-n.wave)/1.3);
+      if(n.walking&&ndist>0.5&&typeof applyUpperBodyPoseBlend==='function')
+        applyUpperBodyPoseBlend(n.c,npcClip,0.9);
+      else if(typeof applyPoseBlend==='function')
+        applyPoseBlend(n.c,npcClip,0.9);
     }else n.c.armR.sh.rotation.z=0.09;
   });
   /* Ember: rideable horse — gait, breathing, ear flicks, mane & tail flow */

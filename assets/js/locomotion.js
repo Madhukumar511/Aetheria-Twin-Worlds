@@ -408,32 +408,35 @@ function locoPose(c,dt,t){
   var elbowBase=lerp(0.34,0.82,runK);
   var elbowPump=lerp(0.16,0.28,runK)*w;
   var cosU=Math.cos(2*Math.PI*u);
+  /* forearm lags shoulder swing ~0.065 cycle for natural pendulum follow-through */
+  var cosLag=Math.cos(2*Math.PI*(u-0.065));
   var dipAmp=lerp(0.017,0.04,runK)*w; /* shoulder rock was penguin cue #3 */
   c.armL.sh.rotation.x=lerp(Math.sin(t*1.6)*0.05,swingAmp*cosU,w);
   c.armR.sh.rotation.x=lerp(-Math.sin(t*1.6)*0.05,-swingAmp*cosU,w);
   c.armL.el.rotation.x=-(elbowBase*w+0.16*idleW)
-    -elbowPump*Math.max(0,-cosU);
+    -elbowPump*Math.max(0,-cosLag);
   c.armR.el.rotation.x=-(elbowBase*w+0.16*idleW)
-    -elbowPump*Math.max(0,cosU);
+    -elbowPump*Math.max(0,cosLag);
   /* arms hang close to the body (0.035 rad, not flipper-out 0.09),
      hands drift inward at sprint */
   c.armL.sh.rotation.z=-0.035-dipAmp*Math.sin(2*Math.PI*u)+runK*w*0.06;
   c.armR.sh.rotation.z=0.035+dipAmp*Math.sin(2*Math.PI*u)-runK*w*0.06;
   c.armL.sh.rotation.y=LOCO.shoulderYaw*0.4;
   c.armR.sh.rotation.y=LOCO.shoulderYaw*0.4;
-  /* --- head stabilization: counter pelvis/shoulder motion --- */
+  /* --- head stabilization & turn look-ahead: counter pelvis/shoulder motion --- */
   c.head.rotation.y=lerp(Math.sin(t*0.37)*0.22,
-    -LOCO.shoulderYaw*0.55+clamp(LOCO.turnVel*0.1,-0.3,0.3),w);
-  c.head.rotation.x=lerp(0,-lean*0.62
+    -LOCO.shoulderYaw*0.55+clamp(LOCO.turnVel*0.14,-0.36,0.36),w);
+  c.head.rotation.x=lerp(Math.sin(t*0.55)*0.025,-lean*0.62
     +Math.sin(4*Math.PI*u)*0.02*w,Math.max(w,air))
     -LOCO.leanPulse*0.5;
-  c.head.rotation.z=-roll*0.55;
+  c.head.rotation.z=-roll*0.55+clamp(-LOCO.turnVel*0.035*w,-0.1,0.1)
+    +Math.sin(t*0.43)*0.02*idleW;
   /* --- animation library layers (animlib.js) --- */
   if(typeof applyPoseBlend==='function'){
     var phaseCtx=LOCO._ctx||(LOCO._ctx={phase:0,speed:0});
     phaseCtx.phase=u;phaseCtx.speed=speed;
-    /* directional gait: strafe/backward/diagonal offsets from
-       velocity relative to facing (turns, lock-on strafing) */
+    /* directional gait: upper-body lean/yaw/arms + gentle hip abduction,
+       keeping 2-bone IK foot placement planted on the ground */
     if(P.grounded&&speed>0.6){
       var lvF=P.vel.x*sinF+P.vel.z*cosF;
       var lvL=P.vel.x*cosF-P.vel.z*sinF;
@@ -443,8 +446,14 @@ function locoPose(c,dt,t){
         var dirName=Math.abs(dirAng)>2.6?'back':
           dirAng>1.15?'right':dirAng<-1.15?'left':
           dirAng>0?'fwdR':'fwdL';
-        applyPoseBlend(c,sampleClip('loco-'+tier+'-'+dirName,u,phaseCtx),
-          0.5*w);
+        var dirPose=sampleClip('loco-'+tier+'-'+dirName,u,phaseCtx);
+        if(typeof applyUpperBodyPoseBlend==='function'){
+          applyUpperBodyPoseBlend(c,dirPose,0.5*w);
+          c.legL.hip.rotation.z=lerp(c.legL.hip.rotation.z,dirPose.hipLz,0.35*w);
+          c.legR.hip.rotation.z=lerp(c.legR.hip.rotation.z,dirPose.hipRz,0.35*w);
+        }else{
+          applyPoseBlend(c,dirPose,0.5*w);
+        }
       }
     }
     /* crouch walk / stealth */
@@ -452,12 +461,16 @@ function locoPose(c,dt,t){
       applyPoseBlend(c,sampleClip(
         speed>0.5?'loco-crouch-fwd':'loco-stealthWalk',u,phaseCtx),
         0.78*LOCO.crouchW);
-    /* injured limp / exhausted */
+    /* injured limp / exhausted: tired uses upper-body slump so feet don't skate */
     if(P.grounded&&speed>0.5&&P.hp<38)
       applyPoseBlend(c,sampleClip(speed>3.4?'loco-limpRun':'loco-limpWalk',
         u,phaseCtx),0.55*w);
-    else if(P.grounded&&speed>0.5&&P.stamina<16)
-      applyPoseBlend(c,sampleClip('loco-tiredWalk',u,phaseCtx),0.45*w);
+    else if(P.grounded&&speed>0.5&&P.stamina<16){
+      var tiredPose=sampleClip('loco-tiredWalk',u,phaseCtx);
+      if(typeof applyUpperBodyPoseBlend==='function')
+        applyUpperBodyPoseBlend(c,tiredPose,0.6*w);
+      else applyPoseBlend(c,tiredPose,0.45*w);
+    }
     /* swim / wade */
     if(P.swimming)
       applyPoseBlend(c,sampleClip(speed>1.5?'swim-swimStroke':'swim-swimIdle',

@@ -112,7 +112,8 @@ var DEFORM_WADE=[
  'uniform float uLegL,uLegR,uKneeL,uKneeR,uLegZL,uLegZR;',
  'uniform float uAnkL,uAnkR,uPelvisYaw;',
  'uniform float uArmL,uArmR,uElbL,uElbR,uArmZL,uArmZR;',
- 'uniform float uTwist,uLean,uHeadYaw,uHeadPitch,uBreath,uCoat,uCoatSway,uSway,uMount;',
+ 'uniform float uTwist,uLean,uTorsoRoll,uShLiftL,uShLiftR;',
+ 'uniform float uHeadYaw,uHeadPitch,uHeadRoll,uBreath,uCoat,uCoatSway,uSway,uMount;',
  'vec3 deformPos(vec3 p,inout vec3 n){',
  ' float side=p.z>=0.0?1.0:-1.0;',
  ' float wArm=side>0.0?aSeg.x:aSeg.y;',
@@ -134,6 +135,9 @@ var DEFORM_WADE=[
  '  p=ankP+dRotZ(p-ankP,ankPhi*wAnk); n=dRotZ(n,ankPhi*wAnk);',
  '  vec3 kneeP=vec3(-0.01,-0.29,side>0.0?0.10:-0.065);',
  '  p=kneeP+dRotZ(p-kneeP,kneePhi*wKnee); n=dRotZ(n,kneePhi*wKnee);',
+ /* slight volume-preserving patella/calf cushion on deep knee bends */
+ '  float kBulge=abs(kneePhi)*exp(-pow((p.y+0.29)/0.045,2.0))*wLeg*0.009;',
+ '  p.x+=kBulge*sign(p.x-kneeP.x+0.001);',
  '  vec3 hipP=vec3(0.0,-0.02,side>0.0?0.08:-0.085);',
  '  p=hipP+dRotZ(p-hipP,legPhi*wLeg); n=dRotZ(n,legPhi*wLeg);',
  '  p=hipP+dRotX(p-hipP,-side*legZ*wLeg); n=dRotX(n,-side*legZ*wLeg);',
@@ -156,36 +160,44 @@ var DEFORM_WADE=[
  '  float wElb=side>0.0?aJoint.x:aJoint.y;',
  '  vec3 elbP=vec3(-0.005,0.04,side>0.0?0.165:-0.15);',
  '  p=elbP+dRotZ(p-elbP,elbPhi*wElb); n=dRotZ(n,elbPhi*wElb);',
+ '  float eBulge=abs(elbPhi)*exp(-pow((p.y-0.04)/0.035,2.0))*wArm*0.006;',
+ '  p.x+=eBulge*sign(p.x-elbP.x+0.001);',
  '  vec3 shP=vec3(0.0,0.245,side>0.0?0.145:-0.135);',
  '  p=shP+dRotZ(p-shP,armPhi*wArm); n=dRotZ(n,armPhi*wArm);',
  '  p=shP+dRotX(p-shP,-side*armZ*wArm); n=dRotX(n,-side*armZ*wArm);',
+ '  p.y+=(side>0.0?uShLiftL:uShLiftR)*wArm;',
  ' }',
- /* coat: independent lag spring + lateral sway + hem flutter.
-    Driven by speed/turn/stride in updateDeform, never by arms. */
+ /* coat: independent lag spring + lateral sway + organic gust flutter.
+    Driven by speed/turn/stride/breath in updateDeform, never by arms. */
  ' float wCoat=wBody*dSR(0.03,-0.06,p.x)*dSS(-0.34,-0.22,p.y)*dSR(0.12,0.02,p.y);',
  ' float hem=dSR(0.0,-0.26,p.y);',
+ ' float windGust=0.65+0.35*sin(uTime*0.72+p.z*4.0);',
  ' p.x-=uCoat*wCoat*(0.35+0.65*hem);',
- ' p.z+=side*uCoat*0.5*wCoat*hem+uCoatSway*wCoat*hem;',
+ ' p.z+=side*uCoat*0.52*wCoat*hem+uCoatSway*wCoat*hem;',
  ' p.y+=uCoat*0.14*wCoat*dSR(-0.14,-0.32,p.y);',
- ' p.x+=sin(uTime*9.0+p.z*46.0)*0.0045*wCoat*(0.3+abs(uCoat)*3.0);',
- ' p.z+=sin(uTime*7.3+p.x*38.0)*0.0035*wCoat*hem;',
+ ' p.x+=sin(uTime*9.0+p.z*46.0)*0.0052*wCoat*(0.35+abs(uCoat)*3.4)*windGust;',
+ ' p.z+=sin(uTime*7.3+p.x*38.0)*0.0042*wCoat*hem*windGust;',
  /* pelvis yaw counter-rotates against the shoulder girdle */
  ' float wPelvis=dSR(0.14,-0.04,p.y)*(1.0-wArm);',
  ' p=dRotY(p,uPelvisYaw*wPelvis); n=dRotY(n,uPelvisYaw*wPelvis);',
- /* torso twist / lean: arms follow the shoulder girdle at 55%
-    so they stay attached without inheriting full torso motion */
- ' float wTorso=dSS(-0.06,0.30,p.y)*(1.0-wArm*0.45)*(1.0-wLeg*0.8);',
+ /* torso twist / lean / lateral roll around waist: keeps feet planted
+    while upper body shifts weight, turns, shrugs or dodges */
+ ' float wTorso=dSS(-0.06,0.30,p.y)*(1.0-wArm*0.42)*(1.0-wLeg*0.8);',
  ' p=dRotY(p,uTwist*wTorso); n=dRotY(n,uTwist*wTorso);',
  ' vec3 waistP=vec3(0.0,-0.02,0.0);',
  ' p=waistP+dRotZ(p-waistP,-uLean*wTorso); n=dRotZ(n,-uLean*wTorso);',
+ ' p=waistP+dRotX(p-waistP,uTorsoRoll*wTorso); n=dRotX(n,uTorsoRoll*wTorso);',
+ ' float wSh=dSS(0.18,0.30,p.y)*dSR(0.40,0.31,p.y)*wBody*dSS(0.03,0.12,abs(p.z));',
+ ' p.y+=(side>0.0?uShLiftL:uShLiftR)*wSh;',
  ' float chest=exp(-pow((p.y-0.21)/0.15,2.0))*wBody;',
- ' p.x*=1.0+uBreath*chest; p.z*=1.0+uBreath*0.8*chest;',
+ ' p.x*=1.0+uBreath*chest; p.z*=1.0+uBreath*0.85*chest;',
  ' p.z+=uSway*dSS(-0.48,-0.04,p.y)*(1.0-dSS(0.30,0.48,p.y)*0.55);',
- /* head (body-weighted vertices above the collar only) */
+ /* head (body-weighted vertices above the collar only): yaw, pitch & roll */
  ' float wHead=dSS(0.335,0.395,p.y)*wBody;',
  ' vec3 neckP=vec3(0.0,0.365,0.0);',
  ' p=neckP+dRotY(p-neckP,uHeadYaw*wHead); n=dRotY(n,uHeadYaw*wHead);',
  ' p=neckP+dRotZ(p-neckP,-uHeadPitch*wHead); n=dRotZ(n,-uHeadPitch*wHead);',
+ ' p=neckP+dRotX(p-neckP,uHeadRoll*wHead); n=dRotX(n,uHeadRoll*wHead);',
  ' return p;}'
 ].join('\n');
 
@@ -596,23 +608,73 @@ function updateDeform(dt){
     jointU(u,'uElbR',-player.armR.el.rotation.x,-0.12,2.45,38,20,dt);
     jointU(u,'uArmZL',-player.armL.sh.rotation.z,-0.45,1.45,34,14,dt);
     jointU(u,'uArmZR',player.armR.sh.rotation.z,-0.45,1.45,34,14,dt);
-    /* twist wrapped to [-pi,pi] so spin emotes rotate through
-       instead of winding the torso up to 6.28 rad of shear */
-    var twistRaw=player.body.rotation.y-deformState.turnVel*0.045*speedN;
-    var twistW=Math.atan2(Math.sin(twistRaw),Math.cos(twistRaw));
-    jointU(u,'uTwist',twistW,-3.2,3.2,26,10,dt);
+    /* stamina/sprint-coupled exertion drives faster, deeper chest heave
+       and subtle shoulder rise after sprinting or combat */
+    if(deformState.exertion===undefined){deformState.exertion=0;deformState.breathPh=0;deformState.lookYaw=0;deformState.lookPitch=0;}
+    var exTarget=clamp((P.speedNow>4.2?0.75:0)+(1-clamp((P.stamina!=null?P.stamina:100)/100,0,1))*0.9,0,1);
+    deformState.exertion=damp(deformState.exertion,exTarget,exTarget>deformState.exertion?1.6:0.45,dt);
+    deformState.breathPh+=dt*(1.55+deformState.exertion*2.15);
+    var breathWave=Math.sin(deformState.breathPh);
+    /* full spins (spin emote / dance2 / light3 finisher) rotate the
+       whole body wrapper instead of shearing the waist past +-0.85 rad */
+    var twistRaw=player.body.rotation.y-deformState.turnVel*0.05*speedN;
+    var spinBody=0,twistShear=twistRaw;
+    if(Math.abs(twistRaw)>0.85){
+      spinBody=twistRaw-Math.sign(twistRaw)*0.45;
+      twistShear=Math.sign(twistRaw)*0.45;
+    }
+    jointU(u,'uTwist',twistShear,-0.85,0.85,28,10,dt);
     jointU(u,'uLean',skydiving?0.15:player.body.rotation.x,
-      -0.55,1.35,26,8,dt);
-    jointU(u,'uHeadYaw',player.head.rotation.y,-1.15,1.15,30,10,dt);
-    jointU(u,'uHeadPitch',player.head.rotation.x,-0.75,0.85,30,10,dt);
-    u.uBreath.value=Math.sin(t*1.55)*0.011*(0.4+idleW)
+      -0.55,1.35,28,8,dt);
+    var bodyRollT=clamp(player.body.rotation.z,-0.45,0.45);
+    jointU(u,'uTorsoRoll',bodyRollT,-0.42,0.42,24,8,dt);
+    /* clavicle lift: breathing rise + shrug/overhead reach */
+    var shLiftBase=Math.max(0,breathWave)*(0.004+deformState.exertion*0.007);
+    var shLiftL=shLiftBase+clamp(-player.armL.sh.rotation.x-1.2,0,1.4)*0.014;
+    var shLiftR=shLiftBase+clamp(-player.armR.sh.rotation.x-1.2,0,1.4)*0.014;
+    jointU(u,'uShLiftL',shLiftL,-0.01,0.032,18,1.2,dt);
+    jointU(u,'uShLiftR',shLiftR,-0.01,0.032,18,1.2,dt);
+    /* subtle gaze look-at toward nearby NPC, Ember, or active boss */
+    var gazeYaw=0,gazePitch=0;
+    if(!skydiving&&!driving&&!(typeof ANIM!=='undefined'&&ANIM.preview.on)){
+      var bestD=11,gx=null,gz=null,gy=P.pos.y+1.65;
+      if(typeof boss!=='undefined'&&boss.state!=='sleep'&&!boss.defeated){
+        var bd=Math.hypot(boss.x-P.pos.x,boss.z-P.pos.z);
+        if(bd<28){bestD=bd;gx=boss.x;gz=boss.z;gy=heightAt(boss.x,boss.z)+4.5;}
+      }
+      if(gx===null&&typeof npcs!=='undefined'){
+        for(var ni=0;ni<npcs.length;ni++){
+          var np=npcs[ni],nd=Math.hypot(np.x-P.pos.x,np.z-P.pos.z);
+          if(nd<bestD&&nd>0.6){bestD=nd;gx=np.x;gz=np.z;gy=heightAt(np.x,np.z)+1.58;}
+        }
+      }
+      if(gx===null&&!riding&&typeof horseState!=='undefined'){
+        var hd=Math.hypot(horseState.x-P.pos.x,horseState.z-P.pos.z);
+        if(hd<7.5&&hd>1.2){gx=horseState.x;gz=horseState.z;gy=heightAt(horseState.x,horseState.z)+1.75;}
+      }
+      if(gx!==null){
+        var angTo=Math.atan2(gx-P.pos.x,gz-P.pos.z);
+        var rel=Math.atan2(Math.sin(angTo-P.facing),Math.cos(angTo-P.facing));
+        if(Math.abs(rel)<1.35){
+          gazeYaw=clamp(rel*0.65,-0.55,0.55);
+          gazePitch=clamp(-Math.atan2(gy-(P.pos.y+1.62),Math.max(1,bestD))*0.55,-0.32,0.28);
+        }
+      }
+    }
+    deformState.lookYaw=damp(deformState.lookYaw,gazeYaw,5,dt);
+    deformState.lookPitch=damp(deformState.lookPitch,gazePitch,5,dt);
+    jointU(u,'uHeadYaw',player.head.rotation.y+deformState.lookYaw,-1.15,1.15,30,10,dt);
+    jointU(u,'uHeadPitch',player.head.rotation.x+deformState.lookPitch,-0.75,0.85,30,10,dt);
+    jointU(u,'uHeadRoll',player.head.rotation.z,-0.55,0.55,26,9,dt);
+    u.uBreath.value=breathWave*(0.011*(0.45+idleW)+deformState.exertion*0.013)
       +speedN*0.006*Math.sin(P.phase*2);
     jointU(u,'uCoat',deformState.coat,-0.02,0.24,30,3,dt);
     jointU(u,'uCoatSway',deformState.coatSway,-0.08,0.08,30,2,dt);
     u.uSway.value=Math.sin(t*0.52)*0.012*idleW
       +((typeof LOCO!=='undefined')?LOCO.camSway*0.6:0);
     u.uMount.value=mountK;
-    /* bob / roll / slope alignment on the wrapper */
+    /* bob / roll / slope alignment on the wrapper: torso roll now
+       lives in the waist shader so feet stay planted on the ground */
     var tilt=terrainTilt(P.pos.x,P.pos.z,P.grounded&&!riding?0.3:0.25);
     var sinF=Math.sin(P.facing),cosF=Math.cos(P.facing);
     var tiltPitch=tilt.pitch*cosF-tilt.roll*sinF;
@@ -620,11 +682,12 @@ function updateDeform(dt){
     deformState.wadeTilt.x=damp(deformState.wadeTilt.x,tiltPitch,6,dt);
     deformState.wadeTilt.z=damp(deformState.wadeTilt.z,tiltRoll,6,dt);
     w.bob.position.y=damp(w.bob.position.y,
-      clamp(player.body.position.y,-0.4,0.9),30,dt);
+      clamp(player.body.position.y,-0.45,0.9),30,dt);
     w.bob.position.x=damp(w.bob.position.x,
       clamp(player.body.position.x,-0.3,0.3),24,dt);
+    w.bob.rotation.y=dampAngle(w.bob.rotation.y,spinBody,18,dt);
     w.bob.rotation.z=damp(w.bob.rotation.z,
-      clamp(player.body.rotation.z,-0.4,0.4)+deformState.wadeTilt.z*0.6,10,dt);
+      deformState.wadeTilt.z*0.55+clamp(-deformState.turnVel*0.025*speedN,-0.08,0.08),10,dt);
     if(skydiving||(typeof combat!=='undefined'&&combat.dodge>0)||
        Math.abs(player.body.rotation.x)>1.15||
        (typeof ANIM!=='undefined'&&ANIM.preview.on))

@@ -54,7 +54,40 @@ low-frequency noise field plus authored meadows/pastures;
 minimum trunk spacing is enforced at placement.
 
 Draw cost: near tiles visible (typically 2–6) + 4 impostor
-quadrants + 4 far-point quadrants + canopy tiles in range —
+quadrants + 4 far-point quadrants + canopy tiles + nearby floor
+detail tiles + 1 ground-mist mesh + 1 light-shaft mesh —
 reported live as `forest draws ~N` in the perf readout. RTX 3050
 frame times remain unmeasured until Madhu's laptop check; audit
 numbers are software GL and labelled as such.
+
+## GroveScape V2.1-inspired forest floor & atmosphere
+
+Visual inspiration: **Bala (@Bala3dVerse) — GroveScape V2.1**
+(Blender Geometry Nodes forest add-on showcasing *Bluebell Wood*,
+*Mountain Trail*, *Ancient Oak Wood*, *Autumn*, *Pine* and *Winter*
+presets). **No Blender `.blend` files or external assets are imported** —
+everything below is lightweight procedural WebGL instancing inside
+`assets/js/forest.js`, streamed in 160 m tiles hidden past ~120 m
+desktop / 80 m phone / 55 m software GL:
+
+- **Dappled canopy shadows**: ground shade discs now use painted
+  foliage-gap dappled textures instead of flat smooth circles.
+- **Richer near-band species & backlighting**: conifer root flares +
+  9 drooping needle tiers, broadleaf forked limbs + fuller layered
+  crowns, low-frequency autumn gold/amber grove pockets, and subtle
+  warm sun-facing translucency on both near meshes and impostors.
+- **Bluebell Wood carpets**: instanced nodding bluebell flower spikes
+  (swaying in sync with `uWindTime`) under lush broadleaf groves,
+  Emerald Wilds, and the Lake Trail woods edge.
+- **Mountain Trail shoulders**: trail-hugging clumped wild grasses
+  (mixed lush green + dry golden tussocks), white woodland flowers,
+  and scattered trail pebbles/stones sampled from `WORLD_DESIGN.paths`.
+- **Ancient Oak floor**: moss cushions, fallen bark twigs/branches,
+  and 3D fallen leaves/needles around trunks.
+- **Low-lying ground mist & sun shafts**: 1 instanced draw call for
+  drifting canopy-floor mist inside dense groves, and 1 instanced
+  draw call of crossed-plane additive sun shafts angled along `sunDir`
+  during low-to-mid daylight.
+- **Live mood presets**: call `window.setForestMood(name)` with
+  `'default'`, `'bluebell'`, `'ancient'`, `'autumn'`, `'mountain'`,
+  or `'winter'` (`window.__forestPresets` lists them).

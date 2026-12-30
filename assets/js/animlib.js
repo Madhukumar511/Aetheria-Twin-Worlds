@@ -693,6 +693,29 @@ function applyPoseBlend(c,pose,w){
     LOCO.pelvisYaw=L(LOCO.pelvisYaw||0,pose.pelvisYaw);
   }
 }
+/* Upper-body masked blend: layers guard stances, waves, torso lean,
+   head motion and arm gestures WITHOUT overwriting the 2-bone IK legs
+   (eliminates foot skating while moving with sword drawn or gesturing). */
+function applyUpperBodyPoseBlend(c,pose,w){
+  if(!c||w<=0||(typeof rigOK==='function'&&!rigOK(c)))return;
+  w=clamp(w,0,1);
+  function L(cur,target){return cur+(target-cur)*w;}
+  c.body.rotation.x=L(c.body.rotation.x,pose.pitch);
+  c.body.rotation.y=L(c.body.rotation.y,pose.yaw);
+  c.body.rotation.z=L(c.body.rotation.z,pose.roll);
+  c.head.rotation.y=L(c.head.rotation.y,pose.hyaw);
+  c.head.rotation.x=L(c.head.rotation.x,pose.hpitch);
+  c.head.rotation.z=L(c.head.rotation.z,pose.hroll);
+  c.armL.sh.rotation.x=L(c.armL.sh.rotation.x,pose.sLx);
+  c.armL.sh.rotation.z=L(c.armL.sh.rotation.z,pose.sLz);
+  c.armL.el.rotation.x=L(c.armL.el.rotation.x,pose.eL);
+  c.armR.sh.rotation.x=L(c.armR.sh.rotation.x,pose.sRx);
+  c.armR.sh.rotation.z=L(c.armR.sh.rotation.z,pose.sRz);
+  c.armR.el.rotation.x=L(c.armR.el.rotation.x,pose.eR);
+  if(typeof LOCO!=='undefined'){
+    LOCO.coatPose=pose.coat*w+(LOCO.coatPose||0)*(1-w);
+  }
+}
 function sampleClip(id,u,ctx){
   var clip=ANIM_BY_ID[id];
   if(!clip)return poseFull({});
@@ -744,7 +767,9 @@ function animOverlay(dt,ctx){
     var os=ANIM.oneShot;os.t+=dt;
     var c2=ANIM_BY_ID[os.id];
     var u2=clamp(os.t/os.dur,0,1);
-    var w=os.weight*Math.min(1,os.t/0.09)*Math.min(1,(1-u2)/0.14+0.001);
+    var wIn=easeIO(Math.min(1,os.t/0.11));
+    var wOut=easeIO(Math.min(1,(1-u2)/0.18+0.001));
+    var w=os.weight*wIn*wOut;
     if(u2>=1){ANIM.oneShot=null;}
     ANIM.current=os.id;
     return{pose:c2.pose(c2.loop?u2:u2,{phase:u2}),weight:clamp(w,0,1)};
@@ -762,8 +787,11 @@ function animOverlay(dt,ctx){
       ANIM.idleT+=dt;
       var ic=ANIM_BY_ID[ANIM.idleClip];
       var iu=(ANIM.idleT/ic.dur)%1;
-      var iw=0.82*Math.min(1,ANIM.idleT/0.45);
-      if(ANIM.idleT>ic.dur*1.15){
+      var totalDur=ic.dur*1.15;
+      var iwIn=easeIO(Math.min(1,ANIM.idleT/0.55));
+      var iwOut=easeIO(Math.min(1,(totalDur-ANIM.idleT)/0.55));
+      var iw=0.84*iwIn*iwOut;
+      if(ANIM.idleT>totalDur){
         ANIM.idleClip=null;ANIM.idleTimer=1.4;return null;
       }
       ANIM.current=ANIM.idleClip;

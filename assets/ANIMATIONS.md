@@ -12,6 +12,12 @@ Wade is an unrigged single-mesh image-to-3D model (0 skins, 0 clips in the GLB),
 
 Anticipation crouch (0.12 s standing / 0.07 s running) → takeoff extension → rise tuck with arms up-and-out → apex float → fall landing-prep → tiered landing absorption (soft/firm/hard/stagger, forward roll at speed). Input buffering, coyote time and variable jump height included. The old pose raised the arms overhead with soft deform weights that included the coat skirt and outer thighs, lifting the pants/coat sides ~0.5 m with the hands; the deform masks now exclude waistband/coat/pants from arm and leg weights (waistband displacement in jump pose: 0.00 m, coat-side mean +0.04 m, measured on the real Wade mesh vertices).
 
+## Animation polish (rig + locomotion + masking)
+
+- **Wade GPU rig (`deform.js`)**: added `uHeadRoll` (head tilts/neck rolls/shrugs), `uTorsoRoll` (lateral bend at the waist so feet stay flat on the ground), `uShLiftL`/`uShLiftR` (subtle clavicle shrug/breath rise), volume-preserving bend cushions at knees/elbows, exertion-coupled breathing speed/depth, gust-modulated coat hem flutter, smooth `bob.rotation.y` handling for 360° spins (no waist twist snapping), and soft gaze look-at toward nearby NPCs, Ember, or the active boss.
+- **Upper-body IK masking (`animlib.js` / `locomotion.js` / `animation.js`)**: `applyUpperBodyPoseBlend` layers combat-ready guard stances, directional lean/arm offsets, exhausted slump, and walking NPC waves/talks without overwriting the 2-bone IK legs — eliminating foot skating while moving.
+- **Fluidity**: added ~0.065-cycle forearm pendulum lag behind shoulder swing, turn look-ahead head anticipation/roll, and smoothstep (`easeIO`) fade-in/out for one-shot clips and idle variants.
+
 ## What fires when
 
 - **Idle**: variants cycle automatically after standing still ~3 s

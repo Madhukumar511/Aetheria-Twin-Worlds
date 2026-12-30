@@ -541,8 +541,9 @@ function releaseHeroGate(){
       /* real image-to-3D Wade (single-mesh, unrigged): dummy joints +
          GPU vertex deformation, see assets/js/deform.js */
       var wu=makeUniforms(['uLegL','uLegR','uKneeL','uKneeR','uLegZL','uLegZR','uAnkL','uAnkR','uPelvisYaw',
-        'uArmL','uArmR','uElbL','uElbR','uArmZL','uArmZR','uTwist','uLean',
-        'uHeadYaw','uHeadPitch','uBreath','uCoat','uCoatSway','uSway','uMount']);
+        'uArmL','uArmR','uElbL','uElbR','uArmZL','uArmZR','uTwist','uLean','uTorsoRoll',
+        'uShLiftL','uShLiftR','uHeadYaw','uHeadPitch','uHeadRoll',
+        'uBreath','uCoat','uCoatSway','uSway','uMount']);
       var wrapped=wrapRealModel(glb,{kind:'wade',uniforms:wu,scale:1.82,
         rotY:-Math.PI/2,yOff:0.91,env:0.42});
       if(!wrapped)return false;

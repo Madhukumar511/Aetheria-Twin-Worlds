@@ -164,18 +164,41 @@
         (roll < 0.9 ? 0 : 1));
       var th = frr(SP_H[sp][0], SP_H[sp][1]);
       var crownW = th * SP_W[sp] * frr(0.88, 1.14);
-      var bright = frr(0.82, 1.18);
-      var tint = [bright * frr(0.92, 1.05), bright, bright * frr(0.88, 1.0)];
+      var bright = frr(0.80, 1.18);
+      var tint = [bright * frr(0.92, 1.06), bright, bright * frr(0.86, 1.0)];
+      var autumnN = (typeof fbm === 'function') ?
+        fbm(x * 0.0085 + 73, z * 0.0085 + 19) : 0.4;
+      var bluebellN = (typeof fbm === 'function') ?
+        fbm(x * 0.014 + 17, z * 0.014 + 59) : 0.4;
+      var mood = 'ancient';
       if (biome === 'S' || h > 27) { /* snow-dusted */
+        mood = 'winter';
         tint = [Math.min(tint[0] * 1.25, 1.45),
           Math.min(tint[1] * 1.3, 1.5), Math.min(tint[2] * 1.42, 1.6)];
       } else if (biome === 'D' || biome === 'C') {
+        mood = 'mountain';
         tint = [tint[0] * 1.12, tint[1] * 0.98, tint[2] * 0.72];
+      } else if (sp >= 2 && autumnN > 0.64 && (!da.d || da.d.type !== 'forest')) {
+        /* GroveScape-inspired autumn pocket (amber / russet / gold) */
+        mood = 'autumn';
+        if (roll < 0.35) {
+          tint = [bright * 1.28, bright * 0.86, bright * 0.40];
+        } else if (roll < 0.68) {
+          tint = [bright * 1.22, bright * 0.66, bright * 0.34];
+        } else {
+          tint = [bright * 1.30, bright * 1.04, bright * 0.44];
+        }
+      } else if (piney) {
+        mood = 'pine';
+        tint = [tint[0] * 0.92, tint[1] * 1.0, tint[2] * 0.96];
+      } else if (sp >= 2 && ((da.d && da.d.type === 'forest') || bluebellN > 0.52)) {
+        mood = 'bluebell';
+        tint = [tint[0] * 0.90, tint[1] * 1.06, tint[2] * 0.90];
       }
       if (trunkTooClose(x, z, crownW)) continue;
       var rec0 = { x: x, y: h - 0.22, z: z, h: th, w: crownW,
         sp: sp, ry: frnd() * 6.283, tint: tint, district: dName,
-        seed: frnd() };
+        seed: frnd(), mood: mood, autumn: mood === 'autumn' ? 1 : 0 };
       records.push(rec0);
       trunkAccept(rec0);
       bySpecies[SP[sp]]++;
@@ -225,7 +248,10 @@
     uFarPx: { value: 6 },           /* crown px handover mid->far */
     uSunDir: { value: new THREE.Vector3(0.5, 0.8, 0.3) },
     uFogColor: { value: new THREE.Color(0xcacdb8) },
-    uFogNear: { value: 340 }, uFogFar: { value: 1550 }
+    uFogNear: { value: 340 }, uFogFar: { value: 1550 },
+    uMoodTint: { value: new THREE.Color(1, 1, 1) },
+    uMistBoost: { value: 1.0 },
+    uShaftBoost: { value: 1.0 }
   };
   var HASH_GLSL =
     'float fHash(){return fract(sin(dot(gl_FragCoord.xy,' +
@@ -235,27 +261,41 @@
     var prev = mat.onBeforeCompile;
     mat.onBeforeCompile = function (sh) {
       if (prev) prev(sh);
-      sh.vertexShader = 'varying float vFDist;\n' + sh.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\n' +
-        '#ifdef USE_INSTANCING\n' +
-        ' vec3 fCenter=vec3(instanceMatrix[3]);\n' +
-        ' vFDist=distance(cameraPosition,fCenter);\n' +
-        ' if(vFDist>' + (NEAR_OUT + 2).toFixed(1) + ') transformed*=0.0;\n' +
-        '#endif\n');
+      sh.uniforms.uSunDir = U.uSunDir;
+      sh.uniforms.uMoodTint = U.uMoodTint;
+      sh.vertexShader = 'varying float vFDist;\nvarying vec3 vFWorldPos;\n' +
+        sh.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\n' +
+          '#ifdef USE_INSTANCING\n' +
+          ' vec3 fCenter=vec3(instanceMatrix[3]);\n' +
+          ' vFDist=distance(cameraPosition,fCenter);\n' +
+          ' vFWorldPos=(instanceMatrix*vec4(transformed,1.0)).xyz;\n' +
+          ' if(vFDist>' + (NEAR_OUT + 2).toFixed(1) + ') transformed*=0.0;\n' +
+          '#else\n' +
+          ' vFWorldPos=(modelMatrix*vec4(transformed,1.0)).xyz;\n' +
+          '#endif\n');
       if (isDepth) {
         sh.fragmentShader = 'varying float vFDist;\n' + sh.fragmentShader;
       } else {
-        sh.fragmentShader = 'varying float vFDist;\n' + HASH_GLSL +
-          sh.fragmentShader.replace('#include <clipping_planes_fragment>',
-            '#include <clipping_planes_fragment>\n' +
-            ' if(fHash()>1.0-smoothstep(' + NEAR_IN.toFixed(1) + ',' +
-            NEAR_OUT.toFixed(1) + ',vFDist)) discard;\n');
+        sh.fragmentShader = 'varying float vFDist;\nvarying vec3 vFWorldPos;\n' +
+          'uniform vec3 uSunDir;\nuniform vec3 uMoodTint;\n' + HASH_GLSL +
+          sh.fragmentShader
+            .replace('#include <clipping_planes_fragment>',
+              '#include <clipping_planes_fragment>\n' +
+              ' if(fHash()>1.0-smoothstep(' + NEAR_IN.toFixed(1) + ',' +
+              NEAR_OUT.toFixed(1) + ',vFDist)) discard;\n')
+            .replace('#include <map_fragment>',
+              '#include <map_fragment>\n' +
+              ' diffuseColor.rgb*=uMoodTint;\n' +
+              ' vec3 fViewD=normalize(vFWorldPos-cameraPosition);\n' +
+              ' float fBack=pow(clamp(dot(fViewD,normalize(uSunDir)),0.0,1.0),3.5);\n' +
+              ' diffuseColor.rgb+=diffuseColor.rgb*vec3(0.42,0.52,0.16)*fBack*0.65;\n');
       }
     };
     var prevKey = mat.customProgramCacheKey;
     mat.customProgramCacheKey = function () {
-      return 'forestNear' + (isDepth ? 'Depth' : '') +
+      return 'forestNear2' + (isDepth ? 'Depth' : '') +
         (prevKey ? prevKey.call(mat) : '');
     };
     mat.needsUpdate = true;
@@ -302,41 +342,56 @@
   }
   /* unit-height species (y 0..1, crown diameter ~0.6) */
   function coniferGeo(dark) {
-    var parts = [{ geo: new THREE.CylinderGeometry(0.016, 0.034, 0.34, 7),
-      color: 0x5a4030, m: m4(0, 0.17, 0) }];
-    var cols = dark ? [0x223c28, 0x29472e, 0x315334, 0x3a5f3a, 0x446b40, 0x4f7847, 0x5a844e]
-      : [0x2c4c2e, 0x345634, 0x3d613a, 0x476d40, 0x527a47, 0x5e874f, 0x6a9358];
-    for (var i = 0; i < 7; i++) {
-      var ft = i / 6;
-      var jx = Math.sin(i * 2.7 + (dark ? 1 : 0)) * 0.018;
-      var jz = Math.cos(i * 2.1) * 0.018;
-      parts.push({ geo: new THREE.ConeGeometry(0.30 - ft * 0.215, 0.30, 8),
+    var parts = [
+      { geo: new THREE.CylinderGeometry(0.015, 0.036, 0.36, 8),
+        color: dark ? 0x4b3526 : 0x5c4130, m: m4(0, 0.18, 0) },
+      /* root flare buttress for grounded trunks */
+      { geo: new THREE.CylinderGeometry(0.032, 0.068, 0.08, 7),
+        color: dark ? 0x412d20 : 0x4e3728, m: m4(0, 0.035, 0) }
+    ];
+    var cols = dark ?
+      [0x1b3322, 0x223c27, 0x29462d, 0x315133, 0x395d39, 0x426940, 0x4c7646, 0x56824d, 0x618f55] :
+      [0x244228, 0x2c4d2e, 0x355834, 0x3f643b, 0x497141, 0x547e48, 0x608b4f, 0x6c9857, 0x78a560];
+    for (var i = 0; i < 9; i++) {
+      var ft = i / 8;
+      var jx = Math.sin(i * 2.9 + (dark ? 1.3 : 0.2)) * 0.022;
+      var jz = Math.cos(i * 2.3 + (dark ? 0.5 : 0)) * 0.022;
+      var rx = (dark ? 0.28 : 0.32) - ft * (dark ? 0.205 : 0.235);
+      parts.push({ geo: new THREE.ConeGeometry(Math.max(0.06, rx), 0.24 - ft * 0.04, 9),
         color: cols[i],
-        m: m4(jx, 0.34 + ft * 0.54, jz, i * 0.7, 1, 1, 1) });
+        m: m4(jx, 0.28 + ft * 0.62, jz, i * 0.85, 1, 1, 0.94 + (i % 2) * 0.1) });
     }
     return mergeParts(parts);
   }
   function broadGeo(willow) {
-    var parts = [{ geo: new THREE.CylinderGeometry(0.02, 0.04, 0.42, 7),
-      color: willow ? 0x6b5638 : 0x5d4630, m: m4(0, 0.21, 0, 0, 1, 1, 1, 0.05) }];
-    [[0.10, 0.52, 0.03, 0.7], [-0.11, 0.55, -0.02, -0.75],
-     [0.02, 0.58, 0.11, 0.35]].forEach(function (b) {
-      parts.push({ geo: new THREE.CylinderGeometry(0.008, 0.02, 0.3, 5),
-        color: 0x5d4630, m: m4(b[0] * 0.5, b[1] - 0.1, b[2] * 0.5, 0, 1, 1, 1, b[3]) });
+    var bark = willow ? 0x655034 : 0x543e2a;
+    var parts = [
+      { geo: new THREE.CylinderGeometry(0.021, 0.044, 0.44, 8),
+        color: bark, m: m4(0, 0.22, 0, 0, 1, 1, 1, 0.045) },
+      { geo: new THREE.CylinderGeometry(0.04, 0.078, 0.09, 7),
+        color: willow ? 0x524029 : 0x463322, m: m4(0, 0.04, 0) }
+    ];
+    [[0.11, 0.51, 0.03, 0.72], [-0.12, 0.54, -0.02, -0.78],
+     [0.02, 0.57, 0.12, 0.38], [-0.03, 0.55, -0.11, -0.34]].forEach(function (b) {
+      parts.push({ geo: new THREE.CylinderGeometry(0.009, 0.021, 0.33, 5),
+        color: bark, m: m4(b[0] * 0.5, b[1] - 0.09, b[2] * 0.5, 0, 1, 1, 1, b[3]) });
     });
     var blobs = willow ?
-      [[0, 0.78, 0, 0.30, 0.30], [0.20, 0.66, 0.06, 0.20, 0.34],
-       [-0.20, 0.68, -0.05, 0.20, 0.32], [0.05, 0.60, -0.18, 0.19, 0.30],
-       [-0.04, 0.62, 0.19, 0.19, 0.30]] :
-      [[0, 0.76, 0, 0.30, 0.26], [0.19, 0.68, 0.07, 0.21, 0.20],
-       [-0.19, 0.70, -0.06, 0.20, 0.19], [0.04, 0.88, -0.08, 0.20, 0.18],
-       [-0.05, 0.66, 0.18, 0.18, 0.17]];
-    var cols = willow ? [0x5d8438, 0x6b9440, 0x7aa34a, 0x86ae52, 0x749a44]
-      : [0x466f34, 0x527d3c, 0x5f8c44, 0x6c9a4c, 0x588544];
+      [[0, 0.79, 0, 0.31, 0.28], [0.21, 0.66, 0.06, 0.20, 0.34],
+       [-0.21, 0.68, -0.05, 0.20, 0.32], [0.05, 0.59, -0.19, 0.19, 0.30],
+       [-0.05, 0.61, 0.20, 0.19, 0.30], [0.12, 0.87, -0.08, 0.19, 0.20],
+       [-0.13, 0.86, 0.09, 0.18, 0.19]] :
+      [[0, 0.75, 0, 0.30, 0.25], [0.21, 0.67, 0.07, 0.22, 0.20],
+       [-0.21, 0.69, -0.06, 0.21, 0.19], [0.04, 0.89, -0.07, 0.21, 0.19],
+       [-0.05, 0.65, 0.20, 0.19, 0.17], [0.14, 0.82, 0.12, 0.18, 0.17],
+       [-0.16, 0.80, -0.11, 0.19, 0.18], [0.02, 0.68, -0.20, 0.18, 0.17]];
+    var cols = willow ?
+      [0x4f752f, 0x5c8438, 0x6b9440, 0x7aa34a, 0x86ae52, 0x749a44, 0x8eb858] :
+      [0x3b612b, 0x487234, 0x55803d, 0x628f45, 0x709e4e, 0x598642, 0x7ba956, 0x4f7b3a];
     blobs.forEach(function (b, i) {
       parts.push({ geo: new THREE.IcosahedronGeometry(1, 1),
         color: cols[i % cols.length],
-        m: m4(b[0], b[1], b[2], i * 1.3, b[3], b[4], b[3]) });
+        m: m4(b[0], b[1], b[2], i * 1.37, b[3], b[4], b[3] * (0.9 + (i % 3) * 0.08)) });
     });
     return mergeParts(parts);
   }
@@ -361,22 +416,41 @@
   var tmpC = new THREE.Color();
   var nearTiles = [], canopyTiles = [];
 
-  /* canopy ground-shading disc texture (soft radial falloff) */
+  /* dappled canopy ground-shading disc texture (GroveScape-style
+     leaf-gap sunlight mottling instead of a flat smooth circle) */
   var discCanvas = document.createElement('canvas');
   discCanvas.width = discCanvas.height = 128;
   (function () {
     var g = discCanvas.getContext('2d');
-    var gr = g.createRadialGradient(64, 64, 4, 64, 64, 62);
-    gr.addColorStop(0, 'rgba(255,255,255,0.95)');
-    gr.addColorStop(0.55, 'rgba(255,255,255,0.5)');
+    var gr = g.createRadialGradient(64, 64, 6, 64, 64, 62);
+    gr.addColorStop(0, 'rgba(255,255,255,0.88)');
+    gr.addColorStop(0.58, 'rgba(255,255,255,0.48)');
     gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    /* dappled leaf shadow blotches + tiny sunlit gaps */
+    g.globalCompositeOperation = 'source-atop';
+    for (var bi = 0; bi < 42; bi++) {
+      var ba = frnd() * 6.283, br = Math.pow(frnd(), 0.65) * 46;
+      var bx = 64 + Math.cos(ba) * br, by = 64 + Math.sin(ba) * br;
+      var rad = 6 + frnd() * 12;
+      g.fillStyle = bi % 3 === 0 ? 'rgba(255,255,240,0.38)' : 'rgba(20,30,14,0.45)';
+      g.beginPath(); g.ellipse(bx, by, rad, rad * (0.6 + frnd() * 0.5), ba, 0, 7); g.fill();
+    }
+    g.globalCompositeOperation = 'destination-out';
+    for (var hi = 0; hi < 24; hi++) {
+      var ha = frnd() * 6.283, hr = Math.pow(frnd(), 0.7) * 48;
+      var hx = 64 + Math.cos(ha) * hr, hy = 64 + Math.sin(ha) * hr;
+      var hrad = 2.5 + frnd() * 5.2;
+      g.fillStyle = 'rgba(0,0,0,' + (0.28 + frnd() * 0.42).toFixed(2) + ')';
+      g.beginPath(); g.arc(hx, hy, hrad, 0, 7); g.fill();
+    }
+    g.globalCompositeOperation = 'source-over';
   })();
   var discTex = new THREE.CanvasTexture(discCanvas);
-  var discGeo = new THREE.CircleGeometry(1, 10);
+  var discGeo = new THREE.CircleGeometry(1, 12);
   discGeo.rotateX(-Math.PI / 2);
   var canopyMat = new THREE.MeshBasicMaterial({ map: discTex,
-    transparent: true, opacity: 0.34, depthWrite: false });
+    transparent: true, opacity: 0.36, depthWrite: false });
 
   Object.keys(tiles).forEach(function (k) {
     var list = tiles[k];
@@ -604,6 +678,7 @@
     sh.uniforms.uProj = U.uProj;
     sh.uniforms.uFarPx = U.uFarPx;
     sh.uniforms.uSunDir = U.uSunDir;
+    sh.uniforms.uMoodTint = U.uMoodTint;
     sh.uniforms.uNormalAtlas = { value: atlasNormal };
     sh.vertexShader =
       'attribute vec4 aImp;\n' + /* species, seed, crownW, rotY */
@@ -611,7 +686,7 @@
       'uniform float uFarPx;\n' +
       'varying vec2 vImpUv;\nvarying float vFDist;\n' +
       'varying float vCrownPx;\nvarying vec3 vRight;\n' +
-      'varying vec3 vFacing;\n' +
+      'varying vec3 vFacing;\nvarying vec3 vImpWorldPos;\n' +
       sh.vertexShader
         .replace('#include <beginnormal_vertex>',
           '#include <beginnormal_vertex>\n' +
@@ -644,15 +719,16 @@
           ' transformed=vec3(fRight.x*(position.x+fSway*position.y*position.y),' +
           ' position.y,' +
           ' fRight.z*(position.x+fSway*position.y*position.y));\n' +
+          ' vImpWorldPos=(instanceMatrix*vec4(transformed,1.0)).xyz;\n' +
           ' if(fDist<' + (NEAR_IN - 2).toFixed(1) +
           '||vCrownPx<uFarPx-1.6) transformed*=0.0;\n' +
           '#endif\n');
     sh.fragmentShader =
       'uniform sampler2D uNormalAtlas;\nuniform vec3 uSunDir;\n' +
-      'uniform float uFarPx;\n' +
+      'uniform vec3 uMoodTint;\nuniform float uFarPx;\n' +
       'varying vec2 vImpUv;\nvarying float vFDist;\n' +
       'varying float vCrownPx;\nvarying vec3 vRight;\n' +
-      'varying vec3 vFacing;\n' + HASH_GLSL +
+      'varying vec3 vFacing;\nvarying vec3 vImpWorldPos;\n' + HASH_GLSL +
       sh.fragmentShader.replace('#include <map_fragment>',
         ' float fKeep=smoothstep(' + NEAR_IN.toFixed(1) + ',' +
         NEAR_OUT.toFixed(1) + ',vFDist)' +
@@ -662,11 +738,14 @@
         ' vec3 fN=texture2D(uNormalAtlas,vImpUv).rgb*2.0-1.0;\n' +
         ' vec3 fWorldN=normalize(vRight*fN.x+vec3(0.0,1.0,0.0)*fN.y' +
         '+vFacing*max(fN.z,0.0));\n' +
-        ' float fSun=0.58+0.62*max(dot(fWorldN,normalize(uSunDir)),0.0);\n' +
+        ' vec3 fSunN=normalize(uSunDir);\n' +
+        ' float fSun=0.58+0.62*max(dot(fWorldN,fSunN),0.0);\n' +
+        ' float fBack=pow(clamp(dot(normalize(vImpWorldPos-cameraPosition),fSunN),0.0,1.0),3.2);\n' +
         ' diffuseColor*=fTex;\n' +
-        ' diffuseColor.rgb*=fSun;\n');
+        ' diffuseColor.rgb*=fSun*uMoodTint;\n' +
+        ' diffuseColor.rgb+=diffuseColor.rgb*vec3(0.36,0.44,0.14)*fBack*0.55;\n');
   };
-  impMat.customProgramCacheKey = function () { return 'forestImpostor1'; };
+  impMat.customProgramCacheKey = function () { return 'forestImpostor2'; };
 
   /* impostors + far points split into 4 quadrants for frustum
      culling; shader band tests do the rest */
@@ -767,6 +846,401 @@
     farMeshes.push(pts);
   }
 
+  /* ---------- GroveScape-inspired forest floor & atmosphere ----------
+     Inspired by Bala (@Bala3dVerse) GroveScape V2.1 (Bluebell Wood,
+     Mountain Trail, Ancient Oak Wood): NO Blender assets are imported —
+     everything below is lightweight WebGL instanced geometry streamed in
+     160 m tiles so RTX 3050 laptops and phones stay fast. */
+  var FLOOR_TILE = 160;
+  var FLOOR_RANGE = SOFTWARE_GL ? 55 : (IS_DESKTOP ? 120 : 80);
+  var floorTiles = [];
+  var floorCounts = { bluebells: 0, whiteFlowers: 0, trailGrass: 0,
+    pebbles: 0, twigs: 0, moss: 0, leaves3D: 0 };
+
+  function pushTiled(map, x, z, item) {
+    var k = Math.floor(x / FLOOR_TILE) + ',' + Math.floor(z / FLOOR_TILE);
+    (map[k] || (map[k] = [])).push(item);
+  }
+  function buildFloorTiles(map, geo, mat, kind, renderOrd, recvShadow) {
+    var keys = Object.keys(map);
+    keys.forEach(function (k) {
+      var list = map[k];
+      if (!list.length) return;
+      var parts = k.split(',');
+      var cx = (+parts[0] + 0.5) * FLOOR_TILE;
+      var cz = (+parts[1] + 0.5) * FLOOR_TILE;
+      var im = new THREE.InstancedMesh(geo, mat, list.length);
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        dummy.position.set(it.x, it.y, it.z);
+        dummy.rotation.set(it.rx || 0, it.ry || 0, it.rz || 0);
+        dummy.scale.set(it.sx, it.sy, it.sz);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+        if (it.c) im.setColorAt(i, tmpC.setRGB(it.c[0], it.c[1], it.c[2]));
+      }
+      im.castShadow = false;
+      im.receiveShadow = !!recvShadow;
+      if (renderOrd) im.renderOrder = renderOrd;
+      im.computeBoundingSphere();
+      im.userData.forestTile = { x: cx, z: cz, kind: 'floor-' + kind, tile: FLOOR_TILE };
+      im.visible = false;
+      scene.add(im);
+      floorTiles.push(im);
+    });
+  }
+  function patchFloorWind(mat, amp, key) {
+    mat.onBeforeCompile = function (sh) {
+      sh.uniforms.uWindTime = U.uWindTime;
+      sh.vertexShader = 'uniform float uWindTime;\n' +
+        sh.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\n' +
+          '#ifdef USE_INSTANCING\n' +
+          ' float fwPh=instanceMatrix[3][0]*0.31+instanceMatrix[3][2]*0.23;\n' +
+          ' float fwH=max(position.y,0.0);\n' +
+          ' float fwSway=sin(uWindTime*1.85+fwPh)+sin(uWindTime*3.1+fwPh*1.7)*0.35;\n' +
+          ' transformed.x+=fwSway*fwH*fwH*' + amp.toFixed(3) + ';\n' +
+          ' transformed.z+=cos(uWindTime*1.45+fwPh*1.2)*fwH*fwH*' + (amp * 0.65).toFixed(3) + ';\n' +
+          '#endif\n');
+    };
+    mat.customProgramCacheKey = function () { return key; };
+  }
+
+  /* shared organic floor geometries (tapered blades, no boxy planes) */
+  var bluebellGeo = mergeParts([
+    /* drooping bluebell spike: slender stem + cluster of hanging bells + pointed leaves */
+    { geo: new THREE.CylinderGeometry(0.011, 0.017, 0.42, 4), color: 0x3b6930, m: m4(0, 0.21, 0, 0, 1, 1, 1, 0.08) },
+    { geo: new THREE.ConeGeometry(0.056, 0.11, 5), color: 0x5c68e8, m: m4(0.05, 0.40, 0, 0, 1, 1, 1, 2.7) },
+    { geo: new THREE.ConeGeometry(0.05, 0.10, 5), color: 0x7058ec, m: m4(-0.04, 0.34, 0.04, 1.8, 1, 1, 1, 2.6) },
+    { geo: new THREE.ConeGeometry(0.048, 0.095, 5), color: 0x4872ea, m: m4(0.03, 0.28, -0.05, 3.4, 1, 1, 1, 2.8) },
+    { geo: new THREE.ConeGeometry(0.044, 0.085, 5), color: 0x8672f2, m: m4(-0.02, 0.45, -0.02, 0.9, 1, 1, 1, 2.5) },
+    { geo: new THREE.ConeGeometry(0.036, 0.34, 3), color: 0x2f5e2c, m: m4(0.05, 0.15, 0.02, 0.6, 1.6, 1, 0.35, -0.35) },
+    { geo: new THREE.ConeGeometry(0.034, 0.30, 3), color: 0x376930, m: m4(-0.05, 0.13, -0.02, 2.3, 1.6, 1, 0.35, 0.38) }
+  ]);
+  var whiteFlwGeo = mergeParts([
+    { geo: new THREE.CylinderGeometry(0.01, 0.015, 0.34, 4), color: 0x466d32, m: m4(0, 0.17, 0) },
+    { geo: new THREE.CylinderGeometry(0.11, 0.03, 0.05, 6), color: 0xf4f2e8, m: m4(0, 0.35, 0) },
+    { geo: new THREE.CylinderGeometry(0.04, 0.04, 0.06, 5), color: 0xe6cf64, m: m4(0, 0.365, 0) }
+  ]);
+  /* fanned tuft of 6 pointed grass blades (organic Mountain Trail clump) */
+  var trailGrassGeo = mergeParts([
+    { geo: new THREE.ConeGeometry(0.038, 0.56, 3), color: 0x5c7a36, m: m4(0, 0.25, 0, 0.1, 1.4, 1, 0.32, 0.18) },
+    { geo: new THREE.ConeGeometry(0.036, 0.50, 3), color: 0x6f8b3f, m: m4(0.06, 0.22, 0.03, 1.15, 1.35, 1, 0.32, -0.30) },
+    { geo: new THREE.ConeGeometry(0.034, 0.46, 3), color: 0x7e9644, m: m4(-0.06, 0.20, -0.03, 2.25, 1.35, 1, 0.32, 0.34) },
+    { geo: new THREE.ConeGeometry(0.032, 0.44, 3), color: 0x637e37, m: m4(0.02, 0.19, -0.06, 3.4, 1.25, 1, 0.32, -0.22) },
+    { geo: new THREE.ConeGeometry(0.030, 0.40, 3), color: 0x899d4a, m: m4(-0.03, 0.17, 0.06, 4.6, 1.2, 1, 0.32, 0.28) },
+    { geo: new THREE.ConeGeometry(0.032, 0.36, 3), color: 0x768f40, m: m4(0.08, 0.15, -0.02, 5.5, 1.25, 1, 0.32, -0.44) }
+  ]);
+  var pebbleGeo = new THREE.DodecahedronGeometry(0.15, 0);
+  var twigGeo = new THREE.CylinderGeometry(0.015, 0.032, 1.0, 5);
+  twigGeo.rotateZ(Math.PI / 2);
+  var mossGeo = new THREE.SphereGeometry(0.55, 7, 5);
+  mossGeo.scale(1.3, 0.24, 1.1);
+  var leaf3DGeo = new THREE.ConeGeometry(0.09, 0.18, 3);
+  leaf3DGeo.scale(0.85, 1, 0.18);
+  leaf3DGeo.rotateX(-Math.PI / 2);
+
+  var bluebellMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, side: THREE.DoubleSide });
+  patchFloorWind(bluebellMat, 0.20, 'forestBluebellWind2');
+  var whiteFlwMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.80, side: THREE.DoubleSide });
+  patchFloorWind(whiteFlwMat, 0.16, 'forestWhiteFlwWind2');
+  var trailGrassMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, side: THREE.DoubleSide });
+  patchFloorWind(trailGrassMat, 0.24, 'forestTrailGrassWind2');
+  var pebbleMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, flatShading: true });
+  var twigMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.97, flatShading: true });
+  var mossMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.98, flatShading: true });
+  var leaf3DMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.94, side: THREE.DoubleSide });
+
+  var bluebellMap = {}, whiteFlwMap = {}, trailGrassMap = {},
+    pebbleMap = {}, twigMap = {}, mossMap = {}, leaf3DMap = {};
+  var mistSpots = [];
+  var shaftAnchors = [];
+  var floorCap = SOFTWARE_GL ? 1400 : (IS_DESKTOP ? 4200 : 2200);
+
+  /* 1) Under-canopy detail: Bluebells, moss cushions, fallen branches,
+        and 3D fallen leaves/cones around forest trees (especially
+        dense near core valley/spawn groves and Emerald Wilds) */
+  for (var ri = 0; ri < records.length; ri++) {
+    var rc = records[ri];
+    var distCore = Math.hypot(rc.x, rc.z);
+    var inShowcase = distCore < 220 || rc.district === 'Emerald Wilds' ||
+      rc.district === 'Pinefall Highlands' || rc.mood === 'bluebell' || rc.mood === 'autumn';
+    if (!inShowcase) continue;
+    /* keep floor density higher in the core valley so spawn/trails feel handcrafted */
+    var nearMul = distCore < 180 ? 1 : 0.45;
+    if (SOFTWARE_GL && distCore > 140) continue;
+    var mistTh = SOFTWARE_GL ? 0.18 : 0.45;
+    if (rc.canopy > mistTh && mistSpots.length < 32 && frnd() < (distCore < 190 ? 0.28 : 0.09)) {
+      mistSpots.push({ x: rc.x, y: rc.y + 0.6 + frnd() * 1.1, z: rc.z,
+        s: 14 + frnd() * 14, ph: frnd() * 6.283, sp: 0.25 + frnd() * 0.45,
+        mood: rc.mood });
+    }
+    if (rc.canopy > mistTh && shaftAnchors.length < 64 && frnd() < (distCore < 190 ? 0.30 : 0.08)) {
+      shaftAnchors.push({ x: rc.x, y: rc.y + 0.2, z: rc.z, h: rc.h });
+    }
+
+    /* Bluebell Wood carpets under broadleaf/bluebell groves */
+    if ((rc.mood === 'bluebell' || (rc.sp >= 2 && distCore < 170)) &&
+        floorCounts.bluebells < floorCap && frnd() < 0.72 * nearMul) {
+      var bbN = SOFTWARE_GL ? 3 : (distCore < 150 ? 6 : 3);
+      for (var bi = 0; bi < bbN; bi++) {
+        var ba = frnd() * 6.283, br = 1.2 + Math.pow(frnd(), 0.7) * Math.max(3.2, rc.w * 0.95);
+        var bx = rc.x + Math.cos(ba) * br, bz = rc.z + Math.sin(ba) * br;
+        if (window.designPathDist && window.designPathDist(bx, bz) < 2.2) continue;
+        var bh = heightAt(bx, bz);
+        if (bh < 0.35) continue;
+        var bs = 0.78 + frnd() * 0.62;
+        var blueShade = frnd();
+        var bc = blueShade < 0.5 ? [0.92, 0.94, 1.18] :
+          (blueShade < 0.85 ? [1.05, 0.88, 1.22] : [0.85, 1.0, 1.25]);
+        pushTiled(bluebellMap, bx, bz, { x: bx, y: bh - 0.04, z: bz,
+          rx: (frnd() - 0.5) * 0.14, ry: frnd() * 6.283, rz: (frnd() - 0.5) * 0.14,
+          sx: bs, sy: bs * (0.88 + frnd() * 0.35), sz: bs, c: bc });
+        floorCounts.bluebells++;
+      }
+    }
+
+    /* Moss cushions hugging roots in Ancient Oak / lush groves (deep linear emerald, embedded) */
+    if ((rc.mood === 'ancient' || rc.mood === 'bluebell' || rc.canopy > 0.52) &&
+        floorCounts.moss < Math.round(floorCap * 0.32) && frnd() < 0.52 * nearMul) {
+      var ma = frnd() * 6.283, mr = 0.7 + frnd() * 2.1;
+      var mx = rc.x + Math.cos(ma) * mr, mz = rc.z + Math.sin(ma) * mr;
+      var mh = heightAt(mx, mz);
+      if (mh > 0.3) {
+        var ms = 0.55 + frnd() * 0.85;
+        var mTiltX = clamp((heightAt(mx, mz + 0.6) - heightAt(mx, mz - 0.6)) / 1.2, -0.45, 0.45);
+        var mTiltZ = clamp(-(heightAt(mx + 0.6, mz) - heightAt(mx - 0.6, mz)) / 1.2, -0.45, 0.45);
+        pushTiled(mossMap, mx, mz, { x: mx, y: mh - 0.045, z: mz,
+          rx: mTiltX, ry: frnd() * 6.283, rz: mTiltZ,
+          sx: ms, sy: ms * (0.7 + frnd() * 0.4), sz: ms,
+          c: [0.05 + frnd() * 0.03, 0.12 + frnd() * 0.05, 0.03 + frnd() * 0.015] });
+        floorCounts.moss++;
+      }
+    }
+
+    /* Fallen branches & twigs on the forest floor */
+    if (floorCounts.twigs < Math.round(floorCap * 0.4) && frnd() < 0.46 * nearMul) {
+      var ta = frnd() * 6.283, tr = 1.4 + frnd() * 4.2;
+      var tx = rc.x + Math.cos(ta) * tr, tz = rc.z + Math.sin(ta) * tr;
+      var th3 = heightAt(tx, tz);
+      if (th3 > 0.3) {
+        var ts = 0.65 + frnd() * 1.15;
+        var tTiltX = clamp((heightAt(tx, tz + 0.5) - heightAt(tx, tz - 0.5)), -0.35, 0.35);
+        var tTiltZ = clamp(-(heightAt(tx + 0.5, tz) - heightAt(tx - 0.5, tz)), -0.35, 0.35);
+        pushTiled(twigMap, tx, tz, { x: tx, y: th3 + 0.012, z: tz,
+          rx: tTiltX + (frnd() - 0.5) * 0.06, ry: frnd() * 6.283, rz: tTiltZ + (frnd() - 0.5) * 0.06,
+          sx: ts, sy: 0.7 + frnd() * 0.6, sz: 0.7 + frnd() * 0.6,
+          c: [0.11 + frnd() * 0.05, 0.07 + frnd() * 0.03, 0.035 + frnd() * 0.02] });
+        floorCounts.twigs++;
+      }
+    }
+
+    /* 3D fallen leaves & pine needles/cones around trunks */
+    if (floorCounts.leaves3D < Math.round(floorCap * 0.9) && frnd() < 0.65 * nearMul) {
+      var ln = SOFTWARE_GL ? 2 : (distCore < 150 ? 4 : 2);
+      for (var li = 0; li < ln; li++) {
+        var la = frnd() * 6.283, lr = 0.9 + frnd() * 3.8;
+        var lx = rc.x + Math.cos(la) * lr, lz = rc.z + Math.sin(la) * lr;
+        var lh = heightAt(lx, lz);
+        if (lh < 0.3) continue;
+        var lc;
+        if (rc.mood === 'autumn') {
+          lc = frnd() < 0.5 ? [0.46, 0.14, 0.02] : [0.54, 0.28, 0.03];
+        } else if (rc.sp < 2) {
+          lc = [0.12 + frnd() * 0.04, 0.06 + frnd() * 0.03, 0.02 + frnd() * 0.015];
+        } else {
+          lc = frnd() < 0.45 ? [0.18, 0.11, 0.03] : [0.28, 0.14, 0.03];
+        }
+        var ls = 0.75 + frnd() * 0.85;
+        pushTiled(leaf3DMap, lx, lz, { x: lx, y: lh + 0.018, z: lz,
+          rx: (frnd() - 0.5) * 0.24, ry: frnd() * 6.283, rz: (frnd() - 0.5) * 0.24,
+          sx: ls, sy: 1, sz: ls * (0.75 + frnd() * 0.4), c: lc });
+        floorCounts.leaves3D++;
+      }
+    }
+  }
+
+  /* 2) Mountain Trail & Bluebell Trail shoulders: hug authored paths
+        with clumped wild grass, white ground flowers, pebbles & twigs */
+  var designPaths = (window.WORLD_DESIGN && window.WORLD_DESIGN.paths) || [];
+  designPaths.forEach(function (dp) {
+    if (dp.kind === 'street' || dp.kind === 'lane') return;
+    var step = dp.kind === 'trail' || dp.kind === 'spur' ? 2.4 : 4.2;
+    var shoulderBase = (dp.width || 3.0) * 0.5;
+    for (var pi = 0; pi < dp.pts.length - 1; pi++) {
+      var ax = dp.pts[pi][0], az = dp.pts[pi][1];
+      var bx = dp.pts[pi + 1][0], bz = dp.pts[pi + 1][1];
+      var segLen = Math.hypot(bx - ax, bz - az);
+      var nx = -(bz - az) / (segLen || 1), nz = (bx - ax) / (segLen || 1);
+      var steps = Math.max(1, Math.floor(segLen / step));
+      for (var si = 0; si < steps; si++) {
+        var f = (si + frnd()) / steps;
+        var px = ax + (bx - ax) * f, pz = az + (bz - az) * f;
+        var onBridge = Math.abs(pz) < 3.4 && Math.abs(px - riverX(0)) < 17;
+        if (onBridge) continue;
+        [-1, 1].forEach(function (side) {
+          /* trail pebbles & small stones embedded right along the dirt edge */
+          if (floorCounts.pebbles < Math.round(floorCap * 0.55) && frnd() < (SOFTWARE_GL ? 0.35 : 0.72)) {
+            var po = shoulderBase * (0.55 + frnd() * 0.75) * side;
+            var pbx = px + nx * po + (frnd() - 0.5) * 0.5;
+            var pbz = pz + nz * po + (frnd() - 0.5) * 0.5;
+            var pbh = heightAt(pbx, pbz);
+            if (pbh > 0.35) {
+              var ps = 0.45 + frnd() * 0.85;
+              var gr = 0.16 + frnd() * 0.14;
+              pushTiled(pebbleMap, pbx, pbz, { x: pbx, y: pbh - ps * 0.015, z: pbz,
+                rx: frnd() * 3, ry: frnd() * 6.283, rz: frnd() * 3,
+                sx: ps * (0.85 + frnd() * 0.45), sy: ps * 0.42, sz: ps * (0.8 + frnd() * 0.45),
+                c: [gr * 1.12, gr * 1.03, gr * 0.88] });
+              floorCounts.pebbles++;
+            }
+          }
+          /* clumped wild grass tufts hugging the trail bank (Mountain Trail feel) */
+          if (floorCounts.trailGrass < floorCap && frnd() < (SOFTWARE_GL ? 0.4 : 0.85)) {
+            var go = (shoulderBase + 0.35 + frnd() * 3.0) * side;
+            var gx2 = px + nx * go + (frnd() - 0.5) * 0.7;
+            var gz2 = pz + nz * go + (frnd() - 0.5) * 0.7;
+            var gh2 = heightAt(gx2, gz2);
+            if (gh2 > 0.35) {
+              var gs = 0.75 + frnd() * 0.95;
+              var dryK = frnd() > 0.68 ? 1 : 0;
+              var gc = dryK ? [0.95, 0.90, 0.58] : [0.76 + frnd() * 0.2, 0.96, 0.64 + frnd() * 0.14];
+              pushTiled(trailGrassMap, gx2, gz2, { x: gx2, y: gh2 - 0.04, z: gz2,
+                rx: (frnd() - 0.5) * 0.16, ry: frnd() * 6.283, rz: (frnd() - 0.5) * 0.16,
+                sx: gs, sy: gs * (0.8 + frnd() * 0.45), sz: gs, c: gc });
+              floorCounts.trailGrass++;
+            }
+          }
+          /* small white woodland flowers (cow-parsley / trail daisies) */
+          if (floorCounts.whiteFlowers < Math.round(floorCap * 0.38) && frnd() < (SOFTWARE_GL ? 0.16 : 0.36)) {
+            var wo = (shoulderBase + 0.9 + frnd() * 3.4) * side;
+            var wx = px + nx * wo + (frnd() - 0.5) * 0.7;
+            var wz = pz + nz * wo + (frnd() - 0.5) * 0.7;
+            var wh = heightAt(wx, wz);
+            if (wh > 0.4) {
+              var ws = 0.7 + frnd() * 0.65;
+              pushTiled(whiteFlwMap, wx, wz, { x: wx, y: wh - 0.02, z: wz,
+                ry: frnd() * 6.283, sx: ws, sy: ws * (0.85 + frnd() * 0.4), sz: ws,
+                c: [1, 0.99, 0.94] });
+              floorCounts.whiteFlowers++;
+            }
+          }
+          /* bluebell clumps flanking the Lake Trail & Spawn woods edge */
+          if (dp.name && (dp.name.indexOf('Lake trail') >= 0 || dp.name.indexOf('Main road') >= 0) &&
+              floorCounts.bluebells < floorCap && frnd() < (SOFTWARE_GL ? 0.14 : 0.32)) {
+            var bo = (shoulderBase + 1.8 + frnd() * 4.5) * side;
+            var bbx = px + nx * bo + (frnd() - 0.5) * 0.9;
+            var bbz = pz + nz * bo + (frnd() - 0.5) * 0.9;
+            var bbh = heightAt(bbx, bbz);
+            if (bbh > 0.45 && Math.hypot(bbx, bbz - 58) > 12) {
+              var bbs = 0.85 + frnd() * 0.65;
+              pushTiled(bluebellMap, bbx, bbz, { x: bbx, y: bbh - 0.02, z: bbz,
+                rx: (frnd() - 0.5) * 0.14, ry: frnd() * 6.283, rz: (frnd() - 0.5) * 0.14,
+                sx: bbs, sy: bbs * (0.9 + frnd() * 0.3), sz: bbs,
+                c: frnd() < 0.6 ? [0.92, 0.94, 1.2] : [1.06, 0.88, 1.24] });
+              floorCounts.bluebells++;
+            }
+          }
+        });
+      }
+    }
+  });
+
+  buildFloorTiles(bluebellMap, bluebellGeo, bluebellMat, 'bluebells', 0, true);
+  buildFloorTiles(whiteFlwMap, whiteFlwGeo, whiteFlwMat, 'whiteFlowers', 0, true);
+  buildFloorTiles(trailGrassMap, trailGrassGeo, trailGrassMat, 'trailGrass', 0, true);
+  buildFloorTiles(pebbleMap, pebbleGeo, pebbleMat, 'pebbles', 0, true);
+  buildFloorTiles(twigMap, twigGeo, twigMat, 'twigs', 0, true);
+  buildFloorTiles(mossMap, mossGeo, mossMat, 'moss', 0, true);
+  buildFloorTiles(leaf3DMap, leaf3DGeo, leaf3DMat, 'leaves3D', 1, true);
+
+  /* 3) Ancient Oak low-lying drifting forest ground mist (1 draw call!) */
+  var mistTex = (function () {
+    var cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    var g = cv.getContext('2d');
+    var gr = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+    gr.addColorStop(0, 'rgba(226,236,228,0.52)');
+    gr.addColorStop(0.5, 'rgba(210,224,218,0.22)');
+    gr.addColorStop(1, 'rgba(210,224,218,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(cv);
+  })();
+  var groundMistGeo = new THREE.PlaneGeometry(1, 1);
+  groundMistGeo.rotateX(-Math.PI / 2);
+  var groundMistMat = new THREE.MeshBasicMaterial({ map: mistTex,
+    transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide });
+  var groundMistMesh = mistSpots.length ?
+    new THREE.InstancedMesh(groundMistGeo, groundMistMat, mistSpots.length) : null;
+  if (groundMistMesh) {
+    groundMistMesh.renderOrder = 2;
+    groundMistMesh.frustumCulled = false;
+    groundMistMesh.name = 'forest-ground-mist';
+    scene.add(groundMistMesh);
+  }
+
+  /* 4) GroveScape-style dappled sunlight shafts between trees (1 draw call!) */
+  var shaftTex = (function () {
+    var cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
+    var g = cv.getContext('2d');
+    var lg = g.createLinearGradient(0, 0, 0, 128);
+    lg.addColorStop(0, 'rgba(255,244,205,0)');
+    lg.addColorStop(0.22, 'rgba(255,242,198,0.38)');
+    lg.addColorStop(0.75, 'rgba(255,236,184,0.16)');
+    lg.addColorStop(1, 'rgba(255,232,175,0)');
+    g.fillStyle = lg; g.fillRect(0, 0, 64, 128);
+    /* soft feathered vertical shaft edges */
+    g.globalCompositeOperation = 'destination-in';
+    var hg = g.createLinearGradient(0, 0, 64, 0);
+    hg.addColorStop(0, 'rgba(0,0,0,0)');
+    hg.addColorStop(0.35, 'rgba(0,0,0,1)');
+    hg.addColorStop(0.65, 'rgba(0,0,0,1)');
+    hg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = hg; g.fillRect(0, 0, 64, 128);
+    return new THREE.CanvasTexture(cv);
+  })();
+  var shaftGeo = mergeParts([
+    { geo: new THREE.PlaneGeometry(1, 1), color: 0xffffff, m: m4(0, 0.5, 0, 0) },
+    { geo: new THREE.PlaneGeometry(1, 1), color: 0xffffff, m: m4(0, 0.5, 0, Math.PI / 2) }
+  ]);
+  var shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex,
+    transparent: true, opacity: 0.14, depthWrite: false,
+    blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  var shaftPoolN = SOFTWARE_GL ? 0 : Math.min(14, shaftAnchors.length);
+  var shaftMesh = shaftPoolN ?
+    new THREE.InstancedMesh(shaftGeo, shaftMat, shaftPoolN) : null;
+  if (shaftMesh) {
+    shaftMesh.renderOrder = 3;
+    shaftMesh.frustumCulled = false;
+    shaftMesh.name = 'forest-light-shafts';
+    scene.add(shaftMesh);
+  }
+  var _shaftQ = new THREE.Quaternion();
+  var _shaftUp = new THREE.Vector3(0, 1, 0);
+  var _shaftDir = new THREE.Vector3();
+
+  /* ---------- live forest mood presets (GroveScape-inspired) ---------- */
+  var FOREST_PRESETS = {
+    default:  { tint: [1.0, 1.0, 1.0], mist: 1.0, shafts: 1.0, label: 'Natural Twin Worlds' },
+    bluebell: { tint: [0.92, 1.08, 0.96], mist: 0.85, shafts: 1.15, label: 'Bluebell Wood' },
+    ancient:  { tint: [0.84, 0.94, 0.82], mist: 1.85, shafts: 1.45, label: 'Ancient Oak Wood' },
+    autumn:   { tint: [1.26, 0.86, 0.54], mist: 0.95, shafts: 1.35, label: 'Autumn Wood' },
+    mountain: { tint: [1.04, 1.02, 0.90], mist: 0.65, shafts: 1.1, label: 'Mountain Trail' },
+    winter:   { tint: [1.14, 1.18, 1.28], mist: 1.5, shafts: 0.9, label: 'Winter Pine' }
+  };
+  var activeMood = 'default';
+  window.setForestMood = function (name) {
+    var p = FOREST_PRESETS[name] || FOREST_PRESETS.default;
+    activeMood = FOREST_PRESETS[name] ? name : 'default';
+    U.uMoodTint.value.setRGB(p.tint[0], p.tint[1], p.tint[2]);
+    U.uMistBoost.value = p.mist;
+    U.uShaftBoost.value = p.shafts;
+    window.__forestMood = activeMood;
+    if (typeof toast === 'function') toast('Forest Mood: ' + p.label, 'GroveScape-inspired preset');
+    return activeMood;
+  };
+  window.__forestPresets = Object.keys(FOREST_PRESETS);
+  window.__forestMood = activeMood;
+
   /* ---------- trunk collision (own hash, near gameplay only) ---- */
   var colHash = {};
   records.forEach(function (rec) {
@@ -791,10 +1265,12 @@
     bands: { near: 0, mid: 0, far: 0 },
     thresholds: { nearM: 50, dissolveM: [NEAR_IN, NEAR_OUT], farPx: 6 },
     draws: { nearTiles: 0, impostor: impostorMeshes.length,
-      far: farMeshes.length, canopyTiles: 0, total: 0 },
+      far: farMeshes.length, canopyTiles: 0, floorTiles: 0, total: 0 },
+    floor: floorCounts,
+    mistCount: mistSpots.length,
+    shaftCount: shaftPoolN,
     atlas: '1024x1024 colour + 1024x1024 pseudo-normal (procedural)',
-    technique: 'WebGL adaptation of SmartImposter distance bands ' +
-      '(MIT inspiration, no repo code/assets)'
+    technique: 'WebGL SmartImposter distance bands + GroveScape-inspired floor/mist/shafts'
   };
   window.__forestStats = stats;
   window.__forestRecords = records;
@@ -814,13 +1290,70 @@
     /* governor pressure: hand to points earlier, shrink canopy */
     U.uFarPx.value = 6 / Math.max(gov, 0.45);
     stats.thresholds.farPx = +U.uFarPx.value.toFixed(1);
+    var tSec = (nowMs || 0) * 0.001;
+    var dayK = typeof dayFactor !== 'undefined' ? dayFactor : 1;
+    var duskK = typeof goldenFactor !== 'undefined' ? goldenFactor : 0;
+
+    /* animate drifting low-lying forest ground mist */
+    if (groundMistMesh) {
+      var mistOp = clamp((0.08 + duskK * 0.16 + (1 - dayK) * 0.05) * U.uMistBoost.value, 0, 0.34);
+      groundMistMat.opacity = mistOp;
+      groundMistMesh.visible = mistOp > 0.015;
+      if (groundMistMesh.visible) {
+        for (var mi = 0; mi < mistSpots.length; mi++) {
+          var ms = mistSpots[mi];
+          dummy.position.set(
+            ms.x + Math.sin(tSec * 0.14 * ms.sp + ms.ph) * 4.5,
+            ms.y + Math.sin(tSec * 0.25 + ms.ph) * 0.25,
+            ms.z + Math.cos(tSec * 0.11 * ms.sp + ms.ph) * 3.8);
+          dummy.rotation.set(0, ms.ph + tSec * 0.03, 0);
+          dummy.scale.set(ms.s, 1, ms.s * 0.85);
+          dummy.updateMatrix();
+          groundMistMesh.setMatrixAt(mi, dummy.matrix);
+        }
+        groundMistMesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+
+    /* update sun-angle light shafts in nearby groves */
+    if (shaftMesh && typeof sunDir !== 'undefined') {
+      var lowSun = clamp(1 - Math.abs(sunDir.y - 0.30) / 0.46, 0, 1);
+      var shaftOp = dayK * lowSun * 0.15 * U.uShaftBoost.value;
+      shaftMat.opacity = shaftOp;
+      shaftMesh.visible = shaftOp > 0.012 && sunDir.y > 0.05;
+      if (shaftMesh.visible) {
+        _shaftDir.copy(sunDir).normalize();
+        _shaftQ.setFromUnitVectors(_shaftUp, _shaftDir);
+        var cxS = camera.position.x, czS = camera.position.z;
+        /* pick nearest shaft anchors smoothly every frame (only 64 checked) */
+        var picked = 0;
+        for (var si = 0; si < shaftAnchors.length && picked < shaftPoolN; si++) {
+          var sa = shaftAnchors[si];
+          var sd = Math.hypot(sa.x - cxS, sa.z - czS);
+          if (sd > 140) continue;
+          var shimmer = 0.85 + 0.15 * Math.sin(tSec * 0.7 + si * 1.9);
+          dummy.position.set(sa.x, sa.y, sa.z);
+          dummy.quaternion.copy(_shaftQ);
+          dummy.scale.set(2.4 * shimmer, Math.max(12, sa.h * 1.35), 1);
+          dummy.updateMatrix();
+          shaftMesh.setMatrixAt(picked++, dummy.matrix);
+        }
+        for (var rem = picked; rem < shaftPoolN; rem++) {
+          dummy.scale.set(0, 0, 0); dummy.updateMatrix();
+          shaftMesh.setMatrixAt(rem, dummy.matrix);
+        }
+        shaftMesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+
     if (nowMs - lastTileUpdate < 140) return;
     lastTileUpdate = nowMs;
     var cx = camera.position.x, cz = camera.position.z;
     var isStarted = typeof started !== 'undefined' && started;
     var canopyRange = isStarted ? 420 * gov : 0;
+    var floorRange = isStarted ? FLOOR_RANGE * gov : Math.min(85, FLOOR_RANGE);
     farMeshes.forEach(function (m) { m.visible = isStarted; });
-    var nearVis = 0, canopyVis = 0, i, m, t, d;
+    var nearVis = 0, canopyVis = 0, floorVis = 0, i, m, t, d;
     for (i = 0; i < nearTiles.length; i++) {
       m = nearTiles[i]; t = m.userData.forestTile;
       d = Math.hypot(cx - t.x, cz - t.z) - TILE * 0.71;
@@ -833,10 +1366,19 @@
       m.visible = d < canopyRange;
       if (m.visible) canopyVis++;
     }
+    for (i = 0; i < floorTiles.length; i++) {
+      m = floorTiles[i]; t = m.userData.forestTile;
+      d = Math.hypot(cx - t.x, cz - t.z) - (t.tile || FLOOR_TILE) * 0.71;
+      m.visible = d < floorRange;
+      if (m.visible) floorVis++;
+    }
     stats.draws.nearTiles = nearVis;
     stats.draws.canopyTiles = canopyVis;
-    stats.draws.total = nearVis + canopyVis +
-      impostorMeshes.length + (isStarted ? farMeshes.length : 0);
+    stats.draws.floorTiles = floorVis;
+    stats.draws.total = nearVis + canopyVis + floorVis +
+      impostorMeshes.length + (isStarted ? farMeshes.length : 0) +
+      (groundMistMesh && groundMistMesh.visible ? 1 : 0) +
+      (shaftMesh && shaftMesh.visible ? 1 : 0);
     if (nowMs - lastBandUpdate > 600) {
       lastBandUpdate = nowMs;
       var near = 0, mid = 0, far = 0;
@@ -864,15 +1406,22 @@
       stats.bands.far + '; pine ' + bySpecies.pine + ' spruce ' +
       bySpecies.spruce + ' broadleaf ' + bySpecies.broadleaf +
       ' willow ' + bySpecies.willow + '; ' + top +
+      '; floor bb=' + floorCounts.bluebells + ' grass=' + floorCounts.trailGrass +
+      ' peb=' + floorCounts.pebbles + ' leaf=' + floorCounts.leaves3D +
+      '; mood=' + activeMood +
       '; forest draws ~' + stats.draws.total + ' = nearTiles ' +
       stats.draws.nearTiles + '+impostor ' + stats.draws.impostor +
       '+far ' + stats.draws.far + '+canopy ' + stats.draws.canopyTiles +
+      '+floor ' + stats.draws.floorTiles +
       '; build ' + stats.buildMs + 'ms)';
   };
 
   stats.buildMs = Math.round(performance.now() - t0);
   if (window.console) console.info('Aetheria forest: ' + stats.total +
-    ' trees, bands near<50m / impostor / far-points, built in ' +
+    ' trees + floor (' + floorCounts.bluebells + ' bluebells, ' +
+    floorCounts.trailGrass + ' trail grass, ' + floorCounts.pebbles +
+    ' pebbles, ' + floorCounts.leaves3D + ' leaves, ' + mistSpots.length +
+    ' mist, ' + shaftPoolN + ' shafts), built in ' +
     stats.buildMs + 'ms', bySpecies, byDistrict);
   window.updateForest(performance.now());
 })();
