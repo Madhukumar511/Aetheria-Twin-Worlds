@@ -306,6 +306,7 @@ var butterflies=[];
 
 /* campfire flames + light */
 var fireLight=new THREE.PointLight(0xff8a3d,0,15,1.9);
+fireLight.visible=false;
 var fireFlames=[];
 (function campfire(){
   var cf=window.__campfire;

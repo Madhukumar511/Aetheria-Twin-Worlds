@@ -75,9 +75,15 @@ scene.add(cityChar.root);
       gg.stroke();
     }
   },1,14);
-  var streetMat=std({map:streetTex,roughness:0.92,metalness:0,
-    polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
-  streetMat.envMapIntensity=0.08;
+  var streetMat=new THREE.MeshPhysicalMaterial({
+    map:streetTex,
+    normalMap:(window.SCAN_PBR&&window.SCAN_PBR.gravel)?window.SCAN_PBR.gravel.normalMap:null,
+    normalScale:new THREE.Vector2(0.4,0.4),
+    roughness:0.84,metalness:0.08,clearcoat:0.22,clearcoatRoughness:0.25,
+    polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4
+  });
+  streetMat.envMapIntensity=0.55;
+  if(window.__wetRoadMats)window.__wetRoadMats.streets.push(streetMat);
   function street(x,z,w2,d2,ry){
     var m=new THREE.Mesh(new THREE.PlaneGeometry(w2,d2),streetMat);
     m.rotation.x=-Math.PI/2;m.rotation.z=ry||0;
@@ -209,8 +215,9 @@ scene.add(cityChar.root);
     emissiveIntensity:1.1});
   function trafficCar(color){
     var cg=new THREE.Group();cg.userData.noMerge=true;
-    var paint=std({color:color,roughness:0.28,metalness:0.75});
-    paint.envMapIntensity=1.5;
+    var paint=new THREE.MeshPhysicalMaterial({color:color,roughness:0.22,metalness:0.78,
+      clearcoat:1.0,clearcoatRoughness:0.06});
+    paint.envMapIntensity=1.85;
     var bodyM=box(1.78,0.52,4.3,paint,0,0.55,0);cg.add(bodyM);
     var cab=box(1.6,0.5,2.1,MAT.glassDark,0,1.02,-0.15);cg.add(cab);
     cg.add(box(1.84,0.2,0.5,MAT.iron,0,0.32,2.1));

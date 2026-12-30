@@ -26,7 +26,6 @@ function showError(msg){
 window.__showError=showError;
 window.addEventListener('error',function(e){
   if(window.console)console.warn('Aetheria error',e.message||e.type,e.filename,e.lineno);
-  showError('Recovered from a glitch — the valley keeps running.');
 });
 window.addEventListener('unhandledrejection',function(e){
   if(window.console)console.warn('Aetheria rejection',e.reason);
@@ -122,9 +121,9 @@ renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.autoUpdate=false;
 renderer.shadowMap.needsUpdate=true;
-renderer.shadowMap.type=THREE.PCFShadowMap;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=0.95;
+renderer.toneMappingExposure=0.98;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 container.appendChild(renderer.domElement);
 /* If the GPU context is lost (phone memory pressure), say so in the
@@ -165,48 +164,87 @@ camera.position.set(0,6,72);
 if(SOFTWARE_GL){camera.far=360;camera.updateProjectionMatrix();
   scene.fog.near=120;scene.fog.far=540;}
 
+/* Procedural HDRI Sky IBL (PMREM): rich equirectangular sky dome with
+   zenith gradient, warm golden horizon band, sunlit cloud wisps,
+   bright solar disk & earthy ground bounce so clear-coat paint, wet
+   roads, glass, steel weapons and water reflect realistic sky light. */
+function buildProceduralHDRI(){
+  var w=256,h=128;
+  var data=new Uint8Array(w*h*4);
+  var sx=0.55,sy=0.46,sz=0.35,sl=Math.hypot(sx,sy,sz);
+  sx/=sl;sy/=sl;sz/=sl;
+  for(var y=0;y<h;y++){
+    var v=1-y/(h-1); /* 1 zenith, 0 nadir */
+    var theta=(1-v)*Math.PI;
+    var sinT=Math.sin(theta),cosT=Math.cos(theta);
+    for(var x=0;x<w;x++){
+      var phi=(x/(w-1))*Math.PI*2;
+      var dx=sinT*Math.cos(phi),dy=cosT,dz=sinT*Math.sin(phi);
+      var r,g,b;
+      if(dy>=0){
+        var hz=Math.pow(1-dy,2.8);
+        var cl=Math.sin(phi*5+dy*18)*0.5+Math.sin(phi*11-dy*27)*0.3+Math.cos(phi*7+dy*9)*0.2;
+        var cloudMask=sstep(0.18,0.68,cl)*sstep(0.06,0.24,dy)*sstep(0.88,0.45,dy)*0.55;
+        /* crisp alpine blue zenith -> pale sunlit cyan-gold horizon */
+        r=lerp(72,218,hz);
+        g=lerp(136,226,hz);
+        b=lerp(220,214,hz);
+        r=lerp(r,252,cloudMask);g=lerp(g,248,cloudMask);b=lerp(b,240,cloudMask);
+        var dot=Math.max(0,dx*sx+dy*sy+dz*sz);
+        var halo=Math.pow(dot,14)*0.65+Math.pow(dot,220)*2.4;
+        r+=halo*255;g+=halo*232;b+=halo*192;
+      }else{
+        var gr=clamp(-dy,0,1);
+        r=lerp(168,78,gr);
+        g=lerp(160,68,gr);
+        b=lerp(136,52,gr);
+      }
+      var idx=(y*w+x)*4;
+      data[idx]=Math.min(255,Math.max(0,r));
+      data[idx+1]=Math.min(255,Math.max(0,g));
+      data[idx+2]=Math.min(255,Math.max(0,b));
+      data[idx+3]=255;
+    }
+  }
+  var tex=new THREE.DataTexture(data,w,h,THREE.RGBAFormat);
+  tex.mapping=THREE.EquirectangularReflectionMapping;
+  tex.colorSpace=THREE.SRGBColorSpace;
+  tex.needsUpdate=true;
+  return tex;
+}
 try{
   if(SOFTWARE_GL)throw new Error('skip pmrem on software gl');
   var pmrem=new THREE.PMREMGenerator(renderer);
-  if(THREE.Sky){
-    var envScene=new THREE.Scene();
-    var envSky=new THREE.Sky();envSky.scale.setScalar(120);
-    envSky.material.uniforms.turbidity.value=1.6;
-    envSky.material.uniforms.rayleigh.value=1.1;
-    envSky.material.uniforms.sunPosition.value.set(0.55,0.62,0.35).normalize();
-    envScene.add(envSky);
-    var envGround=new THREE.Mesh(new THREE.CircleGeometry(90,24),
-      new THREE.MeshBasicMaterial({color:0x6b5a3e}));
-    envGround.rotation.x=-Math.PI/2;envGround.position.y=-4;
-    envScene.add(envGround);
-    scene.environment=pmrem.fromScene(envScene,0.05).texture;
-    if('environmentIntensity' in scene)scene.environmentIntensity=0.22; /* env reflection is for paint/glass/water, not land */
-  }else{
-    scene.environment=pmrem.fromScene(new THREE.RoomEnvironment(),0.04).texture;
-  }
+  pmrem.compileEquirectangularShader();
+  var hdriTex=buildProceduralHDRI();
+  scene.environment=pmrem.fromEquirectangular(hdriTex).texture;
+  window.__hdriEnvTex=scene.environment;
+  if('environmentIntensity' in scene)scene.environmentIntensity=0.38;
+  hdriTex.dispose();
+  pmrem.dispose();
 }catch(e){}
 
 /* sky + sun + lights */
 var sky=null;
 if(THREE.Sky&&!SOFTWARE_GL){
   sky=new THREE.Sky();sky.scale.setScalar(3400);
-  sky.material.uniforms.turbidity.value=1.6;
-  sky.material.uniforms.rayleigh.value=1.1;
-  sky.material.uniforms.mieCoefficient.value=0.0016;
-  sky.material.uniforms.mieDirectionalG.value=0.72;
+  sky.material.uniforms.turbidity.value=1.8;
+  sky.material.uniforms.rayleigh.value=1.15;
+  sky.material.uniforms.mieCoefficient.value=0.0022;
+  sky.material.uniforms.mieDirectionalG.value=0.76;
   scene.add(sky);
 }
 var sun=new THREE.DirectionalLight(0xffe7bd,2.7);
 sun.castShadow=true;
 var __shadowSize=SOFTWARE_GL?512:(IS_DESKTOP?2048:1024);
 sun.shadow.mapSize.set(__shadowSize,__shadowSize);
-sun.shadow.camera.left=-62;sun.shadow.camera.right=62;
-sun.shadow.camera.top=62;sun.shadow.camera.bottom=-62;
+sun.shadow.camera.left=-58;sun.shadow.camera.right=58;
+sun.shadow.camera.top=58;sun.shadow.camera.bottom=-58;
 sun.shadow.camera.near=10;sun.shadow.camera.far=420;
-sun.shadow.bias=-0.0002;sun.shadow.normalBias=0.05;sun.shadow.radius=2.4;
+sun.shadow.bias=-0.00018;sun.shadow.normalBias=0.045;sun.shadow.radius=IS_DESKTOP?3.2:2.6;
 scene.add(sun);scene.add(sun.target);
-var hemi=new THREE.HemisphereLight(0xdcd9c2,0x8a6f45,0.55);scene.add(hemi);
-var amb=new THREE.AmbientLight(0xffe8c8,0.03);scene.add(amb);
+var hemi=new THREE.HemisphereLight(0xdcd9c2,0x8a6f45,0.58);scene.add(hemi);
+var amb=new THREE.AmbientLight(0xffe8c8,0.035);scene.add(amb);
 
 /* stars + moon */
 var starGeo=new THREE.BufferGeometry();var sp=[];

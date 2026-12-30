@@ -94,10 +94,12 @@ function updateSun(){
   /* lanterns come on during golden hour, warm pools against the
      cool shadow side — the reference look's main light contrast */
   var lampOn=1-sstep(0.1,0.42,sunDir.y);
-  lanternLights.forEach(function(l){l.intensity=46*lampOn;});
+  lanternLights.forEach(function(l){l.intensity=46*lampOn;l.visible=lampOn>0.02;});
   MAT.windowLit.emissiveIntensity=2.2*lampOn;
   cityFacadeMats.forEach(function(m){m.emissiveIntensity=0.24+1.25*lampOn;});
   MAT.lampGlass.emissiveIntensity=0.2+3.4*lampOn;
+  if('environmentIntensity' in scene)
+    scene.environmentIntensity=lerp(0.24,0.46,dayFactor);
   /* reflective water shader follows sun, sky and fog */
   if(typeof waterUniforms!=='undefined'){
     waterUniforms.uSunDir.value.copy(isDay?sunDir:moonDir);
@@ -266,6 +268,54 @@ function updateWeather(dt){
       }
     }
     attrS.needsUpdate=true;
+  }
+  /* Rain-reactive wet road clearcoat reflections */
+  if(weatherState.wetness===undefined)weatherState.wetness=0.28;
+  var wetTarget=(weatherState.active==='storm'?1.0:
+    weatherState.active==='rain'?0.88:
+    weatherState.active==='fog'?0.48:
+    weatherState.active==='cloudy'?0.34:0.24);
+  weatherState.wetness=lerp(weatherState.wetness,wetTarget,Math.min(1,dt*0.8));
+  if(window.__wetRoadMats){
+    var w=weatherState.wetness,rm=window.__wetRoadMats;
+    if(rm.road){
+      rm.road.roughness=lerp(0.86,0.22,w);
+      rm.road.clearcoat=lerp(0.16,1.0,w);
+      rm.road.clearcoatRoughness=lerp(0.32,0.04,w);
+      rm.road.envMapIntensity=lerp(0.38,2.25,w);
+    }
+    if(rm.puddle){
+      rm.puddle.opacity=lerp(0.28,0.68,w);
+      rm.puddle.roughness=lerp(0.16,0.05,w);
+      rm.puddle.envMapIntensity=lerp(1.5,2.75,w);
+    }
+    if(rm.streets){
+      for(var si2=0;si2<rm.streets.length;si2++){
+        var sm=rm.streets[si2];
+        sm.roughness=lerp(0.84,0.20,w);
+        sm.clearcoat=lerp(0.20,1.0,w);
+        sm.clearcoatRoughness=lerp(0.28,0.04,w);
+        sm.envMapIntensity=lerp(0.45,2.35,w);
+      }
+    }
+  }
+  /* Hardware-composited cinematic color grading (works at 0ms GPU cost
+     on Android WebView where HDR EffectComposer is bypassed) */
+  if(renderer&&renderer.domElement){
+    var wa=weatherState.active;
+    var gKey=wa+'_'+(goldenFactor>0.35?'g':dayFactor<0.25?'n':'d');
+    if(weatherState._lastGrade!==gKey){
+      weatherState._lastGrade=gKey;
+      var gf='contrast(1.06) saturate(1.08)';
+      if(wa==='storm')gf='contrast(1.14) saturate(0.76) brightness(0.92)';
+      else if(wa==='rain')gf='contrast(1.09) saturate(0.84) brightness(0.96)';
+      else if(wa==='fog')gf='contrast(0.95) saturate(0.82) brightness(1.04)';
+      else if(wa==='snow')gf='contrast(1.05) saturate(0.90) brightness(1.06)';
+      else if(wa==='cloudy')gf='contrast(1.04) saturate(0.94)';
+      else if(goldenFactor>0.35)gf='contrast(1.08) saturate(1.18) sepia(0.14)';
+      else if(dayFactor<0.25)gf='contrast(1.10) saturate(0.92) brightness(0.94)';
+      renderer.domElement.style.filter=IS_DESKTOP?'none':gf;
+    }
   }
   if(typeof updateSun._ct==='string'){
     var phEl=$('phase');

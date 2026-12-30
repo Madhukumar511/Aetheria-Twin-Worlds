@@ -43,7 +43,7 @@ var __worldLOD={last:0,builds:0};
 
   /* one chunk geometry at a LOD (vertex spacing 2.5/5/10/20 m) */
   function chunkGeo(cx,cz,lod){
-    var n=[64,32,16,8][lod], verts=n+1, stepM=CHUNK/n;
+    var n=IS_DESKTOP?[64,32,16,8][lod]:[48,24,12,8][lod], verts=n+1, stepM=CHUNK/n;
     var x0=cx*CHUNK, z0=cz*CHUNK;
     /* extended height field (one ring beyond) for seamless normals */
     var en=n+3, H=new Float32Array(en*en), wet=false;

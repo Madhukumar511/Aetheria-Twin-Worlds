@@ -62,7 +62,10 @@ window.__combatStats={hits:0,damage:0,lastHitAt:0,lastDamage:0,bossDeaths:0,play
     }
   }
   var arenaLight=new THREE.PointLight(0x39ff7a,60,70,1.6);
-  arenaLight.position.set(ARENA.x,gy+7,ARENA.z);scene.add(arenaLight);
+  arenaLight.position.set(ARENA.x,gy+7,ARENA.z);
+  arenaLight.visible=IS_DESKTOP;
+  window.__arenaLight=arenaLight;
+  scene.add(arenaLight);
   /* one arena light only: every point light taxes every
      standard-material fragment in the whole scene */
   landmarks.push({x:ARENA.x,z:ARENA.z,r:36,name:'Emberfall Arena',
@@ -963,6 +966,7 @@ function updateCombat(dt,t){
   bossArmL=dummyArm();bossArmR=dummyArm();
   bossHead=new THREE.Group();
   var glow=new THREE.PointLight(0x39ff7a,30,34,1.7);
+  glow.visible=IS_DESKTOP;
   scene.add(glow);wrapped.glowLight=glow;
   var aoDisc=new THREE.Mesh(new THREE.CircleGeometry(3.4,28),
     new THREE.MeshBasicMaterial({color:0x050403,transparent:true,opacity:0.42,depthWrite:false}));

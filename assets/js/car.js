@@ -154,6 +154,7 @@ var carFlames=[],carTailGlow=null,carStreak=null,carFlameLight=null;
   refl.rotation.x=-Math.PI/2;refl.position.y=0.03;carGroup.add(refl);
   /* headlight beam + cones */
   carHeadlight=new THREE.SpotLight(0xcfe4ff,0,55,0.46,0.55,1.2);
+  carHeadlight.visible=false;
   carHeadlight.position.set(0,0.7,2.2);
   carGroup.add(carHeadlight);
   carHeadlight.target.position.set(0,0.1,26);
@@ -180,6 +181,7 @@ var carFlames=[],carTailGlow=null,carStreak=null,carFlameLight=null;
     carGroup.add(flame);carFlames.push(flame);
   });
   carFlameLight=new THREE.PointLight(0xff8a3d,0,7,1.8);
+  carFlameLight.visible=false;
   carFlameLight.position.set(0,0.4,-2.9);carGroup.add(carFlameLight);
   /* taillight bloom glow + wet-road red streak behind the car */
   carTailGlow=glowSprite(0xff2438,2.5,0.42);

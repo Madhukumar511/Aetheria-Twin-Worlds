@@ -572,6 +572,7 @@ function animateWorld(dt){
   });
   var cf=window.__campfire;
   fireLight.intensity=7.5+Math.sin(t*11)*1.7+Math.sin(t*23.7)*1.1;
+  fireLight.visible=Math.hypot(P.pos.x-fireLight.position.x,P.pos.z-fireLight.position.z)<(IS_DESKTOP?45:26);
   fireFlames.forEach(function(f,i){
     f.scale.set(1+Math.sin(t*13+i*2)*0.16,1+Math.sin(t*17+i*3.1)*0.3,1);
     f.rotation.y=t*(1.4+i*0.22);
@@ -1013,6 +1014,7 @@ function frame(ts){
     }else{
       animateWorld(dt);
       updateParticles(dt);
+      if(typeof updateCarWaterSpray==='function')updateCarWaterSpray(dt);
       updateCamera(dt);
       updateSun();
       updateHUD();
@@ -1024,8 +1026,6 @@ function frame(ts){
     __frameErrCount++;
     if(__frameErrCount<=3&&window.console)
       console.warn('Aetheria frame update recovered',e);
-    if(__frameErrCount===1)
-      showError('Recovered from a glitch — the valley keeps running.');
     lastTs=ts;
   }
   restorePhys(savedPhys);

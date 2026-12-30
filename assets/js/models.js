@@ -826,7 +826,7 @@ function releaseHeroGate(){
       };
       window.AETHERIA_GT.apply();
     }
-    await warmupShaders();
+    if(IS_DESKTOP)await warmupShaders();
     /* Twiggy-EQUIVALENT species templates (assets/js/twiggy.js —
        seeded growth rules, geometric leaves, roots, bark, vertex
        wind; NOT an actual Twiggy GLB export, it has no API).
@@ -859,8 +859,8 @@ function releaseHeroGate(){
     var placements={};species.forEach(function(s){placements[s]=[];});
     var litterList=[];
     var treeTries=0;
-    var treeMaxTries=SOFTWARE_GL?400:(IS_DESKTOP?18000:2400);
-    var treeTarget=SOFTWARE_GL?36:(IS_DESKTOP?430:55);
+    var treeMaxTries=SOFTWARE_GL?400:(IS_DESKTOP?18000:1400);
+    var treeTarget=SOFTWARE_GL?24:(IS_DESKTOP?430:28);
     while(modelStats.trees<treeTarget&&treeTries++<treeMaxTries){
       var ta=rr(0,6.283),trad=22+Math.pow(rnd(),0.62)*260;
       var tx=Math.cos(ta)*trad,tz=Math.sin(ta)*trad;
@@ -1006,7 +1006,7 @@ function releaseHeroGate(){
                 clamp(spec.tint[2]*b-pl.hueJit*0.6,0.2,1.35));
               im.setColorAt(i,col);
             });
-            im.castShadow=!SOFTWARE_GL;im.receiveShadow=true;
+            im.castShadow=IS_DESKTOP;im.receiveShadow=true;
             if(mat&&mat.alphaTest>0&&mat.map){
               var depth=new THREE.MeshDepthMaterial({
                 depthPacking:THREE.RGBADepthPacking,
@@ -1018,7 +1018,7 @@ function releaseHeroGate(){
             if(typeof registerChunk==='function')
               registerChunk(im,im.boundingSphere.center.x,
                 im.boundingSphere.center.z,im.boundingSphere.radius,
-                {maxDist:340,castDist:100});
+                {maxDist:IS_DESKTOP?340:230,castDist:100});
             scene.add(im);
           });
         });
@@ -1026,7 +1026,7 @@ function releaseHeroGate(){
       await nextFrame(); /* yield between species: no long task */
      }
     }
-    await warmupShaders();
+    if(IS_DESKTOP)await warmupShaders();
     /* litter discs: soft dark ground contact under the forest */
     if(litterList.length&&typeof texAO!=='undefined'){
       var litterGeo=new THREE.CircleGeometry(1,20);
@@ -1191,7 +1191,7 @@ function releaseHeroGate(){
       colliders.push({x:sp.x,z:sp.z,r:sp.model==='prop-boulder'?0.9:0.45});
     });
     window.__modelStats=modelStats;
-    await warmupShaders();
+    if(IS_DESKTOP)await warmupShaders();
     /* placement audit is QA, not gameplay: idle-time only, so its
        synchronous heightAt loops never hitch a frame */
     if(typeof runPlacementAudit==='function'){

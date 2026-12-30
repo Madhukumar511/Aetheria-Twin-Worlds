@@ -119,6 +119,7 @@ var DEFORM_WADE=[
  ' float zc=0.019;',
  ' float side=p0.z>=zc?1.0:-1.0;',
  ' float wArm=side>0.0?aSeg.x:aSeg.y;',
+ ' wArm*=dSS(-0.120,-0.040,p0.y)*dSS(0.116,0.174,abs(p0.z-zc));',
  ' float wLeg=side>0.0?aSeg.z:aSeg.w;',
  ' float wBody=clamp(1.0-wArm-wLeg,0.0,1.0);',
  /* legs: true Linear Blend Skinning (LBS) ankle -> knee -> hip on
@@ -331,8 +332,17 @@ function segmentWade(geo){
     }
     for(i=0;i<n;i++){
       var b1=i*10,s1=i*4,a1=i*2;
-      seg[s1]=all[b1];seg[s1+1]=all[b1+1];seg[s1+2]=all[b1+2];
-      seg[s1+3]=all[b1+3];joint[s1]=all[b1+4];joint[s1+1]=all[b1+5];
+      /* Hard post-smoothing anatomical gates: Laplacian passes smear small
+         arm weights downward onto the coat skirt/pants and inward onto the
+         torso/hips. Re-clamping here guarantees 0.0000 cloth/pants pull. */
+      var px1=px[i*3+1],pz1=px[i*3+2]-WADE_ZC;
+      var postArmY=_ss(-0.120,-0.040,px1)*_sr(0.325,0.255,px1);
+      var postArmZL=_ss(0.116,0.174,pz1);
+      var postArmZR=_ss(0.116,0.174,-pz1);
+      var gL=postArmY*postArmZL,gR=postArmY*postArmZR;
+      seg[s1]=all[b1]*gL;seg[s1+1]=all[b1+1]*gR;
+      seg[s1+2]=all[b1+2];seg[s1+3]=all[b1+3];
+      joint[s1]=all[b1+4]*gL;joint[s1+1]=all[b1+5]*gR;
       joint[s1+2]=all[b1+6];joint[s1+3]=all[b1+7];
       ank[a1]=all[b1+8];ank[a1+1]=all[b1+9];
     }
@@ -437,21 +447,22 @@ var DEFORM_BOSS=[
  'uniform float uArmL,uArmR,uElbL,uElbR,uLegL,uLegR;',
  'uniform float uTwist,uLean,uHeadYaw,uHeadPitch,uBreath,uCrouch;',
  'vec3 deformPos(vec3 p,inout vec3 n){',
- ' float side=p.z>=0.0?1.0:-1.0;',
- ' float az=abs(p.z);',
- ' float wLeg=dSR(0.0,-0.18,p.y)*dSS(0.02,0.09,az)*(1.0-dSS(0.21,0.29,az));',
+ ' vec3 p0=p;',
+ ' float side=p0.z>=0.0?1.0:-1.0;',
+ ' float az=abs(p0.z);',
+ ' float wLeg=dSR(0.0,-0.18,p0.y)*dSS(0.02,0.09,az)*(1.0-dSS(0.19,0.26,az));',
  ' float legPhi=side>0.0?uLegL:uLegR;',
  ' vec3 hipP=vec3(0.0,-0.06,side*0.115);',
  ' p=hipP+dRotZ(p-hipP,legPhi*wLeg); n=dRotZ(n,legPhi*wLeg);',
- ' float wArm=dSS(0.13,0.22,az)*dSR(0.40,0.29,p.y);',
+ ' float wArm=dSS(0.165,0.245,az)*dSR(0.40,0.29,p0.y)*(1.0-wLeg);',
  ' float armPhi=side>0.0?uArmL:uArmR;',
  ' float elbPhi=side>0.0?uElbL:uElbR;',
  ' vec3 elbP=vec3(0.0,-0.01,side*0.255);',
- ' float wElb=wArm*dSR(0.10,-0.07,p.y);',
+ ' float wElb=wArm*dSR(0.10,-0.07,p0.y);',
  ' p=elbP+dRotZ(p-elbP,elbPhi*wElb); n=dRotZ(n,elbPhi*wElb);',
  ' vec3 shP=vec3(0.0,0.26,side*0.20);',
  ' p=shP+dRotZ(p-shP,armPhi*wArm); n=dRotZ(n,armPhi*wArm);',
- ' float wTorso=dSS(-0.10,0.26,p.y);',
+ ' float wTorso=dSS(-0.10,0.26,p0.y)*(1.0-wLeg*0.85);',
  ' p=dRotY(p,uTwist*wTorso); n=dRotY(n,uTwist*wTorso);',
  ' vec3 waistP=vec3(0.0,-0.08,0.0);',
  ' p=waistP+dRotZ(p-waistP,-uLean*wTorso); n=dRotZ(n,-uLean*wTorso);',
@@ -823,10 +834,15 @@ function updateDeform(dt){
         (boss.defeated?0.12:0.85*pulse*(boss.phase===3?1.5:boss.phase===2?1.2:1))+
         boss.flash*1.6;
     }
+    var _bdLight=Math.hypot(boss.x-P.pos.x,boss.z-P.pos.z);
     if(b.glowLight){
       b.glowLight.position.set(boss.x,heightAt(boss.x,boss.z)+5.2,boss.z);
       b.glowLight.intensity=boss.defeated?4:
         26+14*Math.sin(t*3.1)+boss.flash*60+(boss.phase===3?22:0);
+      b.glowLight.visible=(_bdLight<(IS_DESKTOP?140:65))&&b.glowLight.intensity>0.5;
+    }
+    if(window.__arenaLight){
+      window.__arenaLight.visible=_bdLight<(IS_DESKTOP?160:72);
     }
     if(b.aoDisc)b.aoDisc.position.set(boss.x,heightAt(boss.x,boss.z)+0.07,boss.z);
     /* footstep dust + thud while chasing */

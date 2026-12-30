@@ -27,24 +27,53 @@
 */
 var renderTier={shadowScale:1,mist:true,ao:true};
 var exposureState=0.96;
-var mistSprites=[];
+var mistSprites=[],godRaySprites=[];
 (function volumetricMist(){
-  for(var i=0;i<38;i++){
+  var mistN=IS_DESKTOP?38:20;
+  for(var i=0;i<mistN;i++){
     var m=new THREE.Sprite(new THREE.SpriteMaterial({map:texPuff,color:0xc9cfc6,
       transparent:true,opacity:0,depthWrite:false}));
     var mz=rr(-210,210);
     var mx=i%2?riverX(mz)+rr(-26,26):rr(-190,190);
     m.position.set(mx,heightAt(mx,mz)+rr(2.5,7),mz);
     var ms=rr(38,86);m.scale.set(ms,ms*rr(0.16,0.26),1);
-    m.userData={baseOp:rr(0.012,0.04),drift:rr(0.4,1.3),ph:rr(0,9)};
+    m.userData={baseOp:rr(0.022,0.06),drift:rr(0.4,1.3),ph:rr(0,9)};
     scene.add(m);mistSprites.push(m);
+  }
+  /* Volumetric sun shafts (fake god-rays): soft additive beams angled
+     toward the sun, placed along horizon ridges & forest canopy edges */
+  if(!SOFTWARE_GL){
+    var rayTex=canvasTex(64,192,function(g,w,h){
+      var gr=g.createLinearGradient(0,0,0,h);
+      gr.addColorStop(0,'rgba(255,244,210,0)');
+      gr.addColorStop(0.28,'rgba(255,238,192,0.55)');
+      gr.addColorStop(1,'rgba(255,224,160,0)');
+      g.fillStyle=gr;g.fillRect(0,0,w,h);
+      g.globalCompositeOperation='destination-in';
+      var gx=g.createLinearGradient(0,0,w,0);
+      gx.addColorStop(0,'rgba(0,0,0,0)');
+      gx.addColorStop(0.5,'rgba(0,0,0,1)');
+      gx.addColorStop(1,'rgba(0,0,0,0)');
+      g.fillStyle=gx;g.fillRect(0,0,w,h);
+    });
+    var rayN=IS_DESKTOP?8:4;
+    var rayGeo=new THREE.PlaneGeometry(24,78);
+    for(var ri=0;ri<rayN;ri++){
+      var rm=new THREE.MeshBasicMaterial({map:rayTex,color:0xffe9b5,transparent:true,
+        opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false});
+      var rMesh=new THREE.Mesh(rayGeo,rm);
+      rMesh.userData={offA:rr(-0.55,0.55),dist:rr(75,165),yOff:rr(18,32),baseOp:rr(0.055,0.095)};
+      scene.add(rMesh);godRaySprites.push(rMesh);
+    }
   }
 })();
 function updateVolumetricMist(dt,t){
   var dawnDusk=sstep(0.5,0.08,Math.abs(sunDir.y))*(sunDir.y>-0.3?1:0.35);
-  var density=renderTier.mist?(0.15+dawnDusk*0.9+(1-dayFactor)*0.4):0;
+  var wAct=(typeof weatherState!=='undefined')?weatherState.active:'clear';
+  var wBoost=(wAct==='fog'?2.35:wAct==='rain'?1.45:wAct==='storm'?1.65:wAct==='snow'?1.35:1.0);
+  var density=renderTier.mist?(0.26+dawnDusk*0.95+(1-dayFactor)*0.45)*wBoost:0;
   mistSprites.forEach(function(m){
-    m.material.opacity=m.userData.baseOp*density;
+    m.material.opacity=Math.min(0.24,m.userData.baseOp*density);
     m.visible=m.material.opacity>0.008;
     if(m.visible){
       m.position.x+=Math.sin(t*0.05+m.userData.ph)*dt*m.userData.drift;
@@ -52,6 +81,21 @@ function updateVolumetricMist(dt,t){
       if(m.position.z>235)m.position.z=-235;
     }
   });
+  if(godRaySprites.length){
+    var rayShow=renderTier.mist&&dayFactor>0.12&&(wAct==='clear'||wAct==='fog'||wAct==='cloudy');
+    var rayStrength=rayShow?(0.5+dawnDusk*0.85)*(wAct==='fog'?1.2:wAct==='cloudy'?0.45:1.0)*dayFactor:0;
+    var sunAng=Math.atan2(sunDir.x,sunDir.z);
+    for(var gi=0;gi<godRaySprites.length;gi++){
+      var gm=godRaySprites[gi],ud=gm.userData;
+      gm.visible=rayStrength>0.02;
+      if(!gm.visible)continue;
+      var a=sunAng+ud.offA;
+      gm.position.set(P.pos.x+Math.sin(a)*ud.dist,P.pos.y+ud.yOff,P.pos.z+Math.cos(a)*ud.dist);
+      gm.lookAt(camera.position);
+      gm.rotation.z=clamp(-sunDir.x*0.42,-0.45,0.45);
+      gm.material.opacity=ud.baseOp*rayStrength*(0.8+0.2*Math.sin(t*0.35+gi*1.7));
+    }
+  }
 }
 var shadowExtent=62;
 function updateShadowCascade(){
@@ -155,6 +199,60 @@ function updateParticles(dt){
     if(pLife[k]<=0)pPos[k*3+1]=-100;
   }
   pGeo.attributes.position.needsUpdate=true;
+}
+/* ---------- car water-spray & wake particles ---------- */
+var WMAX=IS_DESKTOP?180:110,wsGeo=new THREE.BufferGeometry();
+var wsPos=new Float32Array(WMAX*3),wsVel=new Float32Array(WMAX*3),wsLife=new Float32Array(WMAX);
+for(var wsi=0;wsi<WMAX;wsi++)wsPos[wsi*3+1]=-100;
+wsGeo.setAttribute('position',new THREE.BufferAttribute(wsPos,3));
+var wsPoints=new THREE.Points(wsGeo,new THREE.PointsMaterial({
+  map:texPuff,color:0xe8f6ff,size:0.72,transparent:true,opacity:0.72,
+  depthWrite:false,blending:THREE.NormalBlending}));
+wsPoints.frustumCulled=false;wsPoints.visible=false;scene.add(wsPoints);
+var wsCursor=0,wsActive=0;
+function spawnCarWaterSpray(cx,cy,cz,ry,speed,deepWater){
+  var sp=Math.abs(speed);
+  if(sp<1.2)return;
+  var cSin=Math.sin(ry),cCos=Math.cos(ry);
+  /* emit twin rooster-tails from rear wheels + bow splash from front wheels */
+  var wheels=[[-0.9,-1.55,1.0],[0.9,-1.55,1.0]];
+  if(deepWater)wheels.push([-0.88,1.52,0.8],[0.88,1.52,0.8]);
+  var count=deepWater?2:1;
+  for(var wi=0;wi<wheels.length;wi++){
+    var lx=wheels[wi][0],lz=wheels[wi][1],side=lx<0?-1:1,mul=wheels[wi][2];
+    var wx=cx+lx*cCos+lz*cSin,wz=cz-lx*cSin+lz*cCos;
+    for(var n=0;n<count;n++){
+      var k=wsCursor;wsCursor=(wsCursor+1)%WMAX;
+      if(wsLife[k]<=0)wsActive++;
+      wsPos[k*3]=wx+rr(-0.22,0.22);
+      wsPos[k*3+1]=cy+0.18+rr(0,0.16);
+      wsPos[k*3+2]=wz+rr(-0.22,0.22);
+      var out=(deepWater?2.6:1.35)*clamp(sp/14,0.4,1.6)*mul;
+      var back=-clamp(sp*0.26,0.8,4.6);
+      wsVel[k*3]=cCos*side*out+cSin*back+rr(-0.6,0.6);
+      wsVel[k*3+1]=(deepWater?rr(2.1,4.8):rr(0.9,2.2))*clamp(sp/15,0.45,1.5)*mul;
+      wsVel[k*3+2]=-cSin*side*out+cCos*back+rr(-0.6,0.6);
+      wsLife[k]=deepWater?rr(0.45,0.92):rr(0.28,0.58);
+    }
+  }
+  wsPoints.visible=true;
+}
+function updateCarWaterSpray(dt){
+  if(!wsActive){wsPoints.visible=false;return;}
+  var alive=0;
+  for(var k=0;k<WMAX;k++){
+    if(wsLife[k]<=0)continue;
+    wsLife[k]-=dt;
+    wsVel[k*3+1]-=7.8*dt;
+    wsPos[k*3]+=wsVel[k*3]*dt;
+    wsPos[k*3+1]+=wsVel[k*3+1]*dt;
+    wsPos[k*3+2]+=wsVel[k*3+2]*dt;
+    if(wsLife[k]<=0)wsPos[k*3+1]=-100;
+    else alive++;
+  }
+  wsActive=alive;
+  wsPoints.visible=alive>0;
+  wsGeo.attributes.position.needsUpdate=true;
 }
 
 /* ---------- audio (synthesized) ---------- */

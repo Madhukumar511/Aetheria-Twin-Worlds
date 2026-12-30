@@ -191,8 +191,9 @@ function lantern(x,z,withLight){
   __lanternBatch.add(g);
   if(!__lanternTimer)__lanternTimer=setTimeout(flushLanterns,80);
   colliders.push({x:x,z:z,r:0.24});
-  if(withLight&&lanternLights.length<(IS_PHONE?3:5)){
+  if(withLight&&lanternLights.length<(IS_PHONE?2:5)){
     var pl=new THREE.PointLight(0xffa64e,0,17,1.8);
+    pl.visible=false;
     pl.position.set(x,gy+2.86,z);scene.add(pl);lanternLights.push(pl);
   }
 }

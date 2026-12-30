@@ -40,6 +40,7 @@ var portalGroup=new THREE.Group();portalGroup.name='portal';
   portalGroup.userData.ring=ring;
   var gl=glowSprite(0xffc95e,7.5,0.55);gl.position.y=1.75;portalGroup.add(gl);
   var pl=new THREE.PointLight(0xffc95e,26,20,1.8);
+  pl.visible=false;
   pl.position.y=1.9;portalGroup.add(pl);
   portalGroup.visible=false;
   scene.add(portalGroup);

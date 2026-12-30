@@ -79,29 +79,47 @@
   geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
-  /* matte asphalt: dry road must not mirror the sky */
-  var mat=std({map:roadTex,roughness:0.92,metalness:0,
-    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-  mat.envMapIntensity=0.08;
+  /* PBR road surface: height-derived micro-aggregate normal + roughness
+     so dry asphalt reads crisp and rain/storm turns it mirror-slick. */
+  var roadPBR=null;
+  if(window.SCAN_PBR&&window.SCAN_PBR.gravel){
+    roadPBR=window.SCAN_PBR.gravel;
+  }
+  var mat=new THREE.MeshPhysicalMaterial({
+    map:roadTex,
+    normalMap:roadPBR?roadPBR.normalMap:null,
+    normalScale:new THREE.Vector2(0.45,0.45),
+    roughness:0.86,
+    metalness:0.06,
+    clearcoat:0.18,
+    clearcoatRoughness:0.28,
+    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2
+  });
+  mat.envMapIntensity=0.45;
   var road=new THREE.Mesh(geo,mat);
   road.receiveShadow=true;
   scene.add(road);
-  /* dark damp stains on the asphalt (matte, not reflective pools) */
+  /* Reflective wet road puddles: clear-coat sky/HDRI mirrors that deepen
+     dramatically when weather shifts to rain or storm. */
   var wetList=[];
   for(var wi2=0;wi2<samples.length;wi2+=2){
-    if(rnd()<0.42)continue;
+    if(rnd()<0.38)continue;
     var sm3=samples[wi2],off3=rr(-1.5,1.5);
     var wx2=sm3.x-sm3.dz*off3,wz2=sm3.z+sm3.dx*off3;
-    wetList.push({p:new THREE.Vector3(wx2,groundAt(wx2,wz2)+0.085,wz2),
+    wetList.push({p:new THREE.Vector3(wx2,groundAt(wx2,wz2)+0.088,wz2),
       ry:Math.atan2(sm3.dx,sm3.dz)+rr(-0.2,0.2),
-      s:new THREE.Vector3(rr(0.9,1.7),1,rr(2.2,4.6))});
+      s:new THREE.Vector3(rr(1.0,1.9),1,rr(2.4,4.9))});
   }
-  var wetGeo=new THREE.CircleGeometry(1,20);wetGeo.rotateX(-Math.PI/2);
-  var wetMat=std({color:0x2b2721,transparent:true,opacity:0.3,
-    roughness:0.9,metalness:0,depthWrite:false});
-  wetMat.envMapIntensity=0.05;
+  var wetGeo=new THREE.CircleGeometry(1,16);wetGeo.rotateX(-Math.PI/2);
+  var wetMat=new THREE.MeshPhysicalMaterial({
+    color:0x1b222a,transparent:true,opacity:0.42,
+    roughness:0.11,metalness:0.35,clearcoat:1.0,clearcoatRoughness:0.04,
+    depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3
+  });
+  wetMat.envMapIntensity=2.1;
   var wetMesh=instanced(wetGeo,wetMat,wetList,false);
   wetMesh.renderOrder=1;wetMesh.receiveShadow=false;
+  window.__wetRoadMats={road:mat,puddle:wetMat,streets:[]};
   /* dirt shoulders + debris along the edges */
   var debris=[],twigs=[];
   for(var di2=0;di2<520;di2++){
