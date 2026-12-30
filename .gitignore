@@ -1,0 +1,21 @@
+# Secrets / local config — never commit
+.env
+.env.*
+*.pem
+*.key
+
+# Raw third-party asset downloads (Fab/Megascans etc.) — ship only
+# processed, in-game assets; never redistribute raw files standalone
+raw-assets/
+fab-downloads/
+
+# Build / audit output and packaged zips
+.space-build/
+audits/
+*.zip
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
