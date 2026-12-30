@@ -243,11 +243,54 @@ function animateWorld(dt){
       fl.children[1].material.opacity=rr(0.6,0.95);
     }
   });
-  if(carFlameLight)carFlameLight.intensity=flameOn?rr(14,30):0;
+  if(carFlameLight){carFlameLight.intensity=flameOn?rr(14,30):0;carFlameLight.visible=!!flameOn;}
   if(backfire)noiseBurst(0.12,420,0.07);
   carLightCones.forEach(function(cone){
     cone.material.opacity=dark*(driving?0.13:0.05);
   });
+  /* RDR2 / GTA pooled footprints & car tire skid/mud tracks */
+  if(!window.__trackPool){
+    var TMAX=IS_DESKTOP?180:90;
+    var tGeo=new THREE.PlaneGeometry(0.28,0.52);tGeo.rotateX(-Math.PI/2);
+    var tMat=new THREE.MeshBasicMaterial({color:0x1b1712,transparent:true,opacity:0.34,
+      depthWrite:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5});
+    var tMesh=new THREE.InstancedMesh(tGeo,tMat,TMAX);
+    tMesh.frustumCulled=false;
+    var _td=new THREE.Object3D();_td.position.set(0,-999,0);_td.updateMatrix();
+    for(var ti=0;ti<TMAX;ti++)tMesh.setMatrixAt(ti,_td.matrix);
+    tMesh.instanceMatrix.needsUpdate=true;
+    scene.add(tMesh);
+    window.__trackPool={mesh:tMesh,max:TMAX,cur:0,lastStepX:0,lastStepZ:0,stepSide:1,lastCarX:0,lastCarZ:0,dummy:_td};
+  }
+  var tp=window.__trackPool;
+  function stampTrack(x,z,ry,sx,sz){
+    var y=groundAt(x,z)+0.045;
+    if(y<(window.WATER_LEVEL!=null?window.WATER_LEVEL:-0.22)+0.05)return;
+    tp.dummy.position.set(x,y,z);
+    tp.dummy.rotation.set(0,ry,0);
+    tp.dummy.scale.set(sx,1,sz);
+    tp.dummy.updateMatrix();
+    tp.mesh.setMatrixAt(tp.cur,tp.dummy.matrix);
+    tp.cur=(tp.cur+1)%tp.max;
+    tp.mesh.instanceMatrix.needsUpdate=true;
+  }
+  if(!driving&&!riding&&!skydiving&&P.grounded&&P.speedNow>1.2){
+    if(Math.hypot(P.pos.x-tp.lastStepX,P.pos.z-tp.lastStepZ)>0.85){
+      tp.lastStepX=P.pos.x;tp.lastStepZ=P.pos.z;
+      tp.stepSide*=-1;
+      var sF=Math.sin(P.facing),cF=Math.cos(P.facing);
+      stampTrack(P.pos.x+cF*0.18*tp.stepSide,P.pos.z-sF*0.18*tp.stepSide,P.facing,0.65,0.62);
+    }
+  }
+  if(driving&&Math.abs(carState.speed)>2.5){
+    var drifting=typeof carDyn!=='undefined'&&carDyn.drift;
+    var offroad=pathDist(carState.x,carState.z)>4.2;
+    if((drifting||braking||offroad)&&Math.hypot(carState.x-tp.lastCarX,carState.z-tp.lastCarZ)>0.75){
+      tp.lastCarX=carState.x;tp.lastCarZ=carState.z;
+      stampTrack(carState.x-cCos*0.86-cSin*1.5,carState.z+cSin*0.86-cCos*1.5,carState.ry,1.0,1.65);
+      stampTrack(carState.x+cCos*0.86-cSin*1.5,carState.z-cSin*0.86-cCos*1.5,carState.ry,1.0,1.65);
+    }
+  }
   /* Real GLB Wade normally; labelled temporary stand-in only
      while his load/retry is still in flight (never a dead-end). */
   player.root.visible=(!!window.__realWade||
@@ -302,6 +345,25 @@ function animateWorld(dt){
     var d=Math.hypot(n.x-P.pos.x,n.z-P.pos.z);
     if(d<9)n.c.head.rotation.y=clamp(angleLerp(0,
       Math.atan2(P.pos.x-n.x,P.pos.z-n.z)-n.c.root.rotation.y,1),-0.7,0.7);
+    /* RDR2-style NPC reaction to nearby gunfire: duck/tremble & step back */
+    if(n.scaredT>0){
+      n.scaredT-=dt;
+      var sx=n.x-P.pos.x,sz=n.z-P.pos.z,sl=Math.hypot(sx,sz)||1;
+      n.x+=sx/sl*dt*1.9;n.z+=sz/sl*dt*1.9;
+      n.ry=Math.atan2(sx,sz);
+      n.c.root.position.set(n.x,heightAt(n.x,n.z),n.z);
+      n.c.root.rotation.y=angleLerp(n.c.root.rotation.y,n.ry,dt*8);
+    }
+    /* Hero-clone NPC alive motion (gentle breath, stride bob & scared duck) */
+    if(n.heroClone){
+      var hc=n.heroClone;
+      var breath=Math.sin(t*1.8+n.phase)*0.012;
+      var bob=(n.walking&&ndist>0.5&&pd0>3.2)?Math.abs(Math.sin(n.phase*2))*0.045:0;
+      var duck=(n.scaredT>0)?-0.14:0;
+      hc.position.y=0.87+(nIdx%3)*0.025+breath+bob+duck;
+      hc.rotation.x=(n.scaredT>0)?0.22:Math.sin(t*0.7+n.phase)*0.015;
+      hc.rotation.z=(n.walking&&ndist>0.5&&pd0>3.2)?Math.sin(n.phase)*0.035:0;
+    }
     /* viseme fallback: deterministic jaw/lip motion while this
        NPC's subtitle is up (no facial rig on Wade/Nova; NPC rigs
        have jaw+lips meshes). Restores base pose when done. */
@@ -987,7 +1049,7 @@ function frame(ts){
   var savedPhys=null;
   try{
     var rawDt=(ts-lastTs)/1000;
-    var dt=Math.min(0.05,rawDt);
+    var dt=Math.min(0.05,rawDt)*(window.__wwSlowMo?0.25:1);
     lastTs=ts;
     elapsed+=dt;
     if(window.__windUniform)window.__windUniform.value=elapsed;

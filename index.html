@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>AETHERIA — Twin Worlds</title>
-<link rel="stylesheet" href="assets/css/game.css?v=20261230x">
+<link rel="stylesheet" href="assets/css/game.css?v=20261230y">
 </head>
 <body class="prestart">
 <div id="game"></div>
@@ -38,6 +38,17 @@
     <div class="nm">Nova</div><div class="rl">Neon City</div>
   </button>
 </div></div>
+<div id="weaponWheel" role="dialog" aria-label="Weapon Wheel">
+  <div class="wwRing">
+    <div class="wwCenter" id="wwCenter"><div class="wwCur" id="wwCurName">SWORD</div><div class="wwSub" id="wwCurSub">Tap to equip</div></div>
+    <button class="wwSlot" data-w="unarmed" style="--a:-90deg" type="button"><span class="ico">✊</span><b>FISTS</b><small>Unarmed</small></button>
+    <button class="wwSlot" data-w="sword" style="--a:-30deg" type="button"><span class="ico">🗡</span><b>BLADE</b><small>Melee</small></button>
+    <button class="wwSlot" data-w="pistol" style="--a:30deg" type="button"><span class="ico">🔫</span><b>9MM</b><small id="wwAmmoPistol">12/12</small></button>
+    <button class="wwSlot" data-w="shotgun" style="--a:90deg" type="button"><span class="ico">💥</span><b>SHOTGUN</b><small id="wwAmmoShotgun">6/6</small></button>
+    <button class="wwSlot" data-w="rifle" style="--a:150deg" type="button"><span class="ico">🎯</span><b>RIFLE</b><small id="wwAmmoRifle">30/30</small></button>
+    <button class="wwSlot" data-w="sniper" style="--a:210deg" type="button"><span class="ico">🔭</span><b>SNIPER</b><small id="wwAmmoSniper">5/5</small></button>
+  </div>
+</div>
 <div id="portalFade"><div><div class="lab" id="portalLab">Traveling…</div><div class="sub" id="portalSub">Aetheria Open World</div></div></div>
 <div id="bossBar"><div class="bossName">EMBERFALL GIANT</div>
   <div class="bossTrack"><div id="bossFill"></div></div></div>
@@ -96,6 +107,14 @@
   <button class="btn" id="blurBtn" type="button">Motion blur: off</button>
   <button class="btn" id="animBtn" type="button">Animations</button>
   <button class="btn" id="hudBtn" type="button">Minimal HUD (H)</button>
+  <select id="vehicleSelect" aria-label="Summon Vehicle">
+    <option value="gt" selected>Car: GT Supercar</option>
+    <option value="muscle">Car: Neon Interceptor</option>
+    <option value="suv">Car: Outback 4x4 SUV</option>
+    <option value="hyper">Car: Apex Hypercar</option>
+    <option value="sedan">Car: Drift Sedan</option>
+  </select>
+  <button class="btn" id="summonCarBtn" type="button">🚗 Summon Car Here</button>
   <button class="btn" id="carPanelsBtn" type="button">GT doors / hood</button>
   <select id="carPaint" aria-label="GT paint">
     <option value="#9e0b0f" selected>GT paint: Crimson</option>
@@ -118,7 +137,7 @@
   <div id="perfLine" aria-label="Performance">measuring…</div>
 </div>
 
-<div class="hud plate" id="keyHints"><b>W A S D</b> move · <b>Shift</b> sprint · <b>Space</b> jump · <b>E</b> drive / ride · <b>1/2/3</b> Sword / Pistol / Rifle · <b>R</b> reload · <b>Drag</b> look</div>
+<div class="hud plate" id="keyHints"><b>W A S D</b> move · <b>Tab</b> weapon wheel · <b>1-6</b> weapons · <b>R</b> reload · <b>E</b> drive / ride · <b>H</b> horn</div>
 <div class="hud" id="timeWrap"><span>☀ TIME</span><input id="timeSlider" type="range" min="0" max="24" step="0.05" value="10.4" aria-label="Time of day"></div>
 <div class="hud" id="meters">
   <div class="lab">STAMINA</div><div class="bar" id="stBar"><i style="width:100%"></i></div>
@@ -186,6 +205,6 @@
   <button class="btn" id="againBtn" type="button" style="font-size:15px;padding:12px 24px">Ride again</button>
 </div></div>
 
-<script src="assets/js/loader.js?v=20261230x"></script>
+<script src="assets/js/loader.js?v=20261230y"></script>
 </body>
 </html>

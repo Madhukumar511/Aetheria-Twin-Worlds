@@ -175,6 +175,23 @@ function talk(){
     else enterCar();
     return;
   }
+  if(!riding&&window.__parkedCars){
+    for(var pci=0;pci<window.__parkedCars.length;pci++){
+      var pc=window.__parkedCars[pci];
+      if(pc.m.visible&&Math.hypot(pc.x-P.pos.x,pc.z-P.pos.z)<4.0){
+        if(typeof window.setActiveVehicle==='function')window.setActiveVehicle(pc.k,false);
+        carState.x=pc.x;carState.z=pc.z;carState.ry=pc.ry;carState.speed=0;
+        carGroup.position.set(pc.x,groundAt(pc.x,pc.z),pc.z);
+        carGroup.rotation.y=pc.ry;
+        carCollider.x=pc.x;carCollider.z=pc.z;
+        pc.m.visible=false;pc.col.r=0;
+        if(typeof animPlay==='function')animPlay('interact-carEnter',0.95,0.55);
+        if(typeof ANIM!=='undefined')ANIM.pendingDrive=0.42;
+        else enterCar();
+        return;
+      }
+    }
+  }
   if(riding){
     riding=false;
     horseState.x=P.pos.x;horseState.z=P.pos.z;horseState.ry=P.facing;
@@ -321,22 +338,40 @@ $('charCity').addEventListener('click',function(){switchCharacter('city');});
 $('switchWheel').addEventListener('click',function(e){
   if(e.target===this)closeSwitchWheel();
 });
+/* GTA V / RDR2 Weapon Wheel handlers */
+document.querySelectorAll('.wwSlot').forEach(function(btn){
+  btn.addEventListener('click',function(e){
+    e.stopPropagation();
+    if(typeof window.setWeaponMode==='function')window.setWeaponMode(btn.dataset.w);
+    if(typeof window.toggleWeaponWheel==='function')window.toggleWeaponWheel(false);
+  });
+});
+if($('weaponWheel'))$('weaponWheel').addEventListener('click',function(e){
+  if(e.target===this||e.target.closest('#wwCenter'))
+    if(typeof window.toggleWeaponWheel==='function')window.toggleWeaponWheel(false);
+});
 window.addEventListener('keydown',function(e){
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(e.code)>=0)e.preventDefault();
   if(!started){startGame();}
   keys[e.code]=true;
   if(e.code==='Space'&&!e.repeat)jumpQueued=true;
   if(e.code==='KeyE'&&!e.repeat){if(skydiving)jumpQueued=true;else talk();}
-  if(e.code==='Digit1'&&!e.repeat&&typeof window.setWeaponMode==='function')window.setWeaponMode('sword');
-  if(e.code==='Digit2'&&!e.repeat&&typeof window.setWeaponMode==='function')window.setWeaponMode('pistol');
-  if(e.code==='Digit3'&&!e.repeat&&typeof window.setWeaponMode==='function')window.setWeaponMode('rifle');
+  if(e.code==='Digit1'&&!e.repeat&&typeof window.setWeaponMode==='function')window.setWeaponMode('unarmed');
+  if(e.code==='Digit2'&&!e.repeat&&typeof window.setWeaponMode==='function')window.setWeaponMode('sword');
+  if(e.code==='Digit3'&&!e.repeat&&typeof window.setWeaponMode==='function')window.setWeaponMode('pistol');
+  if(e.code==='Digit4'&&!e.repeat&&typeof window.setWeaponMode==='function')window.setWeaponMode('shotgun');
+  if(e.code==='Digit5'&&!e.repeat&&typeof window.setWeaponMode==='function')window.setWeaponMode('rifle');
+  if(e.code==='Digit6'&&!e.repeat&&typeof window.setWeaponMode==='function')window.setWeaponMode('sniper');
   if(e.code==='KeyV'&&!e.repeat){
     if($('switchWheel').style.display==='flex')closeSwitchWheel();
     else openSwitchWheel();
   }
   if(e.code==='KeyC'&&!e.repeat)toggleCamera();
   if(e.code==='KeyT'&&!e.repeat){timeHours=(timeHours+2)%24;toast(clockText(),'Time moves on');}
-  if(e.code==='KeyH'&&!e.repeat)toggleMinimalHUD();
+  if(e.code==='KeyH'&&!e.repeat){
+    if(driving&&typeof window.honkCarHorn==='function')window.honkCarHorn();
+    else toggleMinimalHUD();
+  }
   if(e.code==='KeyM'&&!e.repeat)toggleSound();
   if(e.code==='KeyG'&&!e.repeat&&!riding&&!driving&&typeof animEmote==='function')
     animEmote(e.shiftKey?-1:1);
@@ -349,19 +384,20 @@ window.addEventListener('keydown',function(e){
   if(e.code==='KeyU'&&!e.repeat)startAttack('thrust');
   if(e.code==='KeyI'&&!e.repeat)startAttack('uppercut');
   if(e.code==='KeyR'&&!e.repeat){
-    if(combat.drawn&&window.weaponMode&&window.weaponMode!=='sword'&&typeof window.reloadGun==='function')window.reloadGun();
+    if(combat.drawn&&window.weaponMode&&window.weaponMode!=='sword'&&window.weaponMode!=='unarmed'&&typeof window.reloadGun==='function')window.reloadGun();
     else startAttack('kick');
   }
   if(e.code==='KeyP'&&!e.repeat&&typeof ANIM!=='undefined'&&ANIM.preview.on)
     ANIM.preview.paused=!ANIM.preview.paused;
   if(e.code==='ControlLeft'||e.code==='ControlRight')e.preventDefault();
   if(e.code==='KeyF'&&!e.repeat&&!riding&&!driving){
-    combat.drawn=!combat.drawn;
+    if(typeof window.setWeaponMode==='function'){
+      window.setWeaponMode(combat.drawn?'unarmed':'sword');
+    }else{
+      combat.drawn=!combat.drawn;
+    }
     if(typeof animPlay==='function')
       animPlay(combat.drawn?'combat-draw':'combat-sheath',0.9);
-    toast(combat.drawn?'Sword drawn':'Sword sheathed',
-      combat.drawn?'Click light · Right-click heavy · B block/parry · Q dodge · Tab lock-on':'');
-    tone(combat.drawn?1180:620,0.16,0.04,'sine');
   }
   if(e.code==='KeyJ'&&!e.repeat)startAttack(P.grounded?'light':'air');
   if(e.code==='KeyK'&&!e.repeat)startAttack(P.grounded?'heavy':'airHeavy');
@@ -370,8 +406,11 @@ window.addEventListener('keydown',function(e){
     combat.blocking=true;combat.parryWindow=0.24;
   }
   if(e.code==='Tab'){e.preventDefault();
-    if(!e.repeat){combat.lockOn=!combat.lockOn&&boss.state!=='sleep';
-      toast(combat.lockOn?'Locked on':'Lock released','');}
+    if(!e.repeat){
+      if(typeof window.toggleWeaponWheel==='function')window.toggleWeaponWheel();
+      else{combat.lockOn=!combat.lockOn&&boss.state!=='sleep';
+        toast(combat.lockOn?'Locked on':'Lock released','');}
+    }
   }
 });
 window.addEventListener('keyup',function(e){keys[e.code]=false;
@@ -486,13 +525,14 @@ holdButton('swordBtn',function(){
 });
 holdButton('attackBtn',function(){
   if(riding||driving||skydiving)return;
-  if(!combat.drawn){
-    if(typeof window.setWeaponMode==='function')window.setWeaponMode('sword');
-    else{combat.drawn=true;if($('swordBtn'))$('swordBtn').classList.add('on');}
-  }
-  if(window.weaponMode&&window.weaponMode!=='sword'&&typeof window.fireGun==='function'){
-    window.fireGun();
+  var wm=window.weaponMode||'sword';
+  if(wm==='pistol'||wm==='shotgun'||wm==='rifle'||wm==='sniper'){
+    if(!combat.drawn)combat.drawn=true;
+    if(typeof window.fireGun==='function')window.fireGun();
+  }else if(wm==='unarmed'){
+    startAttack('kick');
   }else{
+    if(!combat.drawn&&typeof window.setWeaponMode==='function')window.setWeaponMode('sword');
     startAttack(P.grounded?'light':'air');
   }
 });
@@ -507,6 +547,17 @@ holdButton('blockBtn',function(){
 });
 holdButton('emoteBtn',function(){
   if(typeof animEmote==='function')animEmote(1);
+});
+if($('summonCarBtn'))$('summonCarBtn').addEventListener('click',function(){
+  if(!started)startGame();
+  var sel=$('vehicleSelect');
+  var kind=sel?sel.value:'gt';
+  if(typeof window.summonVehicle==='function')window.summonVehicle(kind);
+  var tb=$('toolbar');if(tb)tb.classList.remove('open');
+  var mb=$('menuBtn');if(mb){mb.setAttribute('aria-expanded','false');mb.textContent='☰';}
+});
+if($('vehicleSelect'))$('vehicleSelect').addEventListener('change',function(e){
+  if(typeof window.setActiveVehicle==='function')window.setActiveVehicle(e.target.value,false);
 });
 if($('mapBtn'))$('mapBtn').addEventListener('click',function(){
   if(typeof window.toggleWorldMap==='function')window.toggleWorldMap(true);

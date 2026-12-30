@@ -119,15 +119,16 @@ function drivePhysics(dt){
   var groundHere=groundAt(P.pos.x,P.pos.z);
   P.inWater=groundHere<-0.32;
   var offroad=pathDist(P.pos.x,P.pos.z)>4.2&&gameMode==='open';
-  var gripBase=P.inWater?2.2:offroad?4.6:8.5;
+  var _cs=window.__carSpec||{maxSpeed:36,torque:13.5,offroad:0.68,drift:0.32};
+  var gripBase=P.inWater?2.2:offroad?(4.6*(_cs.offroad/0.68)):8.5;
   var sinF=Math.sin(P.facing),cosF=Math.cos(P.facing);
   /* decompose velocity: forward keeps momentum, lateral is killed by grip */
   var vFwd=P.vel.x*sinF+P.vel.z*cosF;
   var vLat=P.vel.x*cosF-P.vel.z*sinF;
-  var maxSpeed=(boost?36:25)*(P.inWater?0.4:offroad?0.68:1);
+  var maxSpeed=(boost?_cs.maxSpeed:_cs.maxSpeed*0.72)*(P.inWater?0.42:offroad?_cs.offroad:1);
   if(fwd>0){
     /* engine torque curve: strong launch, tapers to top speed; boost adds top end */
-    var torque=(boost?13.5:9.5)*(1-clamp(vFwd/maxSpeed,0,1)*0.82);
+    var torque=(boost?_cs.torque:_cs.torque*0.72)*(1-clamp(vFwd/maxSpeed,0,1)*0.82);
     if(vFwd<0)torque+=16; /* braking from reverse */
     vFwd+=torque*dt*fwd;
   }else if(fwd<0){
@@ -152,7 +153,7 @@ function drivePhysics(dt){
   carState.ry=P.facing;
   sinF=Math.sin(P.facing);cosF=Math.cos(P.facing);
   /* lateral grip: normal driving kills slide, handbrake keeps it (drift) */
-  var grip=handbrake?gripBase*0.32:gripBase*(1+Math.abs(carState.steer)*0.6);
+  var grip=handbrake?gripBase*_cs.drift:gripBase*(1+Math.abs(carState.steer)*0.6);
   vLat*=Math.exp(-grip*dt);
   carDyn.slip=Math.abs(vLat);
   carDyn.drift=carDyn.slip>2.4&&Math.abs(vFwd)>6;

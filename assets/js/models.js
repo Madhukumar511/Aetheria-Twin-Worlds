@@ -535,6 +535,40 @@ function releaseHeroGate(){
        (black view). Each stage yields frames so the scene keeps
        rendering and the start screen stays alive. */
     var M={};
+    /* Upgrade Dustfall & Homestead NPCs to hero-quality wade.glb clones
+       sharing the exact same GPU vertex buffer (zero extra VRAM/download). */
+    function upgradeNPCsWithHero(templateWrap){
+      if(!templateWrap||!templateWrap.mesh||typeof npcs==='undefined'||!npcs.length)return;
+      var tints=[0xc9b498,0x8ea4b8,0xb88678,0x98ab8c,0xb8a8c4];
+      var srcMesh=templateWrap.mesh;
+      npcs.forEach(function(np,idx){
+        try{
+          var matClone=srcMesh.material?srcMesh.material.clone():null;
+          if(matClone&&matClone.color)matClone.color.multiply(new THREE.Color(tints[idx%tints.length]));
+          var cloneMesh=new THREE.Mesh(srcMesh.geometry,matClone);
+          cloneMesh.castShadow=IS_DESKTOP;
+          cloneMesh.receiveShadow=true;
+          var orient=new THREE.Group();
+          orient.rotation.y=-Math.PI/2;
+          orient.scale.setScalar(1.74+(idx%3)*0.05);
+          orient.position.y=0.87+(idx%3)*0.025;
+          orient.add(cloneMesh);
+          var rigN=dummyCharRig();
+          rigN.root.add(orient);
+          rigN.root.name='npc-hero-'+idx;
+          rigN.root.userData.streamLive=true;
+          rigN.root.userData.streamDist=IS_DESKTOP?110:70;
+          rigN.root.position.set(np.x,heightAt(np.x,np.z),np.z);
+          rigN.root.rotation.y=np.ry;
+          if(np.c&&np.c.root)scene.remove(np.c.root);
+          scene.add(rigN.root);
+          np.c=rigN;np.heroClone=orient;np.realGLB=true;
+        }catch(e){}
+      });
+      window.__realNPCs=true;
+      window.__heroNPCs=true;
+    }
+    window.__upgradeNPCsWithHero=upgradeNPCsWithHero;
     function swapWade(glb){
       if(window.__realWade)return true;
       if(!validateHeroGLB(glb,20000))return false;
@@ -574,6 +608,7 @@ function releaseHeroGate(){
       scene.add(rig.root);player=rig;
       deformRigs.wade=wrapped;
       window.__realWade=true;
+      upgradeNPCsWithHero(wrapped);
       if(window.console)console.info('Wade GLB in:',window.__wadeModel);
       return true;
     }
@@ -694,46 +729,18 @@ function releaseHeroGate(){
         await new Promise(function(r){setTimeout(r,200);});
       }
     })();
-    /* Nova: real GLB or invisible, retried in background. Also
-       upgrades Dustfall & Homestead NPCs to real cloned GLB models
-       with distinct outfit tints (zero extra download bytes). */
-    function upgradeNPCsWithNova(templateGlb){
-      if(typeof npcs==='undefined'||!npcs.length)return;
-      var tints=[0xffd6cc,0xc8e8cf,0xf5dfc0];
-      npcs.forEach(function(np,idx){
-        try{
-          var clone=templateGlb.clone(true);
-          var tint=new THREE.Color(tints[idx%tints.length]);
-          clone.traverse(function(o){
-            if(o.isMesh&&o.material){
-              o.material=o.material.clone();
-              if(o.material.color)o.material.color.multiply(tint);
-            }
-          });
-          var rigN=charRigFromGLB(clone);
-          rigN.root.userData.streamLive=true;
-          rigN.root.userData.streamDist=85;
-          rigN.root.position.set(np.x,heightAt(np.x,np.z),np.z);
-          rigN.root.rotation.y=np.ry;
-          if(np.c&&np.c.root)scene.remove(np.c.root);
-          scene.add(rigN.root);
-          np.c=rigN;np.realGLB=true;
-        }catch(e){}
-      });
-      window.__realNPCs=true;
-    }
     function swapNova(glb){
       if(window.__realNova)return true;
       if(!glb||!validateHeroGLB(glb,3000))return false;
-      var npcTemplate=glb.clone(true);
       var rig2=charRigFromGLB(glb);
       rig2.root.position.copy(cityChar.root.position);
       rig2.root.rotation.copy(cityChar.root.rotation);
       scene.remove(cityChar.root);scene.add(rig2.root);cityChar=rig2;
       window.__realNova=true;
-      upgradeNPCsWithNova(npcTemplate);
+      if(deformRigs&&deformRigs.wade)upgradeNPCsWithHero(deformRigs.wade);
       return true;
     }
+    if(deformRigs&&deformRigs.wade&&!window.__heroNPCs)upgradeNPCsWithHero(deformRigs.wade);
     if(!swapNova(await loadGLB('assets/models/nova.glb'))){
       (async function retryNova(){
         for(var i=0;i<12&&!window.__realNova;i++){
@@ -756,9 +763,12 @@ function releaseHeroGate(){
       carGroup.children.slice().forEach(function(ch){
         if(carLightCones.indexOf(ch)>=0||carFlames.indexOf(ch)>=0||
            ch.name==='carStreak'||ch.name==='carTailGlow'||
+           (ch.name&&ch.name.indexOf('veh-')===0)||
            ch.isLight||ch===carHeadlight.target)return;
         ch.visible=false;
       });
+      window.__gtCarModel=M.supercar;
+      if(window.__activeVehicle&&window.__activeVehicle!=='gt')M.supercar.visible=false;
       carGroup.add(M.supercar);
       /* GT GLB: 62 prims in articulated pivots. mergeStaticGroup
          never merged it (root prims < its 25-mesh threshold,

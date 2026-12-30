@@ -270,6 +270,194 @@ var carFlames=[],carTailGlow=null,carStreak=null,carFlameLight=null;
 })();
 var carCollider={x:carState.x,z:carState.z,r:1.55};
 colliders.push(carCollider);
+
+/* ---------- multi-vehicle fleet (5 distinct clear-coat cars) ---------- */
+var VEHICLE_SPECS={
+  gt:    {name:'GT Supercar',      color:0x9e0b0f, maxSpeed:38, torque:14.0, offroad:0.68, drift:0.32},
+  muscle:{name:'Neon Interceptor', color:0x17408a, maxSpeed:35, torque:17.2, offroad:0.72, drift:0.24},
+  suv:   {name:'Outback 4x4 SUV',  color:0x6b6344, maxSpeed:29, torque:15.5, offroad:0.96, drift:0.46},
+  hyper: {name:'Apex Hypercar',    color:0x181b20, maxSpeed:44, torque:16.2, offroad:0.58, drift:0.30},
+  sedan: {name:'Drift Sedan',      color:0xe8edf2, maxSpeed:32, torque:13.2, offroad:0.70, drift:0.18}
+};
+window.__carSpec=VEHICLE_SPECS.gt;
+window.__activeVehicle='gt';
+window.__vehicleModels={};
+
+function buildCustomVehicleMesh(kind){
+  var spec=VEHICLE_SPECS[kind]||VEHICLE_SPECS.muscle;
+  var vg=new THREE.Group();vg.name='veh-'+kind;
+  var paint=new THREE.MeshPhysicalMaterial({color:spec.color,metalness:kind==='suv'?0.28:0.78,
+    roughness:kind==='hyper'?0.22:0.20,clearcoat:1.0,clearcoatRoughness:0.04});
+  paint.envMapIntensity=2.1;
+  var glass=new THREE.MeshPhysicalMaterial({color:0x070d14,metalness:0.88,
+    roughness:0.04,clearcoat:1.0,transparent:true,opacity:0.94});
+  glass.envMapIntensity=2.5;
+  var trim=std({color:0x16191e,roughness:0.52,metalness:0.45});
+  var chrome=std({color:0xdce2e8,roughness:0.14,metalness:0.96});
+  var tireM=std({color:0x181818,roughness:0.94});
+  var accent=std({color:kind==='hyper'?0xff8a1e:kind==='muscle'?0xf4f6fa:0x2ee8ff,
+    emissive:kind==='hyper'?0xff6a00:kind==='sedan'?0x1bc4ff:0x000000,
+    emissiveIntensity:kind==='hyper'?0.55:kind==='sedan'?0.35:0,roughness:0.28});
+
+  if(kind==='suv'){
+    /* Outback 4x4 high-clearance SUV with bull bar, roof rack & spare */
+    vg.add(box(1.96,0.68,4.65,paint,0,0.82,0));
+    vg.add(box(1.80,0.62,2.55,paint,0,1.46,-0.25));
+    vg.add(box(1.84,0.44,2.22,glass,0,1.46,-0.22));
+    vg.add(box(1.98,0.16,0.22,trim,0,0.64,2.40)); /* front bull bar */
+    vg.add(box(1.52,0.10,1.80,trim,0,1.82,-0.32)); /* roof rack */
+    vg.add(box(1.24,0.09,0.10,new THREE.MeshBasicMaterial({color:0xfff2c2}),0,1.88,0.62)); /* LED bar */
+    var spare=cyl(0.42,0.42,0.26,tireM,0,1.02,-2.42,14);
+    spare.rotation.x=Math.PI/2;vg.add(spare);
+    vg.add(box(1.96,0.18,0.24,trim,0,0.58,-2.35));
+    [-0.96,0.96].forEach(function(wx){
+      [1.46,-1.44].forEach(function(wz){
+        var wh=cyl(0.46,0.46,0.34,tireM,wx,0.46,wz,14);wh.rotation.z=Math.PI/2;vg.add(wh);
+        var rm=cyl(0.24,0.24,0.36,chrome,wx,0.46,wz,10);rm.rotation.z=Math.PI/2;vg.add(rm);
+      });
+    });
+  }else if(kind==='muscle'){
+    /* Neon Interceptor coupe: wide stance, blower hood scoop, twin stripes */
+    vg.add(box(1.96,0.56,4.72,paint,0,0.60,0));
+    vg.add(box(1.60,0.44,1.95,glass,0,1.06,-0.20));
+    vg.add(box(1.56,0.06,1.85,paint,0,1.28,-0.20));
+    /* twin racing stripes */
+    [-0.22,0.22].forEach(function(sx){
+      vg.add(box(0.18,0.025,4.68,accent,sx,0.89,0));
+    });
+    vg.add(box(0.56,0.18,0.88,chrome,0,0.96,1.25)); /* supercharger scoop */
+    vg.add(box(1.88,0.08,0.30,trim,0,0.94,-2.22)); /* lip spoiler */
+    vg.add(box(1.98,0.16,0.24,chrome,0,0.36,2.38)); /* front bumper */
+    [-0.94,0.94].forEach(function(wx){
+      [1.48,-1.52].forEach(function(wz){
+        var wh=cyl(0.38,0.38,0.32,tireM,wx,0.38,wz,14);wh.rotation.z=Math.PI/2;vg.add(wh);
+        var rm=cyl(0.24,0.24,0.34,chrome,wx,0.38,wz,10);rm.rotation.z=Math.PI/2;vg.add(rm);
+      });
+    });
+  }else if(kind==='hyper'){
+    /* Apex Hypercar: ultra-low wedge, gold rims, amber aero splitter & huge GT wing */
+    var gold=std({color:0xd8a842,roughness:0.24,metalness:0.95});
+    vg.add(box(2.04,0.44,4.78,paint,0,0.46,0));
+    vg.add(box(1.52,0.36,1.86,glass,0,0.84,0.06));
+    vg.add(box(2.14,0.06,0.52,accent,0,0.20,2.24)); /* glowing amber splitter */
+    vg.add(box(2.08,0.07,0.50,accent,0,0.28,-2.28)); /* rear diffuser */
+    vg.add(box(2.16,0.055,0.46,paint,0,1.14,-2.16)); /* giant GT wing */
+    [-0.64,0.64].forEach(function(sx){vg.add(box(0.06,0.48,0.16,trim,sx,0.88,-2.10));});
+    [-0.98,0.98].forEach(function(wx){
+      [1.52,-1.54].forEach(function(wz){
+        var wh=cyl(0.36,0.36,0.34,tireM,wx,0.36,wz,14);wh.rotation.z=Math.PI/2;vg.add(wh);
+        var rm=cyl(0.25,0.25,0.36,gold,wx,0.36,wz,10);rm.rotation.z=Math.PI/2;vg.add(rm);
+      });
+    });
+  }else{
+    /* Drift Sedan: pearl white widebody JDM sedan + ducktail + cyan underglow */
+    vg.add(box(1.90,0.54,4.55,paint,0,0.58,0));
+    vg.add(box(1.62,0.48,2.22,glass,0,1.06,-0.12));
+    vg.add(box(1.56,0.06,1.98,paint,0,1.31,-0.12));
+    vg.add(box(1.98,0.12,4.10,trim,0,0.24,0)); /* side skirts */
+    vg.add(box(1.78,0.08,0.26,trim,0,0.92,-2.16)); /* ducktail wing */
+    var glow=box(1.58,0.025,3.8,new THREE.MeshBasicMaterial({color:0x1bc4ff,transparent:true,opacity:0.7}),0,0.14,0);
+    vg.add(glow);
+    [-0.92,0.92].forEach(function(wx){
+      [1.42,-1.42].forEach(function(wz){
+        var wh=cyl(0.36,0.36,0.30,tireM,wx,0.36,wz,14);wh.rotation.z=Math.PI/2;vg.add(wh);
+        var rm=cyl(0.23,0.23,0.32,chrome,wx,0.36,wz,10);rm.rotation.z=Math.PI/2;vg.add(rm);
+      });
+    });
+  }
+  /* crisp LED headlights + taillight strip */
+  var hlM=new THREE.MeshBasicMaterial({color:0xdff2ff});
+  var tlM=new THREE.MeshBasicMaterial({color:0xff2036});
+  [-0.64,0.64].forEach(function(lx){
+    vg.add(box(0.42,0.09,0.06,hlM,lx,kind==='suv'?0.98:0.58,kind==='suv'?2.33:2.36));
+  });
+  vg.add(box(1.62,0.08,0.06,tlM,0,kind==='suv'?1.04:0.64,kind==='suv'?-2.33:-2.36));
+  vg.traverse(function(o){if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  if(typeof mergeStatic==='function')mergeStatic(vg);
+  return vg;
+}
+
+/* Pre-build the 4 extra vehicles cleanly inside carGroup (hidden until selected) */
+['muscle','suv','hyper','sedan'].forEach(function(k){
+  var m=buildCustomVehicleMesh(k);
+  m.visible=false;
+  carGroup.add(m);
+  window.__vehicleModels[k]=m;
+});
+
+window.setActiveVehicle=function(kind,announce){
+  if(!VEHICLE_SPECS[kind])kind='gt';
+  window.__activeVehicle=kind;
+  window.__carSpec=VEHICLE_SPECS[kind];
+  /* toggle GT GLB / custom vehicle bodies */
+  carGroup.children.forEach(function(ch){
+    if(carLightCones.indexOf(ch)>=0||carFlames.indexOf(ch)>=0||
+       ch.name==='carStreak'||ch.name==='carTailGlow'||
+       ch.isLight||ch===carHeadlight.target)return;
+    var isCustom=ch.name&&ch.name.indexOf('veh-')===0;
+    if(kind==='gt'){
+      if(isCustom)ch.visible=false;
+      else if(window.__gtCarModel)ch.visible=(ch===window.__gtCarModel);
+      else ch.visible=true;
+    }else{
+      ch.visible=(ch.name==='veh-'+kind);
+    }
+  });
+  var sel=document.getElementById('vehicleSelect');
+  if(sel&&sel.value!==kind)sel.value=kind;
+  if(announce!==false&&typeof toast==='function')
+    toast(VEHICLE_SPECS[kind].name,'Ready to drive · Press E near car');
+};
+
+window.summonVehicle=function(kind){
+  window.setActiveVehicle(kind,false);
+  var fwdX=Math.sin(P.facing),fwdZ=Math.cos(P.facing);
+  var sx=P.pos.x+fwdX*4.8,sz=P.pos.z+fwdZ*4.8;
+  carState.x=sx;carState.z=sz;carState.ry=P.facing+Math.PI/2;carState.speed=0;
+  carGroup.position.set(sx,groundAt(sx,sz),sz);
+  carGroup.rotation.y=carState.ry;
+  carCollider.x=sx;carCollider.z=sz;
+  if(typeof spawnBurst==='function')spawnBurst(sx,groundAt(sx,sz)+0.4,sz,12,2.2,1.2,0xffe49a);
+  if(typeof toast==='function')toast(VEHICLE_SPECS[kind||'gt'].name+' delivered!','Walk close & press E to drive');
+  if(typeof tone==='function')tone(520,0.14,0.05,'triangle');
+};
+
+window.honkCarHorn=function(){
+  if(typeof tone==='function'){
+    tone(392,0.22,0.075,'sawtooth');
+    tone(494,0.22,0.065,'sawtooth',0.02);
+  }
+  /* startled NPCs nearby look up/step back */
+  if(typeof npcs!=='undefined'){
+    npcs.forEach(function(n){
+      if(Math.hypot(n.x-carState.x,n.z-carState.z)<18)n.wave=2.0;
+    });
+  }
+};
+
+/* Parked showcase fleet across the open world so players discover cars naturally */
+window.__parkedCars=[];
+(function parkedShowcaseFleet(){
+  var spots=[
+    {k:'muscle',x:-33.5,z:-9.5,ry:0.4},   /* Dustfall Town square */
+    {k:'suv',   x:-146,z:-64,ry:1.1},     /* Pinefall Hamlet */
+    {k:'hyper', x:136,z:91,ry:0.0},       /* Neon City plaza */
+    {k:'sedan', x:154,z:98,ry:Math.PI/2}  /* Neon City avenue */
+  ];
+  spots.forEach(function(sp){
+    var m=buildCustomVehicleMesh(sp.k);
+    m.name='parked-'+sp.k;
+    m.position.set(sp.x,groundAt(sp.x,sp.z),sp.z);
+    m.rotation.y=sp.ry;
+    m.userData.streamDist=IS_DESKTOP?190:130;
+    scene.add(m);
+    if(typeof registerStreamable==='function')registerStreamable(m);
+    else (window.__pendingStreamables=window.__pendingStreamables||[]).push(m);
+    var col={x:sp.x,z:sp.z,r:1.7};
+    colliders.push(col);
+    window.__parkedCars.push({k:sp.k,x:sp.x,z:sp.z,ry:sp.ry,m:m,col:col});
+  });
+})();
 /* damp patches along the road: dark matte earth, not sky mirrors
    (blue reflective discs on dry land read as water everywhere) */
 (function puddles(){

@@ -436,3 +436,67 @@
     #compass{top:8px}
     #ammoPill{bottom:calc(78px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));font-size:10.5px;padding:3px 9px}
   }
+  /* GTA V / RDR2 Radial Weapon Wheel */
+  #weaponWheel{
+    position:fixed;inset:0;z-index:48;display:none;align-items:center;justify-content:center;
+    background:radial-gradient(circle,rgba(8,10,14,.55),rgba(4,5,8,.8));
+  }
+  #weaponWheel.open{display:flex}
+  .wwRing{
+    position:relative;width:min(340px,80vmin);height:min(340px,80vmin);border-radius:50%;
+    border:1.5px solid rgba(255,215,94,.42);
+    background:radial-gradient(circle,rgba(18,16,12,.92) 32%,rgba(12,14,18,.82) 33%,rgba(10,12,16,.66) 100%);
+    box-shadow:0 18px 50px rgba(0,0,0,.65);
+  }
+  .wwCenter{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:112px;height:112px;border-radius:50%;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;cursor:pointer;
+    background:rgba(16,14,10,.95);border:1.5px solid rgba(255,215,94,.55);
+  }
+  .wwCur{font-size:13px;font-weight:700;letter-spacing:.14em;color:#ffd75e}
+  .wwSub{font-size:9.5px;letter-spacing:.1em;color:rgba(240,234,218,.72);margin-top:3px;text-transform:uppercase}
+  .wwSlot{
+    position:absolute;left:50%;top:50%;width:78px;height:78px;margin:-39px 0 0 -39px;
+    border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    border:1.5px solid rgba(255,235,190,.35);background:rgba(20,22,28,.9);color:#f3eee2;
+    cursor:pointer;font-family:inherit;padding:2px;
+    transform:rotate(var(--a)) translate(min(118px,28vmin)) rotate(calc(-1 * var(--a)));
+    transition:transform .12s,border-color .12s,background .12s;
+  }
+  .wwSlot:hover,.wwSlot.active{
+    border-color:#ffd75e;background:rgba(58,44,18,.95);
+    box-shadow:0 0 18px rgba(255,215,94,.42);
+    transform:rotate(var(--a)) translate(min(118px,28vmin)) rotate(calc(-1 * var(--a))) scale(1.1);
+  }
+  .wwSlot .ico{font-size:20px;line-height:1}
+  .wwSlot b{font-size:9.5px;letter-spacing:.1em;margin-top:3px}
+  .wwSlot small{font-size:8.5px;color:#ffd75e;letter-spacing:.06em;margin-top:1px}
+  /* Sniper subtle scope ring */
+  #crosshair.sniper .dot{width:4px;height:4px;background:#58ff95}
+  #crosshair.sniper::before,#crosshair.sniper::after{
+    content:'';position:absolute;background:rgba(255,255,255,.65);
+  }
+  #crosshair.sniper::before{width:48px;height:1px}
+  #crosshair.sniper::after{width:1px;height:48px}
+  /* Dynamic reload progress tint */
+  #ammoPill.reloading{border-color:#ff9e42;color:#ffcb8a}
+  @media (max-height:540px) and (orientation:landscape){
+    .wwRing{width:264px;height:264px}
+    .wwCenter{width:80px;height:80px}
+    .wwCur{font-size:10.5px}
+    .wwSub{font-size:7.5px}
+    .wwSlot{
+      width:60px;height:60px;margin:-30px 0 0 -30px;
+      transform:rotate(var(--a)) translate(96px) rotate(calc(-1 * var(--a)));
+    }
+    .wwSlot:hover,.wwSlot.active{
+      transform:rotate(var(--a)) translate(96px) rotate(calc(-1 * var(--a))) scale(1.08);
+    }
+    .wwSlot .ico{font-size:15px}
+    .wwSlot b{font-size:8px;margin-top:2px}
+    .wwSlot small{font-size:7.5px}
+    #toast{top:18%;bottom:auto}
+    #toast .big{font-size:16px;letter-spacing:.12em}
+    #toast .small{font-size:9.5px}
+  }
