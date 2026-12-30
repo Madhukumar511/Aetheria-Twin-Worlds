@@ -1,0 +1,878 @@
+/* AETHERIA — Twin Worlds · assets/js/vegetation.js — vegetation, rocks, hero-oak GLB.
+   Classic script, loaded in order by assets/js/loader.js after the
+   map JSON files (assets/maps/) and textures are fetched. Modules
+   share one global scope; do not reorder. */
+/* ---------- vegetation & rocks ---------- */
+function scatterOK(x,z,opts){
+  if(Math.hypot(x-145,z-95)<84)return false;
+  opts=opts||{};
+  var h=heightAt(x,z);
+  if(h<0.55||h>(opts.maxH||30))return false;
+  if(Math.abs(x-riverX(z))<10)return false;
+  if(pathDist(x,z)<(opts.path||3.2))return false;
+  var td=Math.sqrt((x-TOWN.x)*(x-TOWN.x)+(z-TOWN.z)*(z-TOWN.z));
+  if(td<(opts.town||30))return false;
+  var e=2,slope=Math.max(Math.abs(heightAt(x+e,z)-h),Math.abs(heightAt(x,z+e)-h))/e;
+  if(slope>=(opts.slope||0.75))return false;
+  /* placement map: X = road/trail/town/city/pads/water/steep */
+  var place=placementAt(x,z);
+  if(place==='X')return false;
+  /* authored map design: no wild scatter on streets/trails or
+     inside the Dustfall village plan (mapdesign.js) */
+  if(window.designTreeAllowed&&!window.designTreeAllowed(x,z))return false;
+  if(opts.place&&opts.place.indexOf(place)<0)return false;
+  return true;
+}
+var dummy=new THREE.Object3D(), tmpCol=new THREE.Color();
+/* Spatially chunked instancing. The old single InstancedMesh per
+   scatter type spanned the whole 760 m map, so frustum culling
+   never fired: every canopy cluster, grass tuft and leaf card was
+   vertex-processed every frame (and again in the shadow pass),
+   ~14M triangles submitted on desktop. Lists are now split into
+   ~85 m grid cells; each cell is its own InstancedMesh with a
+   real bounding sphere, so the main pass, the shadow pass and
+   the distance-LOD streaming in animation.js can all cull it.
+   opts: {cell: metres, maxDist: hide cell beyond this camera
+   distance, castDist: stop casting shadows beyond this player
+   distance, grass: register for setGrass density scaling}. */
+var __instChunks=[];
+function registerChunk(mesh,cx,cz,radius,opts){
+  /* draw budget: chunk view distance is capped per device class
+     (callers asked for up to 340 m; at spawn that submitted most
+     of the forest every frame). Far chunks are fog + impostors. */
+  var cap=SOFTWARE_GL?115:(IS_DESKTOP?165:140);
+  mesh.userData.chunk={x:cx,z:cz,r:radius,
+    maxDist:Math.min((opts&&opts.maxDist)||cap,cap),
+    castDist:Math.min((opts&&opts.castDist)||42,42),
+    shadow:mesh.castShadow,fullCount:mesh.count,
+    grass:!!(opts&&opts.grass)};
+  __instChunks.push(mesh);
+  return mesh;
+}
+function instanced(geo,mat,list,shadow,opts){
+  opts=opts||{};
+  if(!list.length){
+    var empty=new THREE.InstancedMesh(geo,mat,0);
+    empty.visible=false;scene.add(empty);return empty;
+  }
+  /* fewer, larger chunks: draw calls over triangle culling
+     (193 visible chunk draws at title before this) */
+  var cell=Math.max(opts.cell||0,SOFTWARE_GL?240:(IS_DESKTOP?190:200));
+  var cells={},order=[];
+  for(var i=0;i<list.length;i++){
+    var it=list[i];
+    var key=Math.floor(it.p.x/cell)+','+Math.floor(it.p.z/cell);
+    if(!cells[key]){cells[key]=[];order.push(key);}
+    cells[key].push(it);
+  }
+  /* small / local lists stay one mesh (no draw-call inflation) */
+  var group=new THREE.Group();
+  order.forEach(function(key){
+    var items=cells[key];
+    var m=new THREE.InstancedMesh(geo,mat,items.length);
+    var cx=0,cz=0;
+    items.forEach(function(it2,i2){
+      dummy.position.copy(it2.p);
+      dummy.rotation.set(it2.rx||0,it2.ry||0,it2.rz||0);
+      dummy.scale.copy(it2.s);dummy.updateMatrix();
+      m.setMatrixAt(i2,dummy.matrix);
+      if(it2.c)m.setColorAt(i2,it2.c);
+      cx+=it2.p.x;cz+=it2.p.z;
+    });
+    cx/=items.length;cz/=items.length;
+    m.castShadow=!!shadow;m.receiveShadow=true;
+    m.computeBoundingSphere();
+    var bs=m.boundingSphere;
+    registerChunk(m,bs?bs.center.x:cx,bs?bs.center.z:cz,
+      bs?bs.radius:cell*0.72,opts);
+    group.add(m);
+  });
+  group.userData.chunks=group.children.slice();
+  /* legacy callers set .receiveShadow/.renderOrder on the return
+     value; forward those to every chunk mesh */
+  ['receiveShadow','castShadow','renderOrder','frustumCulled']
+  .forEach(function(prop){
+    Object.defineProperty(group,prop,{
+      get:function(){return group.children.length?
+        group.children[0][prop]:undefined;},
+      set:function(v){group.children.forEach(function(ch){
+        ch[prop]=v;
+        if(prop==='castShadow'&&ch.userData.chunk)
+          ch.userData.chunk.shadow=!!v;
+      });}
+    });
+  });
+  scene.add(group);
+  return group;
+}
+function smoothGeo(geo){
+  geo.computeVertexNormals();
+  var pp=geo.attributes.position,nn=geo.attributes.normal,map={};
+  for(var i=0;i<pp.count;i++){
+    var k=Math.round(pp.getX(i)*1000)+','+Math.round(pp.getY(i)*1000)+','+Math.round(pp.getZ(i)*1000);
+    if(!map[k])map[k]=[0,0,0,[]];
+    map[k][0]+=nn.getX(i);map[k][1]+=nn.getY(i);map[k][2]+=nn.getZ(i);map[k][3].push(i);
+  }
+  Object.keys(map).forEach(function(k){
+    var a=map[k],l=Math.hypot(a[0],a[1],a[2])||1;
+    a[3].forEach(function(i){nn.setXYZ(i,a[0]/l,a[1]/l,a[2]/l);});
+  });
+  nn.needsUpdate=true;return geo;
+}
+var treePts=[];
+/* desktop-first density (Infinigen-style biome scatter, denser far out);
+   phones get a lighter forest, software-GL audit lighter still via QF */
+var DENS=SOFTWARE_GL?0.45:(IS_DESKTOP?1.35:(IS_PHONE?0.6:1));
+/* Shared wind clock + leaf sway shader patch (also used by the GLB
+   tree leaves in models.js). Sway grows with height and gusts, and
+   each instance gets its own phase from its world position, so the
+   whole forest breathes instead of moving as one block. */
+if(!window.__windUniform)window.__windUniform={value:0};
+function patchLeafWind(mat,amp,height){
+  if(!mat||mat.userData.__wind)return mat;
+  mat.userData.__wind=true;
+  var prev=mat.onBeforeCompile;
+  mat.onBeforeCompile=function(sh){
+    if(prev)prev(sh);
+    sh.uniforms.uWindTime=window.__windUniform;
+    /* Hierarchical wind (OpenTree-style look at instanced cost):
+       trunk sway (slow, height^2) -> branch flex (mid, per-instance
+       phase) -> leaf flutter (fast, per-vertex hash), all scaled
+       by a gust envelope so crowns surge and settle. Canopy AO
+       gradient: deep shadow green low/inside, yellow-green
+       highlights at the crown top. */
+    sh.vertexShader='uniform float uWindTime;\nvarying float vCanopyH;\n'
+      +sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n'+
+      '#ifdef USE_INSTANCING\n'+
+      ' float wPh=instanceMatrix[3][0]*0.21+instanceMatrix[3][2]*0.17;\n'+
+      '#else\n'+
+      ' float wPh=modelMatrix[3][0]*0.21+modelMatrix[3][2]*0.17;\n'+
+      '#endif\n'+
+      ' float wNorm=clamp(position.y/'+height.toFixed(2)+',0.0,1.0);\n'+
+      ' vCanopyH=wNorm;\n'+
+      ' float wGust=0.55+0.75*pow(0.5+0.5*sin(uWindTime*0.31+wPh*0.35),2.0);\n'+
+      ' float wTrunk=pow(wNorm,2.0)*sin(uWindTime*0.62+wPh)*0.55;\n'+
+      ' float wBranch=pow(wNorm,1.4)*(sin(uWindTime*1.45+wPh*1.7)+sin(uWindTime*2.3+wPh)*0.4);\n'+
+      ' float wHash=fract(sin(dot(position.xz,vec2(12.9898,78.233)))*43758.5453);\n'+
+      ' float wFlutter=sin(uWindTime*(5.2+wHash*3.4)+wHash*39.0+wPh)*0.34*wNorm;\n'+
+      ' float wAmp='+amp.toFixed(3)+'*wGust;\n'+
+      ' transformed.x+=(wTrunk+wBranch+wFlutter)*wAmp;\n'+
+      ' transformed.z+=(cos(uWindTime*0.53+wPh)*0.4*pow(wNorm,2.0)'+
+      '+cos(uWindTime*1.2+wPh*1.3)*0.7*pow(wNorm,1.4)'+
+      '+cos(uWindTime*4.6+wHash*31.0)*0.22*wNorm)*wAmp;\n'+
+      ' transformed.y+=sin(uWindTime*3.8+wHash*47.0)*0.1*wNorm*wAmp;\n');
+    if(sh.fragmentShader.indexOf('#include <map_fragment>')>=0){
+      sh.fragmentShader='varying float vCanopyH;\n'+sh.fragmentShader.replace(
+        '#include <map_fragment>',
+        '#include <map_fragment>\n'+
+        ' float canopyAO=mix(0.52,1.14,pow(vCanopyH,1.35));\n'+
+        ' diffuseColor.rgb*=canopyAO*vec3(mix(0.82,1.1,vCanopyH),1.0,mix(0.78,0.88,vCanopyH));\n');
+    }
+  };
+  mat.customProgramCacheKey=function(){return 'leafwind2_'+amp+'_'+height;};
+  mat.needsUpdate=true;
+  return mat;
+}
+/* instance tint helper: RGB multipliers around 1 keep the leaf
+   texture readable while shifting hue/brightness per cluster
+   (the old HSL lightness 0.5-0.8 washed every canopy pale). */
+function tintCol(r,g,b,bright){
+  var bb=bright==null?rr(0.95,1.32):bright;
+  return new THREE.Color(
+    clamp(r*bb,0.15,1.35),clamp(g*bb,0.15,1.35),clamp(b*bb,0.15,1.35));
+}
+/* canopy materials: wind sway + backlit-leaf translucency fake */
+patchLeafWind(MAT.leaf,IS_DESKTOP?0.06:0.045,1.0);
+patchLeafWind(MAT.pine,IS_DESKTOP?0.05:0.04,1.0);
+if(MAT.leaf.map&&!MAT.leaf.emissiveMap){
+  MAT.leaf.emissive=new THREE.Color(0x24381a);
+  MAT.leaf.emissiveMap=MAT.leaf.map;MAT.leaf.emissiveIntensity=0.12;
+}
+if(MAT.pine.map&&!MAT.pine.emissiveMap){
+  MAT.pine.emissive=new THREE.Color(0x16281a);
+  MAT.pine.emissiveMap=MAT.pine.map;MAT.pine.emissiveIntensity=0.1;
+}
+(function vegetation(){
+  var pines=[],oaks=[],tries=0;
+  while(pines.length<Math.round(325*QF*DENS)&&tries++<16000){
+    var a=rr(0,6.28),rad=34+Math.pow(rnd(),0.7)*250;
+    var x=Math.cos(a)*rad,z=Math.sin(a)*rad;
+    if(!scatterOK(x,z,{maxH:34,path:4,town:34,place:'FT'}))continue;
+    if(placementAt(x,z)==='T'&&heightAt(x,z)<8)continue; /* pines own the high forest */
+    pines.push({x:x,z:z,s:rr(0.75,1.7),hs:rr(0.85,1.55),ry:rr(0,6.28),lean:rr(-0.045,0.045),hue:rr(0,1)});
+  }
+  tries=0;
+  while(oaks.length<Math.round(165*QF*DENS)&&tries++<10000){
+    var a2=rr(0,6.28),rad2=26+Math.pow(rnd(),0.8)*205;
+    var x2=Math.cos(a2)*rad2,z2=Math.sin(a2)*rad2;
+    if(!scatterOK(x2,z2,{maxH:17,path:4.5,town:32,place:'TGW'}))continue;
+    oaks.push({x:x2,z:z2,s:rr(0.8,1.6),hs:rr(0.8,1.4),ry:rr(0,6.28),lean:rr(-0.06,0.06),hue:rr(0,1)});
+  }
+  /* natural clustering: tree lines along the road and the riverbanks */
+  for(var pi2=0;pi2<PATH.length-1;pi2++){
+    var ax=PATH[pi2][0],az=PATH[pi2][1],bx=PATH[pi2+1][0],bz=PATH[pi2+1][1];
+    var segLen=Math.hypot(bx-ax,bz-az),steps=Math.floor(segLen/8.5);
+    for(var st=0;st<steps;st++){
+      if(rnd()<0.32)continue;
+      var tt=(st+rnd())/steps,side=rnd()<0.5?-1:1,off=rr(7,14)*side;
+      var nx=-(bz-az)/segLen,nz=(bx-ax)/segLen;
+      var tx=lerp(ax,bx,tt)+nx*off+rr(-2,2),tz=lerp(az,bz,tt)+nz*off+rr(-2,2);
+      if(!scatterOK(tx,tz,{maxH:24,path:5.2,town:30}))continue;
+      var rec={x:tx,z:tz,s:rr(0.85,1.55),hs:rr(0.9,1.45),ry:rr(0,6.28),lean:rr(-0.05,0.05),hue:rr(0,1)};
+      if(rnd()<0.55)oaks.push(rec);else pines.push(rec);
+    }
+  }
+  for(var rz=-170;rz<150;rz+=7.5){
+    if(rnd()<0.3)continue;
+    var rside=rnd()<0.5?-1:1;
+    var rtx=riverX(rz)+rside*rr(11.5,17),rtz=rz+rr(-3,3);
+    if(!scatterOK(rtx,rtz,{maxH:20,path:5,town:30}))continue;
+    var rrec={x:rtx,z:rtz,s:rr(0.9,1.6),hs:rr(0.85,1.35),ry:rr(0,6.28),lean:rr(-0.07,0.07),hue:rr(0,1)};
+    if(rnd()<0.72)oaks.push(rrec);else pines.push(rrec);
+  }
+  treePts=pines.concat(oaks);
+  treePts.forEach(function(t){colliders.push({x:t.x,z:t.z,r:0.5*t.s});});
+
+  /* realistic trees: tapered bent bark trunks with root flare,
+     two levels of branches, layered leaf-cluster canopies with
+     alpha leaf cards (all instanced). Laptop hero tier gets
+     denser cards/twigs and higher-detail clusters than phone. */
+  var trunkGeo=new THREE.CylinderGeometry(0.095,0.34,3.9,IS_DESKTOP?12:9,IS_DESKTOP?6:4);
+  trunkGeo.translate(0,1.95,0);
+  (function bend(geo){
+    var pp=geo.attributes.position;
+    for(var vi=0;vi<pp.count;vi++){
+      var vy=pp.getY(vi),vx=pp.getX(vi),vz=pp.getZ(vi);
+      /* root flare + bark ridge undulation around the trunk */
+      var ang=Math.atan2(vz,vx);
+      var flare=1+Math.exp(-Math.max(vy,0)*2.6)*0.85
+        +Math.sin(ang*7+vy*1.3)*0.055+Math.sin(ang*13-vy*2.1)*0.03;
+      pp.setX(vi,vx*flare+Math.sin(vy*0.5)*vy*0.16);
+      pp.setZ(vi,vz*flare+Math.cos(vy*0.38)*vy*0.07);
+    }
+    geo.computeVertexNormals();
+  })(trunkGeo);
+  instanced(trunkGeo,MAT.trunk,treePts.map(function(t){
+    var sl=(typeof slopeAt==='function')?slopeAt(t.x,t.z):0;
+    return{p:new THREE.Vector3(t.x,heightAt(t.x,t.z)-0.18-sl*0.55,t.z),
+      ry:t.ry,rz:t.lean,s:new THREE.Vector3(t.s,t.s*t.hs,t.s)};}),true,
+    {maxDist:340});
+  /* root fins radiating from the flare */
+  var rootGeo=new THREE.ConeGeometry(0.5,0.85,7);
+  rootGeo.translate(0,0.2,0);rootGeo.scale(1.25,0.62,0.5);
+  var rootFins=[];
+  treePts.forEach(function(t){
+    var gy=heightAt(t.x,t.z),nf=IS_DESKTOP?5:3;
+    for(var fi=0;fi<nf;fi++){
+      var fa=t.ry+fi/nf*6.283+rr(-0.3,0.3);
+      rootFins.push({
+        p:new THREE.Vector3(t.x+Math.cos(fa)*0.34*t.s,gy-0.06,t.z+Math.sin(fa)*0.34*t.s),
+        ry:-fa,rz:rr(0.5,0.85),
+        s:new THREE.Vector3(t.s*rr(0.8,1.25),t.s,t.s)});
+    }
+  });
+  instanced(rootGeo,MAT.trunk,rootFins,true,{maxDist:190,castDist:60});
+  /* branches: primaries fork into secondary twigs that carry the
+     leaf clusters, so canopies connect to the trunk visibly */
+  var branchGeo=new THREE.CylinderGeometry(0.018,0.08,1,6);
+  branchGeo.translate(0,0.5,0);
+  var branches=[],twigs=[];
+  function addBranches(t,count,y0,y1,len,tilt){
+    var gy=heightAt(t.x,t.z);
+    for(var bi=0;bi<count;bi++){
+      var bt=bi/count;
+      var bry=t.ry+bi*2.4+rr(-0.4,0.4),brz=tilt*rr(0.8,1.2);
+      var blen=len*t.s*rr(0.75,1.2)*(1-bt*0.35);
+      var by=gy+lerp(y0,y1,bt)*t.s*t.hs;
+      branches.push({
+        p:new THREE.Vector3(t.x,by,t.z),ry:bry,rz:brz,
+        s:new THREE.Vector3(t.s,blen,t.s)});
+      if(IS_DESKTOP||bi%2===0){
+        /* twig continuing from the branch tip, angled upward */
+        var dirx=Math.sin(brz)*Math.cos(bry),dirz=-Math.sin(brz)*Math.sin(bry);
+        var tipx=t.x+dirx*blen*0.92,tipz=t.z+dirz*blen*0.92;
+        var tipy=by+Math.cos(brz)*blen*0.92;
+        twigs.push({
+          p:new THREE.Vector3(tipx,tipy,tipz),
+          ry:bry+rr(-0.7,0.7),rz:brz*rr(0.45,0.75),
+          s:new THREE.Vector3(t.s*0.55,blen*rr(0.5,0.8),t.s*0.55)});
+        twigs.push({
+          p:new THREE.Vector3(t.x+dirx*blen*0.55,by+Math.cos(brz)*blen*0.55,
+            t.z+dirz*blen*0.55),
+          ry:bry+rr(0.6,1.4),rz:brz*rr(0.7,1.05),
+          s:new THREE.Vector3(t.s*0.45,blen*rr(0.4,0.65),t.s*0.45)});
+      }
+    }
+  }
+  pines.forEach(function(t){addBranches(t,IS_DESKTOP?9:6,2.1,4.6,1.9,1.15);});
+  oaks.forEach(function(t){addBranches(t,IS_DESKTOP?10:7,2.4,3.9,2.3,0.85);});
+  instanced(branchGeo,MAT.trunk,branches,false,{maxDist:240});
+  instanced(branchGeo,MAT.trunk,twigs,false,{maxDist:200});
+  /* irregular leaf-cluster geometry: strong noise displacement,
+     flattened underside, lumpy silhouette — not a smooth blob */
+  function clusterGeo(detail){
+    var cg=new THREE.SphereGeometry(1,detail?(IS_DESKTOP?13:10):9,detail?(IS_DESKTOP?9:7):6);
+    var pp=cg.attributes.position;
+    for(var vi=0;vi<pp.count;vi++){
+      var px=pp.getX(vi),py=pp.getY(vi),pz=pp.getZ(vi);
+      var f=1+(fbm(px*2.6+9,py*2.6+pz*1.9)-0.5)*0.66
+        +(fbm(px*6.1+3,pz*6.1+py*4.0)-0.5)*0.3
+        +(hash2(vi*1.7,vi*0.3)-0.5)*0.13;
+      var yy=py*f*(py<0?0.52:0.82);
+      pp.setXYZ(vi,px*f,yy,pz*f);
+    }
+    return smoothGeo(cg);
+  }
+  /* pine tiers: drooping layered skirts of needles */
+  var pineClusters=[];
+  pines.forEach(function(t){
+    var gy=heightAt(t.x,t.z),tiers=9;
+    for(var tier=0;tier<tiers;tier++){
+      var ft=tier/(tiers-1);
+      var cy=gy+(2.05+ft*3.95)*t.s*t.hs;
+      var rad=(2.15-ft*1.45)*t.s;
+      var per=tier===tiers-1?1:2;
+      for(var ci=0;ci<per;ci++){
+        var ca=t.ry+ci*(Math.PI*2/per)+tier*0.9;
+        var co=per===1?0:rad*0.42;
+        pineClusters.push({
+          p:new THREE.Vector3(t.x+Math.cos(ca)*co,cy+rr(-0.08,0.08),t.z+Math.sin(ca)*co),
+          ry:rr(0,6.28),rz:rr(-0.09,0.09),
+          s:new THREE.Vector3(rad*rr(0.78,1.0),0.52*t.s+rad*0.17,rad*rr(0.72,0.95)),
+          /* canopy gradient: deep shadow-green low tiers to
+             yellow-green sunlit top */
+          c:tintCol(0.52+ft*0.34+t.hue*0.12,0.82+ft*0.3,0.55+ft*0.2+t.hue*0.08,
+            rr(0.8,1.05)+ft*0.22)});
+      }
+    }
+  });
+  instanced(clusterGeo(SOFTWARE_GL?0:1),MAT.pine,pineClusters,true,{maxDist:330});
+  /* oak crowns: many overlapping leaf clusters, varied greens + blossom */
+  var oakClusters=[],vines=[];
+  oaks.forEach(function(t){
+    var gy=heightAt(t.x,t.z);
+    var crownY=gy+4.35*t.s*t.hs,crownR=2.05*t.s;
+    var n=15;
+    for(var ci=0;ci<n;ci++){
+      var th=rr(0,6.28),ph=Math.acos(rr(-0.75,1)),cr=crownR*Math.pow(rnd(),0.45);
+      var ox=Math.sin(ph)*Math.cos(th)*cr,oz=Math.sin(ph)*Math.sin(th)*cr;
+      var oy=Math.cos(ph)*cr*0.62;
+      var col;
+      var roll=rnd();
+      /* height gradient inside the crown: shaded interior low,
+         sunlit yellow-green shell on top */
+      var grad=clamp(0.5+oy/(crownR*1.1),0,1);
+      var gb=0.68+grad*0.52;
+      if(roll<0.06)col=tintCol(1.18,0.82,0.95,gb);            /* cherry blossom */
+      else if(roll<0.17)col=tintCol(1.2,0.72,0.42,gb);        /* maple autumn */
+      else if(roll<0.25)col=tintCol(1.02,1.08,0.78,gb);       /* birch pale */
+      else if(roll<0.33)col=tintCol(0.9,1.06,0.66,gb);        /* willow yellow-green */
+      else col=tintCol(0.62+grad*0.34+t.hue*0.18,0.86+grad*0.26,
+        0.52+grad*0.18+t.hue*0.12,gb);                        /* oak greens */
+      oakClusters.push({
+        p:new THREE.Vector3(t.x+ox,crownY+oy,t.z+oz),
+        ry:rr(0,6.28),rx:rr(-0.3,0.3),
+        s:new THREE.Vector3(rr(0.62,1.12)*t.s,rr(0.48,0.82)*t.s,rr(0.62,1.12)*t.s),
+        c:col});
+      if(ci%4===0&&ox*ox+oz*oz>crownR*crownR*0.35){
+        vines.push({p:new THREE.Vector3(t.x+ox,crownY+oy-0.75,t.z+oz),
+          rz:rr(-0.14,0.14),s:new THREE.Vector3(1,rr(0.8,1.7),1),
+          c:tintCol(0.82,1.0,0.62,rr(0.7,1.0))});
+      }
+    }
+  });
+  instanced(clusterGeo(SOFTWARE_GL?0:1),MAT.leaf,oakClusters,true,{maxDist:330});
+  /* individual leaf cards on oak crown shells: painted branchlets
+     with layered shadow/highlight leaves and alpha gaps, so the
+     crown edge reads as foliage, not a solid blob */
+  var leafCardTex=canvasTex(256,256,function(g,w,h){
+    g.clearRect(0,0,w,h);
+    for(var b=0;b<26;b++){
+      var bx=w/2+rr(-30,30),by=h*rr(0.55,0.95),ba=rr(-2.4,-0.7),bl=rr(70,150);
+      var ex=bx+Math.cos(ba)*bl,ey=by+Math.sin(ba)*bl;
+      g.strokeStyle='rgba(52,38,22,.9)';g.lineWidth=rr(1.6,3);
+      g.beginPath();g.moveTo(bx,by);
+      g.quadraticCurveTo((bx+ex)/2+rr(-14,14),(by+ey)/2,ex,ey);g.stroke();
+      var leaves=16+Math.floor(rnd()*14);
+      for(var i=0;i<leaves;i++){
+        var tt=i/leaves;
+        var x=lerp(bx,ex,tt)+rr(-16,16),y=lerp(by,ey,tt)+rr(-16,16);
+        var a=ba+rr(-1.1,1.1),l=rr(9,22)*(1-tt*0.35);
+        var light=16+tt*30+rnd()*16;
+        g.fillStyle='hsl('+(78+rnd()*52)+','+(38+rnd()*34)+'%,'+light+'%)';
+        g.save();g.translate(x,y);g.rotate(a);
+        g.beginPath();g.ellipse(0,0,l,l*0.36,0,0,7);g.fill();
+        g.strokeStyle='rgba(26,44,16,.6)';g.lineWidth=1;
+        g.beginPath();g.moveTo(-l,0);g.lineTo(l,0);g.stroke();
+        g.fillStyle='rgba(255,248,205,.28)';
+        g.beginPath();g.ellipse(-l*0.3,-l*0.12,l*0.45,l*0.14,0,0,7);g.fill();
+        g.restore();
+      }
+    }
+  });
+  leafCardTex.wrapS=leafCardTex.wrapT=THREE.ClampToEdgeWrapping;
+  var leafCardMat=new THREE.MeshStandardMaterial({map:leafCardTex,alphaTest:0.32,
+    side:THREE.DoubleSide,roughness:0.92});
+  leafCardMat.envMapIntensity=0.08;
+  patchLeafWind(leafCardMat,IS_DESKTOP?0.09:0.06,0.5);
+  var leafCards=[];
+  oaks.forEach(function(t){
+    var gy=heightAt(t.x,t.z),crownY=gy+4.35*t.s*t.hs,crownR=2.15*t.s;
+    var cardN=Math.round((IS_DESKTOP?42:16)*QF)+4;
+    for(var ci=0;ci<cardN;ci++){
+      var th=rr(0,6.28),ph=Math.acos(rr(-0.6,1));
+      var cy2=crownY+Math.cos(ph)*crownR*0.62;
+      var grad2=clamp(0.5+(cy2-crownY)/(crownR*1.1),0,1);
+      leafCards.push({
+        p:new THREE.Vector3(
+          t.x+Math.sin(ph)*Math.cos(th)*crownR,
+          cy2,
+          t.z+Math.sin(ph)*Math.sin(th)*crownR),
+        ry:rr(0,6.28),rx:rr(-0.7,0.7),
+        s:new THREE.Vector3(rr(1.0,1.75)*t.s,rr(1.0,1.75)*t.s,1),
+        c:tintCol(0.66+grad2*0.32+t.hue*0.16,0.88+grad2*0.24,
+          0.56+grad2*0.16+t.hue*0.1,0.75+grad2*0.45)});
+    }
+  });
+  var leafCardGeo=new THREE.PlaneGeometry(1,1);
+  var leafCardMesh=instanced(leafCardGeo,leafCardMat,leafCards,false,{maxDist:250,cell:70});
+  leafCardMesh.receiveShadow=true;
+  if(IS_DESKTOP&&!SOFTWARE_GL){
+    /* crossed second layer on laptop: cards read from every angle */
+    var crossed=leafCards.map(function(cd){
+      return{p:cd.p,ry:cd.ry+Math.PI/2,rx:cd.rx*0.6,s:cd.s,c:cd.c};});
+    var crossedMesh=instanced(leafCardGeo,leafCardMat,crossed,false,{maxDist:250,cell:70});
+    crossedMesh.receiveShadow=true;
+  }
+  var vineGeo=new THREE.CylinderGeometry(0.016,0.03,1.5,5);vineGeo.translate(0,-0.75,0);
+  instanced(vineGeo,MAT.leaf,vines,false);
+  /* ferns + undergrowth clustered at tree bases */
+  var fernMat=new THREE.MeshStandardMaterial({map:texGrassBlade,alphaTest:0.4,
+    side:THREE.DoubleSide,roughness:0.95,color:0xa9c48e});
+  var fernGeo=new THREE.PlaneGeometry(1.5,1.05);fernGeo.translate(0,0.48,0);
+  var ferns=[];
+  for(var fi2=0;fi2<720*QF*DENS;fi2++){
+    var ft2=treePts[Math.floor(rnd()*treePts.length)];
+    var fa=rr(0,6.28),fd=rr(0.8,3.4);
+    var fx2=ft2.x+Math.cos(fa)*fd,fz2=ft2.z+Math.sin(fa)*fd;
+    var fh2=heightAt(fx2,fz2);
+    if(fh2<0.4||pathDist(fx2,fz2)<1.8)continue;
+    ferns.push({p:new THREE.Vector3(fx2,fh2-0.02,fz2),ry:rr(0,6.28),
+      s:new THREE.Vector3(rr(0.8,1.6),rr(0.8,1.5),1),
+      c:tintCol(0.8,1.0,0.66)});
+  }
+  instanced(fernGeo,fernMat,ferns,false,{maxDist:150,cell:60});
+  instanced(fernGeo,fernMat,ferns.map(function(f){
+    return{p:f.p,ry:f.ry+Math.PI/2,s:f.s,c:f.c};}),false,{maxDist:150,cell:60});
+  /* fallen logs + stumps */
+  var logGeo=new THREE.CylinderGeometry(0.17,0.22,2.6,8);
+  var logs=[],stumps=[];
+  for(var li=0;li<Math.round(70*DENS);li++){
+    var lt=treePts[Math.floor(rnd()*treePts.length)];
+    var lx=lt.x+rr(-7,7),lz=lt.z+rr(-7,7);
+    if(pathDist(lx,lz)<2.4)continue;
+    logs.push({p:new THREE.Vector3(lx,heightAt(lx,lz)+0.16,lz),
+      ry:rr(0,6.28),rz:Math.PI/2+rr(-0.06,0.06),
+      s:new THREE.Vector3(rr(0.8,1.4),rr(0.8,1.6),rr(0.8,1.4))});
+  }
+  for(var si2=0;si2<Math.round(55*DENS);si2++){
+    var st2=treePts[Math.floor(rnd()*treePts.length)];
+    var sx=st2.x+rr(-6,6),sz=st2.z+rr(-6,6);
+    if(pathDist(sx,sz)<2.2)continue;
+    stumps.push({p:new THREE.Vector3(sx,heightAt(sx,sz)+0.22,sz),ry:rr(0,6.28),
+      s:new THREE.Vector3(rr(0.8,1.5),rr(0.7,1.2),rr(0.8,1.5))});
+  }
+  instanced(logGeo,MAT.trunk,logs,true);
+  instanced(new THREE.CylinderGeometry(0.3,0.38,0.55,9),MAT.trunk,stumps,true);
+
+  /* bushes */
+  var bushes=[];tries=0;
+  while(bushes.length<Math.round(560*QF*DENS)&&tries++<3000){
+    var bx=rr(-240,240),bz=rr(-240,240);
+    if(!scatterOK(bx,bz,{maxH:22,path:2.6,town:26}))continue;
+    bushes.push({p:new THREE.Vector3(bx,heightAt(bx,bz)+0.32,bz),ry:rr(0,6.28),
+      s:new THREE.Vector3(rr(0.6,1.5),rr(0.45,0.85),rr(0.6,1.5)),
+      c:tintCol(0.76+rnd()*0.24,1.0,0.62+rnd()*0.14)});
+  }
+  var bushPts=bushes.map(function(b){
+    return {x:b.p.x,z:b.p.z,s:Math.max(b.s.x,b.s.z)};});
+  window.bushPts=bushPts; /* camera collision (animation.js) */
+  instanced(smoothGeo(new THREE.IcosahedronGeometry(0.85,1)),MAT.leaf,bushes,false,{maxDist:270});
+
+  /* rocks */
+  var rocks=[];tries=0;
+  while(rocks.length<Math.round(320*DENS)&&tries++<6000){
+    var rx2=rr(-255,255),rz2=rr(-255,255),rh=heightAt(rx2,rz2);
+    if(rh<-0.6||rh>26||pathDist(rx2,rz2)<3||Math.hypot(rx2-145,rz2-95)<84)continue;
+    var rslope=Math.max(Math.abs(heightAt(rx2+2,rz2)-rh),Math.abs(heightAt(rx2,rz2+2)-rh))/2;
+    if(rslope>0.85)continue;
+    if(placementAt(rx2,rz2)!=='R'&&rnd()<0.72)continue;
+    var rs=rr(0.35,2.1)*(rh>14?1.5:1);
+    rocks.push({p:new THREE.Vector3(rx2,rh-rs*0.34,rz2),ry:rr(0,6.28),rx:rr(-0.3,0.3),rz:rr(-0.3,0.3),
+      s:new THREE.Vector3(rs,rs*rr(0.55,0.9),rs*rr(0.7,1.15)),
+      c:tmpCol.setHSL(0.08,rr(0.03,0.1),rr(0.42,0.62)).clone()});
+    if(rs>0.85)colliders.push({x:rx2,z:rz2,r:rs*0.82});
+  }
+  instanced(window.SCAN_ROCK.lod0,MAT.scanRock,rocks,true,{maxDist:320});
+
+  /* hero scanned props near spawn (scanned.js equivalents):
+     displaced mossy boulders on gravel grounding discs + a fallen
+     bark log, placed clear of the trail and campfire */
+  (function heroScannedProps(){
+    var spots=[[11,50,1.7,0.7],[-12,47,1.25,2.4],[15,41,0.95,4.1],
+      [-16,38,1.5,1.2],[24,55,1.1,5.3]];
+    var heroRocks=[],discs=[];
+    spots.forEach(function(sp){
+      var gy=heightAt(sp[0],sp[1]);
+      heroRocks.push({p:new THREE.Vector3(sp[0],gy-sp[2]*0.3,sp[1]),
+        ry:sp[3],rx:rr(-0.12,0.12),rz:rr(-0.1,0.1),
+        s:new THREE.Vector3(sp[2],sp[2]*0.82,sp[2]*0.92),
+        c:tmpCol.setHSL(0.08,0.07,0.58).clone()});
+      discs.push({p:new THREE.Vector3(sp[0],gy+0.045,sp[1]),
+        ry:sp[3],s:new THREE.Vector3(sp[2]*1.28,1,sp[2]*1.12)});
+      colliders.push({x:sp[0],z:sp[1],r:sp[2]*0.85});
+    });
+    instanced(window.SCAN_ROCK.lod0,MAT.scanRock,heroRocks,true,
+      {maxDist:340});
+    var discGeo=new THREE.CircleGeometry(1,24);
+    discGeo.rotateX(-Math.PI/2);
+    var discMesh=instanced(discGeo,window.SCAN_PBR.gravelMat,discs,
+      false,{maxDist:260});
+    discMesh.receiveShadow=true;
+    /* fallen log: bark PBR trunk + branch stubs + cut ends */
+    var lx=12.5,lz=44.5,lgy=heightAt(lx,lz);
+    var log=new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24,0.32,4.6,11,3),MAT.trunk);
+    log.position.set(lx,lgy+0.27,lz);
+    log.rotation.set(0,0.65,Math.PI/2-0.04);
+    log.castShadow=true;log.receiveShadow=true;scene.add(log);
+    [-1.4,0.2,1.5].forEach(function(off,i){
+      var stub=new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035,0.075,0.85,7),MAT.trunk);
+      var dirx=Math.cos(0.65),dirz=-Math.sin(0.65);
+      stub.position.set(lx+dirx*off,lgy+0.55,lz+dirz*off);
+      stub.rotation.set(rr(-0.5,0.5),i*2.1,rr(0.5,0.9));
+      stub.castShadow=true;scene.add(stub);
+    });
+    colliders.push({x:lx,z:lz,r:1.5});
+    window.__heroScannedProps=spots.length;
+  })();
+
+  /* grass — two crossed alpha planes per tuft, wind in shader */
+  var grassMat=new THREE.MeshStandardMaterial({map:texGrassBlade,alphaTest:0.42,side:THREE.DoubleSide,roughness:0.95});
+  grassMat.envMapIntensity=0.06;
+  var grassUniform={value:0};
+  grassMat.onBeforeCompile=function(sh){
+    sh.uniforms.uTime=grassUniform;
+    sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n'+
+      'float swayPh = instanceMatrix[3][0]*0.35 + instanceMatrix[3][2]*0.27;\n'+
+      'transformed.x += sin(uTime*1.9+swayPh)*pow(max(position.y,0.0),2.0)*0.16;\n'+
+      'transformed.z += cos(uTime*1.4+swayPh*1.3)*pow(max(position.y,0.0),2.0)*0.09;');
+  };
+  grassMat.userData.uniform=grassUniform;
+  window.__grassUniform=grassUniform;
+  var tufts=[];tries=0;
+  while(tufts.length<Math.round(6100*QF*DENS)&&tries++<70000){
+    var ga=rr(0,6.28),grad2=Math.pow(rnd(),0.74)*242;
+    var gx=Math.cos(ga)*grad2,gz=Math.sin(ga)*grad2,gh=heightAt(gx,gz);
+    if(gh<0.35||gh>19||Math.abs(gx-riverX(gz))<8.5||pathDist(gx,gz)<1.7||Math.hypot(gx-145,gz-95)<84)continue;
+    var gbio=biomeAt(gx,gz);
+    if(gbio!=='G'&&gbio!=='L'&&gbio!=='D')continue;
+    var gs=rr(0.75,1.5);
+    tufts.push({p:new THREE.Vector3(gx,gh-0.03,gz),ry:rr(0,6.28),
+      s:new THREE.Vector3(gs,gs*rr(0.8,1.35),gs),
+      c:tmpCol.setHSL(0.24+rnd()*0.05,rr(0.42,0.58),rr(0.3,0.46)).clone()});
+  }
+  var bladeGeo=new THREE.PlaneGeometry(0.95,0.85);bladeGeo.translate(0,0.4,0);
+  window.__grassA=instanced(bladeGeo,grassMat,tufts,false,
+    {maxDist:118,cell:55,grass:true});
+  window.__grassB=instanced(bladeGeo,grassMat,tufts.map(function(t){
+    return{p:t.p,ry:t.ry+Math.PI/2,s:t.s,c:t.c};}),false,
+    {maxDist:118,cell:55,grass:true});
+  window.__grassCount=tufts.length;
+
+  /* wildflowers */
+  var flowers=[];tries=0;
+  var petalCols=[0xe8e3f2,0xf2c94c,0xd96a8a,0xe2724f,0x9a7fd4,0xff8fb3,0xfff3d6,0xb388ff];
+  while(flowers.length<Math.round(1500*QF*DENS)&&tries++<12000){
+    var fx=rr(-242,242),fz=rr(-242,242),fh=heightAt(fx,fz);
+    if(fh<0.5||fh>15||pathDist(fx,fz)<2||Math.hypot(fx-145,fz-95)<84)continue;
+    var fbio=biomeAt(fx,fz);
+    if(fbio!=='G'&&fbio!=='L')continue;
+    flowers.push({p:new THREE.Vector3(fx,fh+0.3,fz),ry:rr(0,6.28),
+      s:new THREE.Vector3(1,1,1),
+      c:new THREE.Color(petalCols[Math.floor(rnd()*petalCols.length)])});
+  }
+  instanced(new THREE.IcosahedronGeometry(0.085,0),
+    std({color:0xffffff,roughness:0.6,emissive:0x222222}),flowers,false,
+    {maxDist:135,cell:60});
+  var stems=flowers.map(function(f){return{p:new THREE.Vector3(f.p.x,f.p.y-0.16,f.p.z),s:new THREE.Vector3(1,1,1)};});
+  var stemGeo=new THREE.CylinderGeometry(0.012,0.016,0.34,4);
+  instanced(stemGeo,std({color:0x4c642c,roughness:0.9}),stems,false,{maxDist:135,cell:60});
+
+  /* leaf litter under procedural trees: fallen-leaf ground colour
+     that grounds each trunk (soft radial falloff, per-tree tint) */
+  var litterTex=canvasTex(128,128,function(g,w,h){
+    var gr=g.createRadialGradient(64,64,4,64,64,62);
+    gr.addColorStop(0,'rgba(255,255,255,0.9)');
+    gr.addColorStop(0.55,'rgba(255,255,255,0.45)');
+    gr.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle=gr;g.fillRect(0,0,w,h);
+    for(var i=0;i<260;i++){
+      g.fillStyle='rgba(60,44,20,'+rr(0.15,0.5)+')';
+      var a=rnd()*6.28,rad=Math.pow(rnd(),0.6)*56;
+      g.beginPath();
+      g.ellipse(64+Math.cos(a)*rad,64+Math.sin(a)*rad,rr(1.5,4),rr(1,2.4),a,0,7);
+      g.fill();
+    }
+  });
+  litterTex.wrapS=litterTex.wrapT=THREE.ClampToEdgeWrapping;
+  var litterGeo=new THREE.CircleGeometry(1,18);litterGeo.rotateX(-Math.PI/2);
+  var litterMat=new THREE.MeshBasicMaterial({map:litterTex,transparent:true,
+    opacity:0.36,depthWrite:false});
+  var litter=instanced(litterGeo,litterMat,treePts.map(function(t){
+    var lr=2.35*t.s;
+    return{p:new THREE.Vector3(t.x,heightAt(t.x,t.z)+0.035,t.z),ry:t.ry,
+      s:new THREE.Vector3(lr,1,lr*rr(0.8,1)),
+      c:tintCol(0.42,0.36,0.2,rr(0.7,1.15))};
+  }),false,{maxDist:230});
+  litter.renderOrder=1;litter.receiveShadow=false;
+
+  /* horizon forest: dark pine silhouettes on the big-world rim so
+     the world edge reads as endless forest, not bare hills */
+  var rimCount=SOFTWARE_GL?60:(IS_DESKTOP?340:170);
+  var rimGeo=new THREE.ConeGeometry(1,1,9,4);
+  rimGeo.translate(0,0.5,0);
+  (function jitter(geo){
+    var pp=geo.attributes.position;
+    for(var vi=0;vi<pp.count;vi++){
+      var vy=pp.getY(vi);
+      if(vy>0.02&&vy<0.98){
+        pp.setX(vi,pp.getX(vi)*(1+(hash2(vi,7)-0.5)*0.5));
+        pp.setZ(vi,pp.getZ(vi)*(1+(hash2(vi,11)-0.5)*0.5));
+      }
+    }
+    geo.computeVertexNormals();
+  })(rimGeo);
+  var rimMat=std({map:texNeedles,color:0x74906f,roughness:1});
+  var rim=new THREE.InstancedMesh(rimGeo,rimMat,rimCount);
+  var rimPlaced=0,rimTries=0;
+  while(rimPlaced<rimCount&&rimTries++<rimCount*14){
+    var ra2=rr(0,6.283),rrad=rr(985,1155);
+    var rx3=Math.cos(ra2)*rrad,rz3=Math.sin(ra2)*rrad;
+    var rh3=heightAt(rx3,rz3);
+    if(rh3<3||rh3>78)continue;
+    var rH=rr(9,16),rW=rH*rr(0.42,0.56);
+    dummy.position.set(rx3,rh3-0.6,rz3);
+    dummy.rotation.set(rr(-0.03,0.03),rr(0,6.28),rr(-0.03,0.03));
+    dummy.scale.set(rW,rH,rW);
+    dummy.updateMatrix();rim.setMatrixAt(rimPlaced,dummy.matrix);
+    rim.setColorAt(rimPlaced,tintCol(0.72,0.94,0.76,rr(0.85,1.2)));
+    rimPlaced++;
+  }
+  rim.count=rimPlaced;
+  rim.castShadow=false;rim.receiveShadow=false;
+  rim.computeBoundingSphere();
+  scene.add(rim);
+
+  /* ---- LOD tiers (techniques borrowed from forest-scene practice:
+     LOD0 hero/species GLBs near, LOD1 low-poly variants mid-far,
+     billboard impostors on the horizon; shared materials, vertex
+     wind flutter, leaf translucency fake above). The LOD1 pine /
+     dead-pine / rounded variants below are our own procedural
+     geometry, instanced with per-instance tint/scale/rotation. */
+  var lod1=[];
+  var lodTarget=SOFTWARE_GL?36:(IS_DESKTOP?240:110);
+  var lodTries=0;
+  while(lod1.length<lodTarget&&lodTries++<16000){
+    var la=rr(0,6.283),lrad=112+Math.pow(rnd(),0.8)*176;
+    var lx2=Math.cos(la)*lrad,lz2=Math.sin(la)*lrad;
+    if(!scatterOK(lx2,lz2,{maxH:32,path:4,town:34,place:'FT'}))continue;
+    var kindRoll=rnd();
+    var lkind=heightAt(lx2,lz2)>11||kindRoll<0.46?'pine'
+      :kindRoll<0.62?'dead':'rounded';
+    lod1.push({x:lx2,z:lz2,kind:lkind,s:rr(0.85,1.65),hs:rr(0.9,1.5),
+      ry:rr(0,6.283),lean:rr(-0.05,0.05),hue:rnd()});
+    colliders.push({x:lx2,z:lz2,r:0.45});
+  }
+  function lodList(kind,fn){
+    return lod1.filter(function(t){return t.kind===kind;}).map(fn);
+  }
+  function lodBase(t,y){return new THREE.Vector3(t.x,heightAt(t.x,t.z)+y,t.z);}
+  var lodTrunkGeo=new THREE.CylinderGeometry(0.11,0.3,3.4,7);
+  lodTrunkGeo.translate(0,1.7,0);
+  instanced(lodTrunkGeo,MAT.trunk,lod1.map(function(t){
+    return{p:lodBase(t,-0.15),ry:t.ry,rz:t.lean,
+      s:new THREE.Vector3(t.s,t.s*t.hs,t.s)};}),false);
+  /* LOD1 pine: three drooping cone tiers */
+  [0,1,2].forEach(function(tier){
+    var coneGeo=new THREE.ConeGeometry(1,1,9,1);
+    coneGeo.translate(0,0.5,0);
+    instanced(coneGeo,MAT.pine,lodList('pine',function(t){
+      var ft=tier/2;
+      return{p:lodBase(t,(1.9+tier*1.55)*t.s*t.hs),ry:t.ry+tier*0.7,
+        rz:t.lean,s:new THREE.Vector3((2.25-ft*1.25)*t.s,
+          2.5*t.s*t.hs,(2.25-ft*1.25)*t.s),
+        c:tintCol(0.64+t.hue*0.16,0.95,0.68+t.hue*0.12,rr(0.85,1.22))};
+    }),false);
+  });
+  /* LOD1 dead pine: bare trunk + angled branch stubs */
+  [0,1,2,3].forEach(function(bi){
+    var brGeo=new THREE.CylinderGeometry(0.02,0.07,1,5);
+    brGeo.translate(0,0.5,0);
+    instanced(brGeo,MAT.trunk,lodList('dead',function(t){
+      return{p:lodBase(t,(2.0+bi*0.85)*t.s*t.hs),
+        ry:t.ry+bi*1.85,rz:1.05+((bi*37)%10)*0.03,
+        s:new THREE.Vector3(t.s,(1.7-bi*0.28)*t.s,t.s)};
+    }),false);
+  });
+  /* LOD1 rounded: three overlapping canopy blobs */
+  [[0,4.5,0,1.9],[0.95,3.9,0.35,1.3],[-0.9,4.0,-0.3,1.25]].forEach(function(off){
+    var blobGeo=smoothGeo(new THREE.IcosahedronGeometry(1,1));
+    instanced(blobGeo,MAT.leaf,lodList('rounded',function(t){
+      var ca=Math.cos(t.ry),sa=Math.sin(t.ry);
+      return{p:new THREE.Vector3(
+          t.x+(off[0]*ca-off[2]*sa)*t.s,
+          heightAt(t.x,t.z)+off[1]*t.s*t.hs,
+          t.z+(off[0]*sa+off[2]*ca)*t.s),
+        ry:t.ry,rz:t.lean,
+        s:new THREE.Vector3(off[3]*t.s,off[3]*0.82*t.s*t.hs,off[3]*t.s),
+        c:tintCol(0.76+t.hue*0.24,1.0,0.62+t.hue*0.16,rr(0.85,1.25))};
+    }),false);
+  });
+  window.__lod1Trees=lod1.length;
+  /* Billboard impostors: crossed alpha planes with painted pine /
+     rounded silhouettes for the far rim — two draw calls for
+     hundreds of horizon trees, wind sway via patchLeafWind. */
+  function impostorTex(kind){
+    var tex=canvasTex(128,256,function(g,w,h){
+      g.clearRect(0,0,w,h);
+      g.fillStyle='#4a3520';
+      g.fillRect(w*0.465,h*0.72,w*0.07,h*0.28);
+      if(kind==='pine'){
+        for(var i=0;i<7;i++){
+          var ft=i/6,ty=h*(0.06+ft*0.62),tw=w*(0.16+ft*0.36);
+          var grad=g.createLinearGradient(0,ty,0,ty+h*0.2);
+          grad.addColorStop(0,'#5d7d43');grad.addColorStop(1,'#2c4426');
+          g.fillStyle=grad;
+          g.beginPath();
+          g.moveTo(w/2,ty-h*0.05);
+          g.lineTo(w/2+tw,ty+h*0.17);
+          g.lineTo(w/2+tw*0.55,ty+h*0.13);
+          g.lineTo(w/2,ty+h*0.19);
+          g.lineTo(w/2-tw*0.55,ty+h*0.13);
+          g.lineTo(w/2-tw,ty+h*0.17);
+          g.closePath();g.fill();
+        }
+      }else{
+        for(var j=0;j<26;j++){
+          var a2=rnd()*6.283,r2=Math.pow(rnd(),0.6);
+          var cx=w/2+Math.cos(a2)*r2*w*0.34;
+          var cy=h*0.34+Math.sin(a2)*r2*h*0.24;
+          var cr=rr(13,30);
+          var g2=g.createRadialGradient(cx-cr*0.3,cy-cr*0.3,2,cx,cy,cr);
+          g2.addColorStop(0,'#7fa355');g2.addColorStop(1,'#33502a');
+          g.fillStyle=g2;
+          g.beginPath();g.arc(cx,cy,cr,0,7);g.fill();
+        }
+      }
+    });
+    tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;
+    return tex;
+  }
+  function crossedQuadGeo(){
+    var pos=[],uv=[],idx=[],nor=[];
+    [0,Math.PI/2].forEach(function(a){
+      var base=pos.length/3,dx=Math.cos(a)*0.5,dz=Math.sin(a)*0.5;
+      pos.push(-dx,0,-dz, dx,0,dz, dx,1,dz, -dx,1,-dz);
+      uv.push(0,0, 1,0, 1,1, 0,1);
+      for(var i=0;i<4;i++)nor.push(0,0,1);
+      idx.push(base,base+1,base+2,base,base+2,base+3);
+    });
+    var geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    geo.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+    geo.setIndex(idx);
+    return geo;
+  }
+  ['pine','rounded'].forEach(function(kind){
+    var mat=new THREE.MeshStandardMaterial({map:impostorTex(kind),
+      alphaTest:0.42,side:THREE.DoubleSide,roughness:0.95});
+    mat.envMapIntensity=0.25;
+    patchLeafWind(mat,0.012,1.0);
+    var count=SOFTWARE_GL?36:(IS_DESKTOP?230:110);
+    var list=[],tries2=0;
+    while(list.length<count&&tries2++<count*16){
+      var ia=rr(0,6.283),irad=rr(252,525);
+      var ix=Math.cos(ia)*irad,iz=Math.sin(ia)*irad;
+      var ih=heightAt(ix,iz);
+      if(ih<2.5||ih>54)continue;
+      if(Math.hypot(ix-145,iz-95)<95)continue;
+      var iH=kind==='pine'?rr(10,17):rr(8,13);
+      list.push({p:new THREE.Vector3(ix,ih-0.5,iz),ry:rr(0,6.283),
+        s:new THREE.Vector3(iH*rr(0.52,0.68),iH,iH*rr(0.52,0.68)),
+        c:tintCol(0.74,0.96,0.78,rr(0.8,1.18))});
+    }
+    var mesh=instanced(crossedQuadGeo(),mat,list,false);
+    mesh.receiveShadow=false;
+    window.__impostorTrees=(window.__impostorTrees||0)+list.length;
+  });
+})();
+
+/* Separate generated-texture 3D model asset: detailed hero oaks near
+   the places the player sees first. Procedural instanced forest fills
+   the distance; this GLB carries the close-up trunk/branch/canopy. */
+(async function loadHeroOaks(){try{
+  if(THREE.GLTFLoader){
+    var heroOak=await Promise.race([
+      new THREE.GLTFLoader().loadAsync('assets/models/hero-oak.glb'),
+      new Promise(function(resolve){setTimeout(function(){resolve(null);},3500);})
+    ]);
+    if(heroOak&&heroOak.scene){
+      var heroSpots=MAP_FRONTIER.heroOakSpots||[[-18,43,1.18,.4],[16,68,1.04,2.2],[-46,-2,1.1,1.3],[30,34,0.98,2.8]];
+      /* laptop hero tier: more full-detail hero oaks along the
+         road/town/river so close-ups beat the phone tier visibly */
+      if(IS_DESKTOP&&!SOFTWARE_GL)heroSpots=heroSpots.concat([
+        [-24,26,1.26,1.1],[8,44,1.08,2.9],[-38,14,1.2,0.2],
+        [22,8,1.12,1.8],[-52,-26,1.3,2.4],[44,-14,1.05,0.9],
+        [-12,76,1.22,1.5],[58,26,1.14,2.1]]);
+      heroSpots.forEach(function(sp){
+        var tree=heroOak.scene.clone(true);
+        tree.position.set(sp[0],heightAt(sp[0],sp[1])-0.08,sp[1]);
+        tree.rotation.y=sp[3];tree.scale.setScalar(sp[2]);
+        tree.traverse(function(o){
+          if(o.isMesh){o.castShadow=!SOFTWARE_GL;o.receiveShadow=true;
+            if(o.material){o.material.envMapIntensity=0.12;
+              if(o.material.map)o.material.map.anisotropy=MAX_ANISO;
+              if(o.material.name==='OakLeaves'){
+                o.material.emissive=new THREE.Color(0x16240f);
+                o.material.emissiveIntensity=0.17;
+                if(o.material.map){o.material.emissiveMap=o.material.map;}
+                patchLeafWind(o.material,0.07,9);
+              }
+              if(o.material.name==='Bark'){o.material.emissive=new THREE.Color(0x1c120a);o.material.emissiveIntensity=0.3;
+                if(window.SCAN_PBR&&!o.material.userData.scanPBR)
+                  window.SCAN_PBR.applyPBR(o.material,
+                    {normalMap:window.SCAN_PBR.bark.normalMap,
+                     ormMap:window.SCAN_PBR.bark.ormMap},0.6,0.7);}}}
+        });
+        scene.add(tree);
+        if(window.__registerStreamable)window.__registerStreamable(tree);
+        if(typeof texAO!=='undefined'){
+          var hao=new THREE.Mesh(new THREE.CircleGeometry(3.4*sp[2],22),
+            new THREE.MeshBasicMaterial({map:texAO,transparent:true,
+              opacity:0.42,depthWrite:false}));
+          hao.rotation.x=-Math.PI/2;hao.renderOrder=1;
+          hao.position.set(sp[0],heightAt(sp[0],sp[1])+0.05,sp[1]);
+          scene.add(hao);
+        }
+        colliders.push({x:sp[0],z:sp[1],r:0.62*sp[2]});
+        treePts.push({x:sp[0],z:sp[1],s:sp[2],hs:1.25,ry:sp[3],lean:0,hue:0.5});
+      });
+    }
+  }
+}catch(e){}})();
+
