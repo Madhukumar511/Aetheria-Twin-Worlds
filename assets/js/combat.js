@@ -142,44 +142,280 @@ window.__combatStats={hits:0,damage:0,lastHitAt:0,lastDamage:0,bossDeaths:0,play
   bossGroup.visible=false;
   scene.add(bossGroup);
 
-  /* --- oversized glowing magenta sword --- */
+  /* --- realistic brushed-steel energy sword + GTA pistol & rifle --- */
+  var steelM=std({color:0xd8e0e8,roughness:0.22,metalness:0.92});
+  var darkMetM=std({color:0x1f242c,roughness:0.38,metalness:0.86});
+  var goldM=std({color:0xd6a648,roughness:0.28,metalness:0.9});
+  var gripM=std({color:0x2b1d15,roughness:0.85,metalness:0.05});
+  var bladeGlow=new THREE.MeshBasicMaterial({color:0xff4be8});
+
   swordGroup=new THREE.Group();
-  var bladeMat=new THREE.MeshBasicMaterial({color:0xff3df0});
-  var bladeCore=new THREE.MeshBasicMaterial({color:0xffd7fb});
-  var blade=new THREE.Mesh(new THREE.BoxGeometry(0.055,1.55,0.16),bladeMat);
-  blade.position.y=-0.95;swordGroup.add(blade);
-  var core=new THREE.Mesh(new THREE.BoxGeometry(0.028,1.5,0.07),bladeCore);
-  core.position.y=-0.95;swordGroup.add(core);
-  var tip=new THREE.Mesh(new THREE.ConeGeometry(0.085,0.34,4),bladeMat);
-  tip.position.y=-1.88;tip.rotation.x=Math.PI;tip.scale.z=0.55;swordGroup.add(tip);
-  var guard=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.07,0.42),
-    std({color:0x2a2033,roughness:0.35,metalness:0.85}));
-  guard.position.y=-0.16;swordGroup.add(guard);
-  var grip=new THREE.Mesh(new THREE.CylinderGeometry(0.032,0.036,0.3,10),
-    std({color:0x1c1426,roughness:0.7}));
-  grip.position.y=0.02;swordGroup.add(grip);
-  var pommel=new THREE.Mesh(new THREE.SphereGeometry(0.055,10,8),bladeMat);
-  pommel.position.y=0.2;swordGroup.add(pommel);
-  var swordLight=new THREE.PointLight(0xff3df0,7,7,1.8);
-  swordLight.position.y=-1;swordGroup.add(swordLight);
-  swordTip=new THREE.Object3D();swordTip.position.y=-2.05;swordGroup.add(swordTip);
+  /* blade points along local +X (forward out of Wade's hand in orient space) */
+  var swB=new THREE.Group();swB.rotation.z=-Math.PI/2;swordGroup.add(swB);
+  var blade=new THREE.Mesh(new THREE.BoxGeometry(0.022,0.72,0.068),steelM);
+  blade.position.y=0.46;swB.add(blade);
+  var edge=new THREE.Mesh(new THREE.BoxGeometry(0.012,0.70,0.016),bladeGlow);
+  edge.position.set(0,0.46,0.036);swB.add(edge);
+  var fuller=new THREE.Mesh(new THREE.BoxGeometry(0.026,0.58,0.014),bladeGlow);
+  fuller.position.y=0.43;swB.add(fuller);
+  var tip=new THREE.Mesh(new THREE.ConeGeometry(0.044,0.18,4),steelM);
+  tip.position.y=0.91;tip.scale.x=0.35;swB.add(tip);
+  var guard=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.028,0.22),goldM);
+  guard.position.y=0.09;swB.add(guard);
+  var grip=new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.02,0.18,10),gripM);
+  grip.position.y=0;swB.add(grip);
+  var pommel=new THREE.Mesh(new THREE.SphereGeometry(0.028,10,8),goldM);
+  pommel.position.y=-0.1;swB.add(pommel);
+  swordTip=new THREE.Object3D();swordTip.position.set(1.0,0,0);swordGroup.add(swordTip);
   swordGroup.visible=false;
+
+  /* GTA-style 9mm tactical pistol */
+  window.pistolGroup=new THREE.Group();
+  var pSlide=new THREE.Mesh(new THREE.BoxGeometry(0.21,0.044,0.036),darkMetM);
+  pSlide.position.set(0.08,0.055,0);window.pistolGroup.add(pSlide);
+  var pFrame=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.03,0.032),std({color:0x34383e,roughness:0.55,metalness:0.4}));
+  pFrame.position.set(0.06,0.024,0);window.pistolGroup.add(pFrame);
+  var pGrip=new THREE.Mesh(new THREE.BoxGeometry(0.044,0.11,0.03),gripM);
+  pGrip.position.set(0,-0.025,0);pGrip.rotation.z=0.22;window.pistolGroup.add(pGrip);
+  var pBarrel=new THREE.Mesh(new THREE.CylinderGeometry(0.008,0.008,0.06,8),steelM);
+  pBarrel.rotation.z=Math.PI/2;pBarrel.position.set(0.20,0.055,0);window.pistolGroup.add(pBarrel);
+  window.pistolGroup.visible=false;
+
+  /* GTA-style carbine rifle */
+  window.rifleGroup=new THREE.Group();
+  var rRecv=new THREE.Mesh(new THREE.BoxGeometry(0.26,0.062,0.044),darkMetM);
+  rRecv.position.set(0.08,0.055,0);window.rifleGroup.add(rRecv);
+  var rBar=new THREE.Mesh(new THREE.CylinderGeometry(0.011,0.012,0.38,8),steelM);
+  rBar.rotation.z=Math.PI/2;rBar.position.set(0.35,0.062,0);window.rifleGroup.add(rBar);
+  var rRail=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.016,0.026),darkMetM);
+  rRail.position.set(0.12,0.095,0);window.rifleGroup.add(rRail);
+  var rOptic=new THREE.Mesh(new THREE.BoxGeometry(0.065,0.028,0.026),darkMetM);
+  rOptic.position.set(0.06,0.112,0);window.rifleGroup.add(rOptic);
+  var rMag=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.12,0.026),darkMetM);
+  rMag.position.set(0.13,-0.02,0);rMag.rotation.z=-0.22;window.rifleGroup.add(rMag);
+  var rStock=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.055,0.036),std({color:0x2b2d30,roughness:0.65}));
+  rStock.position.set(-0.12,0.04,0);window.rifleGroup.add(rStock);
+  var rGrip=new THREE.Mesh(new THREE.BoxGeometry(0.038,0.10,0.028),gripM);
+  rGrip.position.set(0,-0.02,0);rGrip.rotation.z=0.25;window.rifleGroup.add(rGrip);
+  window.rifleGroup.visible=false;
+
+  /* weaponMount holds whichever weapon is active, driven by exact FK */
+  window.weaponMount=new THREE.Group();
+  window.weaponMount.add(swordGroup);
+  window.weaponMount.add(window.pistolGroup);
+  window.weaponMount.add(window.rifleGroup);
+
+  /* muzzle flash & tracer pool */
+  window.__muzzleFlash=new THREE.Mesh(new THREE.SphereGeometry(0.11,8,6),
+    new THREE.MeshBasicMaterial({color:0xffe47a,transparent:true,opacity:0.92,blending:THREE.AdditiveBlending,depthWrite:false}));
+  window.__muzzleFlash.visible=false;
+  scene.add(window.__muzzleFlash);
+  window.__tracers=[];
+
   /* slash trail ribbon */
   var trailGeo=new THREE.BufferGeometry();
   trailGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(24*2*3),3));
   var trailIdx=[];
   for(var ti=0;ti<23;ti++){var b0=ti*2;trailIdx.push(b0,b0+1,b0+2,b0+1,b0+3,b0+2);}
   trailGeo.setIndex(trailIdx);
-  trailMesh=new THREE.Mesh(trailGeo,new THREE.MeshBasicMaterial({color:0xff3df0,
-    transparent:true,opacity:0.55,side:THREE.DoubleSide,depthWrite:false,
+  trailMesh=new THREE.Mesh(trailGeo,new THREE.MeshBasicMaterial({color:0xff4be8,
+    transparent:true,opacity:0.52,side:THREE.DoubleSide,depthWrite:false,
     blending:THREE.AdditiveBlending}));
   trailMesh.frustumCulled=false;trailMesh.visible=false;scene.add(trailMesh);
 })();
+
+window.weaponMode='sword'; /* 'sword' | 'pistol' | 'rifle' */
+var __gunCooldown=0,__gunRecoil=0,__flashT=0,__reloadT=0,__hmT=0;
+var __ammo={pistol:12,rifle:30};
+var __magMax={pistol:12,rifle:30};
+var __wmPos=new THREE.Vector3(),__wmQ=new THREE.Quaternion();
+var __wmQtmp=new THREE.Quaternion(),__axX=new THREE.Vector3(1,0,0),__axY=new THREE.Vector3(0,1,0),__axZ=new THREE.Vector3(0,0,1);
+function _dRotZ(v,a){var c=Math.cos(a),s=Math.sin(a),x=v.x,y=v.y;v.x=c*x-s*y;v.y=s*x+c*y;}
+function _dRotX(v,a){var c=Math.cos(a),s=Math.sin(a),y=v.y,z=v.z;v.y=c*y-s*z;v.z=s*y+c*z;}
+function _dRotY(v,a){var c=Math.cos(a),s=Math.sin(a),x=v.x,z=v.z;v.x=c*x+s*z;v.z=-s*x+c*z;}
+
+/* Tall glowing emerald sky beacon over the Final Boss Arena so players
+   can spot the Emberfall Giant from anywhere in the 2.56 km world */
+var __bossBeacon=(function(){
+  var g=new THREE.Mesh(
+    new THREE.CylinderGeometry(0.9,2.8,190,14,1,true),
+    new THREE.MeshBasicMaterial({color:0x39ff7a,transparent:true,opacity:0.24,
+      side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending,fog:false})
+  );
+  g.position.set(ARENA.x,heightAt(ARENA.x,ARENA.z)+95,ARENA.z);
+  scene.add(g);
+  return g;
+})();
+
+function _updateAmmoHUD(){
+  var el=document.getElementById('ammoPill');
+  var ch=document.getElementById('crosshair');
+  var isGun=combat.drawn&&window.weaponMode!=='sword';
+  if(ch)ch.classList.toggle('show',isGun);
+  if(!el)return;
+  if(!isGun){el.style.display='none';return;}
+  el.style.display='block';
+  var nm=window.weaponMode==='pistol'?'9MM':'RIFLE';
+  if(__reloadT>0)el.textContent=nm+' · RELOADING…';
+  else el.textContent=nm+' · '+__ammo[window.weaponMode]+' / '+__magMax[window.weaponMode]+'  (TAP RELOAD)';
+}
+window.reloadGun=function(){
+  if(window.weaponMode==='sword'||__reloadT>0)return;
+  var max=__magMax[window.weaponMode];
+  if(__ammo[window.weaponMode]>=max)return;
+  __reloadT=window.weaponMode==='rifle'?1.45:1.05;
+  if(typeof tone==='function')tone(260,0.12,0.04,'square');
+  if(typeof toast==='function')toast('Reloading…',window.weaponMode==='rifle'?'Carbine Rifle':'9mm Pistol');
+  _updateAmmoHUD();
+};
+window.setWeaponMode=function(mode){
+  if(!mode)mode='sword';
+  window.weaponMode=mode;
+  combat.drawn=true;
+  __reloadT=0;
+  var btn=document.getElementById('swordBtn');
+  if(btn){
+    btn.classList.add('on');
+    btn.textContent=mode==='sword'?'SWORD':mode==='pistol'?'PISTOL':'RIFLE';
+  }
+  var atk=document.getElementById('attackBtn');
+  if(atk)atk.textContent=mode==='sword'?'ATK':'FIRE';
+  _updateAmmoHUD();
+  if(typeof toast==='function')toast(mode==='sword'?'Blade equipped':mode==='pistol'?'9mm Pistol equipped':'Carbine Rifle equipped','');
+  if(typeof tone==='function')tone(mode==='sword'?980:mode==='pistol'?540:420,0.12,0.045,'triangle');
+};
+window.cycleWeapon=function(){
+  if(!combat.drawn){window.setWeaponMode('sword');return;}
+  if(window.weaponMode==='sword')window.setWeaponMode('pistol');
+  else if(window.weaponMode==='pistol')window.setWeaponMode('rifle');
+  else{
+    combat.drawn=false;
+    var btn=document.getElementById('swordBtn');
+    if(btn){btn.classList.remove('on');btn.textContent='EQUIP';}
+    var atk=document.getElementById('attackBtn');
+    if(atk)atk.textContent='ATK';
+    _updateAmmoHUD();
+    if(typeof toast==='function')toast('Weapons holstered','');
+  }
+};
+window.fireGun=function(){
+  if(riding||driving||skydiving)return false;
+  if(window.weaponMode==='sword')return false;
+  if(__reloadT>0||__gunCooldown>0)return false;
+  var isRifle=window.weaponMode==='rifle';
+  if(__ammo[window.weaponMode]<=0){window.reloadGun();return false;}
+  __ammo[window.weaponMode]--;
+  __gunCooldown=isRifle?0.11:0.22;
+  __gunRecoil=isRifle?0.13:0.20;
+  __flashT=0.055;
+  combat.shake=Math.min(0.45,combat.shake+(isRifle?0.055:0.095));
+  if(typeof noiseBurst==='function')noiseBurst(isRifle?0.075:0.11,isRifle?1150:820,isRifle?0.11:0.14);
+  if(typeof tone==='function')tone(isRifle?145:110,0.06,0.06,'sawtooth');
+
+  /* muzzle world position */
+  var origin=new THREE.Vector3();
+  var activeW=isRifle?window.rifleGroup:window.pistolGroup;
+  if(activeW&&activeW.visible){
+    origin.set(isRifle?0.54:0.24,0.06,0);
+    activeW.localToWorld(origin);
+  }else{
+    origin.set(P.pos.x+Math.sin(P.facing)*0.7,P.pos.y+1.3,P.pos.z+Math.cos(P.facing)*0.7);
+  }
+  /* true camera-reticle aim ray so shots go straight where the crosshair points */
+  var camDir=new THREE.Vector3();
+  camera.getWorldDirection(camDir).normalize();
+  var aimOrigin=camera.position.clone();
+  var maxDist=120,hitPt=aimOrigin.clone().addScaledVector(camDir,maxDist);
+  /* check hit along terrain ray (coarse step for fast mobile cost) */
+  for(var rd=4;rd<=maxDist;rd+=4){
+    var rx=aimOrigin.x+camDir.x*rd,ry=aimOrigin.y+camDir.y*rd,rz=aimOrigin.z+camDir.z*rd;
+    if(ry<=heightAt(rx,rz)){hitPt.set(rx,heightAt(rx,rz)+0.08,rz);break;}
+  }
+  /* turn Wade toward camera aim direction for crisp GTA shooting feel */
+  P.facing=Math.atan2(camDir.x,camDir.z);
+
+  /* check hit on Emberfall Giant boss (body + 1.6x headshot crit) */
+  var hitBoss=false;
+  if(typeof boss!=='undefined'&&boss.state!=='sleep'&&!boss.defeated){
+    var bGround=heightAt(boss.x,boss.z);
+    var bCenter=new THREE.Vector3(boss.x,bGround+3.8,boss.z);
+    var toB=bCenter.clone().sub(aimOrigin);
+    var proj=toB.dot(camDir);
+    if(proj>0&&proj<maxDist){
+      var closest=aimOrigin.clone().addScaledVector(camDir,proj);
+      var radXZ=Math.hypot(closest.x-boss.x,closest.z-boss.z);
+      var relY=closest.y-bGround;
+      if(radXZ<3.8&&relY>-0.5&&relY<10.5){
+        hitBoss=true;
+        hitPt.copy(closest);
+        var isHead=relY>7.2;
+        var baseDmg=isRifle?19:28;
+        damageBoss(isHead?Math.round(baseDmg*1.6):baseDmg,isHead);
+        if(isHead&&typeof toast==='function')toast('HEADSHOT!','Critical hit');
+        __hmT=0.14;
+      }
+    }
+  }
+  if(!hitBoss&&typeof spawnBurst==='function'){
+    spawnBurst(hitPt.x,hitPt.y,hitPt.z,5,0.9,0.9,0xd8c49a);
+  }
+  if(window.__muzzleFlash){
+    window.__muzzleFlash.position.copy(origin);
+    window.__muzzleFlash.scale.setScalar(isRifle?1.15:0.85);
+    window.__muzzleFlash.visible=true;
+  }
+  var tGeo=new THREE.BufferGeometry().setFromPoints([origin,hitPt]);
+  var tMat=new THREE.LineBasicMaterial({color:hitBoss?0xff5b5b:0xffe48f,transparent:true,opacity:0.95});
+  var tLine=new THREE.Line(tGeo,tMat);
+  scene.add(tLine);
+  window.__tracers.push({m:tLine,life:0.085});
+  if(typeof spawnBurst==='function')spawnBurst(origin.x,origin.y,origin.z,4,0.8,0.6,0xffe48f);
+  if(__ammo[window.weaponMode]<=0)window.reloadGun();
+  else _updateAmmoHUD();
+  return true;
+};
+
 function ensureSwordAttached(){
-  if(player&&player.armR&&player.armR.el&&swordGroup.parent!==player.armR.el){
-    player.armR.el.add(swordGroup);
-    swordGroup.position.set(0,-0.42,0.03);
-    swordGroup.rotation.set(0.4,0,0);
+  var wr=(typeof deformRigs!=='undefined')?deformRigs.wade:null;
+  if(wr&&wr.orient&&player&&player.deformed){
+    if(window.weaponMount.parent!==wr.orient){
+      wr.orient.add(window.weaponMount);
+      window.weaponMount.scale.setScalar(0.56); /* counter orient 1.9x -> world scale */
+    }
+    var u=wr.uniforms,zc=0.019;
+    var elbP={x:-0.005,y:0.04,z:-0.152};
+    var shP={x:0,y:0.24,z:-0.114};
+    /* hand palm in Wade GLB rest space */
+    var p={x:0.025,y:-0.105,z:-0.152};
+    var aElb=u.uElbR.value,aArm=u.uArmR.value,aArmZ=u.uArmZR.value;
+    var aTw=u.uTwist.value,aLn=u.uLean.value,aRl=u.uTorsoRoll.value;
+    var shLift=u.uShLiftR?u.uShLiftR.value:0;
+    /* match DEFORM_WADE exact FK transform chain */
+    p.x-=elbP.x;p.y-=elbP.y;p.z-=elbP.z;_dRotZ(p,aElb);
+    p.x+=elbP.x;p.y+=elbP.y;p.z+=elbP.z;
+    p.x-=shP.x;p.y-=shP.y;p.z-=shP.z;_dRotZ(p,aArm);_dRotX(p,aArmZ);
+    p.x+=shP.x;p.y+=shP.y+shLift;p.z+=shP.z;
+    _dRotY(p,aTw);
+    p.z-=zc;p.y+=0.02;_dRotZ(p,-aLn);_dRotX(p,aRl);p.z+=zc;p.y-=0.02;
+    /* slight recoil along forward grip */
+    p.x-=__gunRecoil*0.022;
+    window.weaponMount.position.set(p.x,p.y,p.z);
+    /* compose world-aligned weapon quaternion in orient space */
+    __wmQ.setFromAxisAngle(__axY,aTw);
+    __wmQtmp.setFromAxisAngle(__axZ,-aLn);__wmQ.multiply(__wmQtmp);
+    __wmQtmp.setFromAxisAngle(__axX,aRl);__wmQ.multiply(__wmQtmp);
+    __wmQtmp.setFromAxisAngle(__axX,aArmZ);__wmQ.multiply(__wmQtmp);
+    __wmQtmp.setFromAxisAngle(__axZ,aArm+aElb*0.55);__wmQ.multiply(__wmQtmp);
+    window.weaponMount.quaternion.copy(__wmQ);
+    /* aiming tilt when holding a gun */
+    if(window.weaponMode!=='sword')window.weaponMount.rotateZ(0.08+__gunRecoil*0.35);
+    return;
+  }
+  if(player&&player.armR&&player.armR.el&&window.weaponMount.parent!==player.armR.el){
+    player.armR.el.add(window.weaponMount);
+    window.weaponMount.position.set(0,-0.42,0.03);
+    window.weaponMount.rotation.set(0,Math.PI/2,0);
+    window.weaponMount.scale.setScalar(1);
   }
 }
 function bossDist(){return Math.hypot(boss.x-P.pos.x,boss.z-P.pos.z);}
@@ -420,7 +656,45 @@ function updateBossHUD(){
 }
 function updateCombat(dt,t){
   ensureSwordAttached();
-  if(swordGroup)swordGroup.visible=combat.drawn;
+  if(swordGroup)swordGroup.visible=combat.drawn&&window.weaponMode==='sword';
+  if(window.pistolGroup)window.pistolGroup.visible=combat.drawn&&window.weaponMode==='pistol';
+  if(window.rifleGroup)window.rifleGroup.visible=combat.drawn&&window.weaponMode==='rifle';
+  __gunCooldown=Math.max(0,__gunCooldown-dt);
+  __gunRecoil*=Math.pow(0.002,dt);
+  if(__reloadT>0){
+    __reloadT-=dt;
+    if(__reloadT<=0){
+      __ammo[window.weaponMode]=__magMax[window.weaponMode];
+      _updateAmmoHUD();
+    }
+  }
+  var chEl=document.getElementById('crosshair');
+  if(__hmT>0){__hmT-=dt;if(chEl)chEl.classList.add('hit');}
+  else if(chEl)chEl.classList.remove('hit');
+  if(__bossBeacon){
+    __bossBeacon.visible=!boss.defeated;
+    __bossBeacon.material.opacity=0.18+0.12*Math.sin(t*2.4);
+    __bossBeacon.position.x=boss.x;__bossBeacon.position.z=boss.z;
+  }
+  var blEl=document.getElementById('bossLoc');
+  if(blEl){
+    if(boss.defeated)blEl.textContent='Final Boss: DEFEATED';
+    else{
+      var bd=Math.round(Math.hypot(boss.x-P.pos.x,boss.z-P.pos.z));
+      var ang=Math.atan2(boss.x-P.pos.x,boss.z-P.pos.z);
+      var dirs=['S','SW','W','NW','N','NE','E','SE'];
+      var di=Math.round(((ang+Math.PI)/(Math.PI*2))*8)%8;
+      blEl.textContent=bd<36?'☠ FIGHTING FINAL BOSS':'☠ Final Boss: '+bd+' m '+dirs[di];
+    }
+  }
+  if(__flashT>0){__flashT-=dt;if(__flashT<=0&&window.__muzzleFlash)window.__muzzleFlash.visible=false;}
+  if(window.__tracers&&window.__tracers.length){
+    for(var tri=window.__tracers.length-1;tri>=0;tri--){
+      var tr=window.__tracers[tri];tr.life-=dt;
+      if(tr.m.material)tr.m.material.opacity=Math.max(0,tr.life/0.085);
+      if(tr.life<=0){scene.remove(tr.m);tr.m.geometry.dispose();tr.m.material.dispose();window.__tracers.splice(tri,1);}
+    }
+  }
   if(combat.hitStop>0){combat.hitStop-=dt;dt*=0.12;}
   combat.attack=Math.max(0,combat.attack-dt);
   combat.dodge=Math.max(0,combat.dodge-dt);

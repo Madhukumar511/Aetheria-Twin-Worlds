@@ -46,7 +46,7 @@
   var SP_W = [0.44, 0.35, 0.64, 0.68]; /* crown width / height */
 
   /* ---------- placement: biome/district density field ---------- */
-  var spacing = SOFTWARE_GL ? 40 : (IS_DESKTOP ? 10 : 15);
+  var spacing = SOFTWARE_GL ? 40 : (IS_DESKTOP ? 10 : 19);
   var records = [];
   var bySpecies = {}, byDistrict = {};
   SP.forEach(function (s) { bySpecies[s] = 0; });
@@ -852,7 +852,7 @@
      everything below is lightweight WebGL instanced geometry streamed in
      160 m tiles so RTX 3050 laptops and phones stay fast. */
   var FLOOR_TILE = 160;
-  var FLOOR_RANGE = SOFTWARE_GL ? 55 : (IS_DESKTOP ? 120 : 80);
+  var FLOOR_RANGE = SOFTWARE_GL ? 55 : (IS_DESKTOP ? 120 : 60);
   var floorTiles = [];
   var floorCounts = { bluebells: 0, whiteFlowers: 0, trailGrass: 0,
     pebbles: 0, twigs: 0, moss: 0, leaves3D: 0 };
@@ -955,7 +955,7 @@
     pebbleMap = {}, twigMap = {}, mossMap = {}, leaf3DMap = {};
   var mistSpots = [];
   var shaftAnchors = [];
-  var floorCap = SOFTWARE_GL ? 1400 : (IS_DESKTOP ? 4200 : 2200);
+  var floorCap = SOFTWARE_GL ? 1400 : (IS_DESKTOP ? 4200 : 1200);
 
   /* 1) Under-canopy detail: Bluebells, moss cushions, fallen branches,
         and 3D fallen leaves/cones around forest trees (especially

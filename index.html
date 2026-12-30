@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>AETHERIA — Twin Worlds</title>
-<link rel="stylesheet" href="assets/css/game.css?v=20261230q">
+<link rel="stylesheet" href="assets/css/game.css?v=20261230v">
 </head>
 <body class="prestart">
 <div id="game"></div>
@@ -18,17 +18,15 @@
     <div class="k">Objective</div>
     <div class="t" id="objText">Follow the gold marker. Recover the lost nuggets of Aetheria.</div>
     <div class="s" id="objSub">Gold 0 / 8 · Landmarks 0</div>
+    <div class="s" id="bossLoc" style="color:#58ff95">Final Boss: locating…</div>
   </div>
   <div id="rightbox">
     <div class="plate" id="clock">10:24<small id="phase">Morning</small></div>
     <canvas id="minimap" width="236" height="236"></canvas>
   </div>
 </div>
-<div class="hud" id="modebar">
-  <button class="btn on" id="modeOpen" type="button">Open World</button>
-  <button class="btn" id="modeCar" type="button">Car Mode</button>
-  <button class="btn" id="modeSky" type="button">Sky Dive</button>
-</div>
+<div id="crosshair" aria-hidden="true"><span class="dot"></span><span class="hm">×</span></div>
+<div id="ammoPill" class="hud" role="status" aria-live="polite"></div>
 <div id="animDebug" role="status" aria-label="Animation library"></div>
 <div id="switchWheel"><div class="wheel">
   <button class="charCard" id="charWest" type="button">
@@ -40,7 +38,7 @@
     <div class="nm">Nova</div><div class="rl">Neon City</div>
   </button>
 </div></div>
-<div id="portalFade"><div><div class="lab" id="portalLab">Car Mode</div><div class="sub" id="portalSub">Through the portal</div></div></div>
+<div id="portalFade"><div><div class="lab" id="portalLab">Traveling…</div><div class="sub" id="portalSub">Aetheria Open World</div></div></div>
 <div id="bossBar"><div class="bossName">EMBERFALL GIANT</div>
   <div class="bossTrack"><div id="bossFill"></div></div></div>
 <div id="swordHp"><div class="swordIcon">🗡</div>
@@ -55,12 +53,23 @@
 <div class="hud" id="toolbar">
   <button class="btn" id="walkBtn" type="button">▶ Walk</button>
   <button class="btn" id="mapBtn" type="button">🗺 World Map</button>
+  <button class="btn" id="bossBtn" type="button">☠ Locate Final Boss</button>
   <button class="btn" id="switchBtn" type="button">Switch character (V)</button>
   <select id="fastTravel" aria-label="Fast travel">
     <option value="">Fast travel…</option>
     <option value="spawn">Fast travel: Spawn Camp</option>
+    <option value="boss">Fast travel: Final Boss Arena</option>
     <option value="dustfall">Fast travel: Dustfall Town</option>
     <option value="neon-city">Fast travel: Neon City</option>
+  </select>
+  <select id="weatherMode" aria-label="Weather">
+    <option value="auto" selected>Weather: Auto Cycle</option>
+    <option value="clear">Weather: Clear Sunny</option>
+    <option value="cloudy">Weather: Cloudy</option>
+    <option value="rain">Weather: Rain</option>
+    <option value="storm">Weather: Thunderstorm</option>
+    <option value="fog">Weather: Heavy Fog</option>
+    <option value="snow">Weather: Snowfall</option>
   </select>
   <select id="forestMood" aria-label="Forest mood">
     <option value="default" selected>Forest: Natural</option>
@@ -109,7 +118,7 @@
   <div id="perfLine" aria-label="Performance">measuring…</div>
 </div>
 
-<div class="hud plate" id="keyHints"><b>W A S D</b> move · <b>Shift</b> sprint · <b>Space</b> jump · <b>E</b> ride / use · <b>V</b> switch · <b>Drag</b> look · <b>Wheel</b> zoom · <b>F</b> sword</div>
+<div class="hud plate" id="keyHints"><b>W A S D</b> move · <b>Shift</b> sprint · <b>Space</b> jump · <b>E</b> drive / ride · <b>1/2/3</b> Sword / Pistol / Rifle · <b>R</b> reload · <b>Drag</b> look</div>
 <div class="hud" id="timeWrap"><span>☀ TIME</span><input id="timeSlider" type="range" min="0" max="24" step="0.05" value="10.4" aria-label="Time of day"></div>
 <div class="hud" id="meters">
   <div class="lab">STAMINA</div><div class="bar" id="stBar"><i style="width:100%"></i></div>
@@ -124,7 +133,7 @@
 <div class="hud" id="joy"><div id="joyKnob"></div></div>
 <div class="hud" id="controls">
   <button class="btn ctrl-sm" id="emoteBtn" type="button">EMOTE</button>
-  <button class="btn ctrl-sm" id="swordBtn" type="button">SWORD</button>
+  <button class="btn ctrl-sm" id="swordBtn" type="button">EQUIP</button>
   <button class="btn ctrl-sm" id="blockBtn" type="button">BLOCK</button>
   <button class="btn ctrl-sm" id="dodgeBtn" type="button">DODGE</button>
   <button class="btn ctrl-sm" id="runBtn" type="button">RUN</button>
@@ -141,7 +150,7 @@
       <button class="btn" id="worldMapClose" type="button">✕ Close</button>
     </div>
     <canvas id="worldMapCanvas" width="760" height="760"></canvas>
-    <div id="worldMapHint">Tap any town or district marker to fast travel</div>
+    <div id="worldMapHint">Tap any town, district, or Boss Arena marker to fast travel</div>
   </div>
 </div>
 
@@ -155,18 +164,18 @@
     <div id="loadBar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
     <div id="loadDetail"></div>
     <button id="enterBtn" type="button" disabled>Play</button>
-    <p id="goalLine">Recover 8 gold nuggets across the Twin Worlds</p>
+    <p id="goalLine">Explore the 2.56 km open world &amp; defeat the Emberfall Giant</p>
     <p id="softwareWarning" hidden>Software rendering detected — enable hardware acceleration for smooth laptop play.</p>
     <details id="loadErrorWrap" hidden>
       <summary>Loading details</summary>
       <pre id="loadErrorText"></pre>
       <button id="loadErrorCopy" type="button">Copy details</button>
     </details>
-    <p class="startHint hintDesktop"><b>W A S D</b> move &nbsp;·&nbsp; <b>E</b> ride / use &nbsp;·&nbsp; <b>Shift</b> sprint &nbsp;·&nbsp; <b>Space</b> jump</p>
-    <p class="startHint hintTouch">Joystick to move &nbsp;·&nbsp; drag right side to look &nbsp;·&nbsp; tap minimap for world map</p>
+    <p class="startHint hintDesktop"><b>W A S D</b> move &nbsp;·&nbsp; <b>1/2/3</b> Sword / Pistol / Rifle &nbsp;·&nbsp; <b>E</b> drive / ride &nbsp;·&nbsp; <b>R</b> reload</p>
+    <p class="startHint hintTouch">Joystick to move &nbsp;·&nbsp; drag right side to look &nbsp;·&nbsp; tap minimap for Boss &amp; World Map</p>
     <details id="advancedControls">
       <summary>More controls</summary>
-      <p><b>V</b> switch Wade / Nova · <b>1 / 2 / 3</b> Open World / Car / Sky · <b>F</b> sword · <b>Click</b> attack · <b>B</b> block · <b>Q</b> dodge · <b>Tab</b> lock-on · <b>C</b> camera · <b>H</b> minimal HUD · <b>M</b> mute</p>
+      <p><b>V</b> switch Wade / Nova · <b>1 / 2 / 3</b> Sword / Pistol / Rifle · <b>R</b> reload · <b>Click / FIRE</b> shoot · <b>B</b> block · <b>Q</b> dodge · <b>C</b> camera · <b>H</b> minimal HUD · <b>M</b> mute</p>
     </details>
   </div>
 </div>
@@ -177,6 +186,6 @@
   <button class="btn" id="againBtn" type="button" style="font-size:15px;padding:12px 24px">Ride again</button>
 </div></div>
 
-<script src="assets/js/loader.js?v=20261230q"></script>
+<script src="assets/js/loader.js?v=20261230v"></script>
 </body>
 </html>

@@ -494,9 +494,9 @@ function cleanupModeState(){
 }
 window.cleanupModeState=cleanupModeState;
 function setModeButtons(){
-  $('modeOpen').classList.toggle('on',gameMode==='open');
-  $('modeCar').classList.toggle('on',gameMode==='car');
-  $('modeSky').classList.toggle('on',gameMode==='sky');
+  if($('modeOpen'))$('modeOpen').classList.toggle('on',gameMode==='open');
+  if($('modeCar'))$('modeCar').classList.toggle('on',gameMode==='car');
+  if($('modeSky'))$('modeSky').classList.toggle('on',gameMode==='sky');
 }
 function startModeTransition(target){
   if(transitioning)return;

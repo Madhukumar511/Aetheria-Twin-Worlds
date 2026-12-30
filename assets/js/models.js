@@ -682,7 +682,7 @@ function releaseHeroGate(){
          Play, competing with hero-water seeding. Non-essential
          models (Nova/car/trees/buildings) wait for a quieter
          window there; real GPUs stream right after Play. */
-      var until=Date.now()+(SOFTWARE_GL?120000:30000);
+      var until=Date.now()+(SOFTWARE_GL?120000:12000);
       var startedAt=0;
       while(Date.now()<until){
         if(typeof started!=='undefined'&&started){
@@ -690,19 +690,48 @@ function releaseHeroGate(){
           if(!SOFTWARE_GL||Date.now()-startedAt>25000)return;
         }
         if(window.__readyAt&&Date.now()-window.__readyAt>
-           (SOFTWARE_GL?60000:6000))return;
-        await new Promise(function(r){setTimeout(r,250);});
+           (SOFTWARE_GL?60000:1500))return;
+        await new Promise(function(r){setTimeout(r,200);});
       }
     })();
-    /* Nova: real GLB or invisible, retried in background. */
+    /* Nova: real GLB or invisible, retried in background. Also
+       upgrades Dustfall & Homestead NPCs to real cloned GLB models
+       with distinct outfit tints (zero extra download bytes). */
+    function upgradeNPCsWithNova(templateGlb){
+      if(typeof npcs==='undefined'||!npcs.length)return;
+      var tints=[0xffd6cc,0xc8e8cf,0xf5dfc0];
+      npcs.forEach(function(np,idx){
+        try{
+          var clone=templateGlb.clone(true);
+          var tint=new THREE.Color(tints[idx%tints.length]);
+          clone.traverse(function(o){
+            if(o.isMesh&&o.material){
+              o.material=o.material.clone();
+              if(o.material.color)o.material.color.multiply(tint);
+            }
+          });
+          var rigN=charRigFromGLB(clone);
+          rigN.root.userData.streamLive=true;
+          rigN.root.userData.streamDist=85;
+          rigN.root.position.set(np.x,heightAt(np.x,np.z),np.z);
+          rigN.root.rotation.y=np.ry;
+          if(np.c&&np.c.root)scene.remove(np.c.root);
+          scene.add(rigN.root);
+          np.c=rigN;np.realGLB=true;
+        }catch(e){}
+      });
+      window.__realNPCs=true;
+    }
     function swapNova(glb){
       if(window.__realNova)return true;
       if(!glb||!validateHeroGLB(glb,3000))return false;
+      var npcTemplate=glb.clone(true);
       var rig2=charRigFromGLB(glb);
       rig2.root.position.copy(cityChar.root.position);
       rig2.root.rotation.copy(cityChar.root.rotation);
       scene.remove(cityChar.root);scene.add(rig2.root);cityChar=rig2;
       window.__realNova=true;
+      upgradeNPCsWithNova(npcTemplate);
       return true;
     }
     if(!swapNova(await loadGLB('assets/models/nova.glb'))){

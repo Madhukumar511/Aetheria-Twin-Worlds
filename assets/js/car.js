@@ -4,7 +4,7 @@
    share one global scope; do not reorder. */
 /* ---------- drivable supercar + falling petals ---------- */
 var driving=false;
-var carState={x:-3.8,z:43.5,ry:-2.61,speed:0,steer:0,wheelSpin:0};
+var carState={x:-3.8,z:50.2,ry:-2.48,speed:0,steer:0,wheelSpin:0};
 var carGroup=new THREE.Group();carGroup.name='car',carWheels=[],carSteerWheels=[];
 var carTailMat=null,carHeadMat=null,carHeadlight=null,carLightCones=[];
 var carFlames=[],carTailGlow=null,carStreak=null,carFlameLight=null;
@@ -16,10 +16,10 @@ var carFlames=[],carTailGlow=null,carStreak=null,carFlameLight=null;
       g.fillRect(rnd()*w,rnd()*h,1.2,1.2);
     }
   },6,6);
-  /* Vale-style glossy clearcoat: deep paint, sharp sky sheen */
-  var paint=new THREE.MeshPhysicalMaterial({color:0x11161f,metalness:0.72,
-    roughness:0.26,roughnessMap:flakeTex,clearcoat:1,clearcoatRoughness:0.03});
-  paint.envMapIntensity=2.1;
+  /* Vale-style glossy clearcoat: unmistakable crimson metallic paint */
+  var paint=new THREE.MeshPhysicalMaterial({color:0xb81d2a,metalness:0.74,
+    roughness:0.24,roughnessMap:flakeTex,clearcoat:1,clearcoatRoughness:0.04});
+  paint.envMapIntensity=2.2;
   var glass=new THREE.MeshPhysicalMaterial({color:0x060b11,metalness:0.9,
     roughness:0.03,clearcoat:1,transparent:true,opacity:0.97});
   glass.envMapIntensity=2.7;

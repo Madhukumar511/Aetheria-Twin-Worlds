@@ -96,7 +96,7 @@ function updateSun(){
   var lampOn=1-sstep(0.1,0.42,sunDir.y);
   lanternLights.forEach(function(l){l.intensity=46*lampOn;});
   MAT.windowLit.emissiveIntensity=2.2*lampOn;
-  cityFacadeMats.forEach(function(m){m.emissiveIntensity=1.35*lampOn;});
+  cityFacadeMats.forEach(function(m){m.emissiveIntensity=0.24+1.25*lampOn;});
   MAT.lampGlass.emissiveIntensity=0.2+3.4*lampOn;
   /* reflective water shader follows sun, sky and fog */
   if(typeof waterUniforms!=='undefined'){
@@ -123,4 +123,162 @@ function updateSun(){
   }
 }
 clouds.forEach(function(c){c.userData.baseOp=c.material.opacity;});
+
+/* ---------- dynamic weather system ---------- */
+var weatherState={
+  mode:'auto',        /* 'auto' | 'clear' | 'cloudy' | 'rain' | 'storm' | 'fog' | 'snow' */
+  active:'clear',
+  cycleTimer:75,
+  flash:0,
+  nextBolt:8,
+  lastUpdate:0
+};
+var WEATHER_LIST=['clear','cloudy','rain','storm','fog','snow'];
+var WEATHER_CFG={
+  clear: {label:'Clear Sunny',  sunMul:1.0,  fogNear:340, fogFar:1650, overcast:0.0,  rain:0,    snow:0,   cloudBoost:1.0, tint:0xcacdb8},
+  cloudy:{label:'Cloudy',       sunMul:0.65, fogNear:220, fogFar:1150, overcast:0.55, rain:0,    snow:0,   cloudBoost:1.4, tint:0x9ea5a8},
+  rain:  {label:'Rain',         sunMul:0.42, fogNear:110, fogFar:640,  overcast:0.85, rain:0.75, snow:0,   cloudBoost:1.6, tint:0x6d7982},
+  storm: {label:'Thunderstorm', sunMul:0.28, fogNear:75,  fogFar:460,  overcast:1.0,  rain:1.0,  snow:0,   cloudBoost:1.8, tint:0x46515b},
+  fog:   {label:'Heavy Fog',    sunMul:0.55, fogNear:38,  fogFar:260,  overcast:0.75, rain:0,    snow:0,   cloudBoost:1.3, tint:0xb8c0be},
+  snow:  {label:'Snowfall',     sunMul:0.72, fogNear:95,  fogFar:560,  overcast:0.68, rain:0,    snow:1.0, cloudBoost:1.4, tint:0xd4dce6}
+};
+var _wRainCount=IS_DESKTOP?1000:(SOFTWARE_GL?220:560);
+var _wRainPos=new Float32Array(_wRainCount*6);
+var _wRainVel=new Float32Array(_wRainCount);
+for(var _ri=0;_ri<_wRainCount;_ri++){
+  var _rx=(Math.random()-0.5)*56,_ry=Math.random()*28,_rz=(Math.random()-0.5)*56;
+  _wRainPos[_ri*6]=_rx;_wRainPos[_ri*6+1]=_ry;_wRainPos[_ri*6+2]=_rz;
+  _wRainPos[_ri*6+3]=_rx+0.12;_wRainPos[_ri*6+4]=_ry+1.15;_wRainPos[_ri*6+5]=_rz+0.08;
+  _wRainVel[_ri]=20+Math.random()*12;
+}
+var _wRainGeo=new THREE.BufferGeometry();
+_wRainGeo.setAttribute('position',new THREE.BufferAttribute(_wRainPos,3));
+var _wRainMesh=new THREE.LineSegments(_wRainGeo,new THREE.LineBasicMaterial({
+  color:0xcfe0f2,transparent:true,opacity:0.42,depthWrite:false
+}));
+_wRainMesh.frustumCulled=false;_wRainMesh.visible=false;scene.add(_wRainMesh);
+
+var _wSnowCount=IS_DESKTOP?900:(SOFTWARE_GL?200:480);
+var _wSnowPos=new Float32Array(_wSnowCount*3);
+var _wSnowSpd=new Float32Array(_wSnowCount);
+for(var _si=0;_si<_wSnowCount;_si++){
+  _wSnowPos[_si*3]=(Math.random()-0.5)*56;
+  _wSnowPos[_si*3+1]=Math.random()*26;
+  _wSnowPos[_si*3+2]=(Math.random()-0.5)*56;
+  _wSnowSpd[_si]=1.4+Math.random()*1.8;
+}
+var _wSnowGeo=new THREE.BufferGeometry();
+_wSnowGeo.setAttribute('position',new THREE.BufferAttribute(_wSnowPos,3));
+var _wSnowMesh=new THREE.Points(_wSnowGeo,new THREE.PointsMaterial({
+  color:0xf2f7ff,size:0.22,transparent:true,opacity:0.82,depthWrite:false
+}));
+_wSnowMesh.frustumCulled=false;_wSnowMesh.visible=false;scene.add(_wSnowMesh);
+
+window.weatherState=weatherState;
+window.setWeather=function(mode){
+  var sel=document.getElementById('weatherMode');
+  if(!WEATHER_CFG[mode]&&mode!=='auto')mode='clear';
+  weatherState.mode=mode;
+  if(mode==='auto'){
+    weatherState.cycleTimer=65;
+  }else{
+    weatherState.active=mode;
+  }
+  if(sel&&sel.value!==mode)sel.value=mode;
+  var cfg=WEATHER_CFG[weatherState.active];
+  if(typeof toast==='function')toast('Weather: '+cfg.label,mode==='auto'?'Auto cycling enabled':'');
+  if(weatherState.active==='storm'&&typeof noiseBurst==='function')noiseBurst(1.1,160,0.12);
+};
+function updateWeather(dt){
+  if(weatherState.mode==='auto'){
+    weatherState.cycleTimer-=dt;
+    if(weatherState.cycleTimer<=0){
+      weatherState.cycleTimer=65+Math.random()*35;
+      var next=WEATHER_LIST[Math.floor(Math.random()*WEATHER_LIST.length)];
+      if(next===weatherState.active)next=WEATHER_LIST[(WEATHER_LIST.indexOf(next)+1)%WEATHER_LIST.length];
+      weatherState.active=next;
+      if(typeof toast==='function')toast('Weather shift',WEATHER_CFG[next].label);
+    }
+  }
+  var cfg=WEATHER_CFG[weatherState.active]||WEATHER_CFG.clear;
+  /* apply weather lighting & atmosphere cleanly on top of time-of-day */
+  sun.intensity*=cfg.sunMul;
+  hemi.intensity*=lerp(1,0.72,cfg.overcast);
+  if(cfg.overcast>0.01){
+    scene.fog.color.lerp(tmpC.set(cfg.tint),cfg.overcast*0.65);
+    if(!sky)scene.background=scene.fog.color;
+  }
+  if(!SOFTWARE_GL){
+    scene.fog.near=Math.min(scene.fog.near,cfg.fogNear);
+    scene.fog.far=Math.min(scene.fog.far,cfg.fogFar);
+  }
+  clouds.forEach(function(c){c.material.opacity=Math.min(0.92,c.material.opacity*cfg.cloudBoost);});
+  /* thunderstorm lightning + thunder */
+  if(weatherState.active==='storm'){
+    weatherState.nextBolt-=dt;
+    if(weatherState.nextBolt<=0){
+      weatherState.flash=1.0;
+      weatherState.nextBolt=5+Math.random()*9;
+      if(typeof noiseBurst==='function')setTimeout(function(){noiseBurst(1.3,130,0.15);},320);
+    }
+  }
+  if(weatherState.flash>0){
+    weatherState.flash=Math.max(0,weatherState.flash-dt*3.8);
+    var bolt=weatherState.flash*weatherState.flash;
+    sun.intensity+=bolt*3.6;
+    hemi.intensity+=bolt*1.6;
+    scene.fog.color.lerp(tmpC.set(0xddeaff),bolt*0.55);
+  }
+  /* 3D rain streaks following camera */
+  _wRainMesh.visible=cfg.rain>0;
+  if(cfg.rain>0){
+    var windX=weatherState.active==='storm'?2.8:0.7;
+    var attrR=_wRainGeo.attributes.position,ar=attrR.array;
+    var cx=camera.position.x,cy=camera.position.y,cz=camera.position.z;
+    for(var i=0;i<_wRainCount;i++){
+      var idx=i*6;
+      ar[idx+1]-=_wRainVel[i]*dt*(0.75+cfg.rain*0.4);
+      ar[idx]+=windX*dt;
+      if(ar[idx+1]<cy-8||Math.abs(ar[idx]-cx)>30||Math.abs(ar[idx+2]-cz)>30){
+        ar[idx]=cx+(Math.random()-0.5)*56;
+        ar[idx+1]=cy+14+Math.random()*14;
+        ar[idx+2]=cz+(Math.random()-0.5)*56;
+      }
+      ar[idx+3]=ar[idx]+windX*0.04;
+      ar[idx+4]=ar[idx+1]+1.2;
+      ar[idx+5]=ar[idx+2];
+    }
+    attrR.needsUpdate=true;
+  }
+  /* 3D drifting snowflakes following camera */
+  _wSnowMesh.visible=cfg.snow>0;
+  if(cfg.snow>0){
+    var attrS=_wSnowGeo.attributes.position,as=attrS.array;
+    var scx=camera.position.x,scy=camera.position.y,scz=camera.position.z;
+    for(var j=0;j<_wSnowCount;j++){
+      var jx=j*3;
+      as[jx+1]-=_wSnowSpd[j]*dt;
+      as[jx]+=Math.sin(elapsed*0.9+j*0.37)*0.7*dt;
+      if(as[jx+1]<scy-6||Math.abs(as[jx]-scx)>30||Math.abs(as[jx+2]-scz)>30){
+        as[jx]=scx+(Math.random()-0.5)*56;
+        as[jx+1]=scy+12+Math.random()*14;
+        as[jx+2]=scz+(Math.random()-0.5)*56;
+      }
+    }
+    attrS.needsUpdate=true;
+  }
+  if(typeof updateSun._ct==='string'){
+    var phEl=$('phase');
+    if(phEl)phEl.textContent=phaseText()+(weatherState.active!=='clear'?' · '+cfg.label:'');
+  }
+}
+/* hook updateWeather into updateSun cleanly */
+var _origUpdateSun=updateSun;
+updateSun=function(){
+  _origUpdateSun();
+  var now=performance.now();
+  var dt=weatherState.lastUpdate?Math.min(0.05,(now-weatherState.lastUpdate)/1000):0.016;
+  weatherState.lastUpdate=now;
+  updateWeather(dt);
+};
 

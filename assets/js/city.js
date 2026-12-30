@@ -48,20 +48,18 @@ scene.add(cityChar.root);
         }
       }
     },repX,repY);
-    var photo=texFacadePhoto?texFacadePhoto.clone():null;
-    if(photo){photo.repeat.set(repX,repY);photo.needsUpdate=true;}
-    var m=std({map:photo||day,color:new THREE.Color(tint).lerp(new THREE.Color(0xffffff),0.72),
-      roughness:0.34,metalness:0.28,
-      emissive:0xffffff,emissiveMap:night,emissiveIntensity:0});
-    m.envMapIntensity=1.15;
+    var m=std({map:day,color:new THREE.Color(tint).lerp(new THREE.Color(0xffffff),0.55),
+      roughness:0.42,metalness:0.18,
+      emissive:0xffffff,emissiveMap:night,emissiveIntensity:0.24});
+    m.envMapIntensity=1.25;
     cityFacadeMats.push(m);
     return m;
   }
-  var facades=[facadeMats('#6b6f75',2,3),facadeMats('#7d7468',2,4),
-    facadeMats('#4e5a66',3,5),facadeMats('#8a7a6a',2,2)];
-  var roofMat=std({color:0x33302b,roughness:0.9});
-  var awningMats=[0xa83c2a,0x2a5a7a,0x2a7a4c].map(function(c){
-    return std({color:c,roughness:0.8});});
+  var facades=[facadeMats('#c8ced4',2,3),facadeMats('#dfd4c4',2,4),
+    facadeMats('#9ab2c6',3,5),facadeMats('#d2c0ac',2,2)];
+  var roofMat=std({color:0x58544e,roughness:0.86});
+  var awningMats=[0xc83f2f,0x2b7cb3,0x2e9c64].map(function(c){
+    return std({color:c,roughness:0.72});});
   /* streets */
   var streetTex=canvasTex(256,256,function(gg,w,h){
     gg.fillStyle='#38352f';gg.fillRect(0,0,w,h);
@@ -145,6 +143,12 @@ scene.add(cityChar.root);
         for(var ai=0;ai<3;ai++)
           acUnits.push({p:new THREE.Vector3(px+rr(-bw/3,bw/3),GY+bh+1.05,
             pz+rr(-bd/3,bd/3)),ry:rr(0,3),s:new THREE.Vector3(1,1,1)});
+        if(bh>24){
+          var neonCols=[0x45e8ff,0xff4fb8,0xffca57];
+          var stripM=new THREE.MeshBasicMaterial({color:neonCols[Math.floor(rnd()*neonCols.length)]});
+          var strip=new THREE.Mesh(new THREE.BoxGeometry(bw+0.56,0.34,bd+0.56),stripM);
+          strip.position.set(px,GY+bh-0.45,pz);g.add(strip);
+        }
         if(bh>30){
           var beacon=new THREE.Mesh(new THREE.SphereGeometry(0.32,10,8),
             std({color:0x440d0d,emissive:0xff2233,emissiveIntensity:2}));

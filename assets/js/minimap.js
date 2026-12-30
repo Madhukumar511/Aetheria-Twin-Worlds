@@ -407,6 +407,17 @@ function drawMinimap() {
     g.fill();
     g.strokeStyle = '#5d3d22'; g.lineWidth = 1.4; g.stroke();
   }
+  /* Final Boss glowing emerald beacon marker (always visible on rim when far) */
+  if (typeof boss !== 'undefined' && !boss.defeated) {
+    var bpx = mx(boss.x), bpz = mz(boss.z);
+    var bdx = bpx - C, bdz = bpz - C, bdd = Math.hypot(bdx, bdz);
+    var bx = bdd < C - 12 ? bpx : C + bdx / bdd * (C - 11);
+    var bz = bdd < C - 12 ? bpz : C + bdz / bdd * (C - 11);
+    g.fillStyle = '#39ff7a'; g.strokeStyle = '#073b18'; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(bx, bz - 5.5); g.lineTo(bx + 5.5, bz);
+    g.lineTo(bx, bz + 5.5); g.lineTo(bx - 5.5, bz); g.closePath();
+    g.fill(); g.stroke();
+  }
   /* player arrow at centre, pointing where the camera looks */
   var heading = Math.atan2(-Math.sin(camYaw), Math.cos(camYaw));
   g.save(); g.translate(C, C); g.rotate(heading);
@@ -515,7 +526,7 @@ function drawWorldMap() {
   markSpot('Spawn Camp', 0, 58, '#ffd75e', 'spawn', 7, 0, 34);
   markSpot('Dustfall', -40, -14, '#e6b86a', 'dustfall', 7, -4, -34);
   markSpot('Neon City', 149, 101, '#ff77cf', 'neon-city', 7, 68, 12);
-  markSpot('Boss Arena', -132, -2, '#62ff95', null, 6, -68, -2);
+  markSpot('☠ Boss Arena', -132, -2, '#39ff7a', 'boss', 8, -74, -2);
   if (window.DISTRICTS) window.DISTRICTS.forEach(function (dd) {
     var col = dd.type === 'city' ? '#ff77cf' :
       dd.type === 'forest' ? '#58c96c' :

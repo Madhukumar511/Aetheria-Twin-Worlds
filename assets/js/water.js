@@ -123,7 +123,7 @@ var waterRefl=(function(){
   if(SOFTWARE_GL)return null;
   var size=IS_DESKTOP?512:256;
   var rt=new THREE.WebGLRenderTarget(size,size,
-    {type:THREE.HalfFloatType,samples:0});
+    {type:IS_DESKTOP?THREE.HalfFloatType:THREE.UnsignedByteType,samples:0});
   rt.texture.minFilter=THREE.LinearFilter;
   rt.texture.magFilter=THREE.LinearFilter;
   return{rt:rt,vcam:new THREE.PerspectiveCamera(),frame:0,
@@ -143,21 +143,24 @@ function updateWaterReflection(){
   var nowMs=performance.now();
   if(waterRefl.lastMs){
     var frameMs=nowMs-waterRefl.lastMs;
-    if(frameMs>52&&frameMs<30000)waterRefl.slow=(waterRefl.slow||0)+1;
+    if(frameMs>(IS_DESKTOP?52:46)&&frameMs<30000)waterRefl.slow=(waterRefl.slow||0)+1;
     else waterRefl.slow=Math.max(0,(waterRefl.slow||0)-1);
-    if(waterRefl.slow>14)waterRefl.off=true;
+    if(waterRefl.slow>18)waterRefl.off=true;
   }
   waterRefl.lastMs=nowMs;
   if(waterRefl.off){waterUniforms.uReflectOn.value=0;return;}
   /* only pay for the pass when water is actually near the player */
-  var nearWater=(typeof lakeDist==='function'&&lakeDist(P.pos.x,P.pos.z)<115)||
-    Math.abs(P.pos.x-riverX(P.pos.z))<46;
+  var lakeLim=IS_DESKTOP?115:72;
+  var rivLim=IS_DESKTOP?46:34;
+  var nearWater=(typeof lakeDist==='function'&&lakeDist(P.pos.x,P.pos.z)<lakeLim)||
+    Math.abs(P.pos.x-riverX(P.pos.z))<rivLim;
   var on=(typeof gameMode==='undefined'||gameMode==='open')&&
     (typeof started==='undefined'||started)&&
     camera.position.y>-0.05&&nearWater;
   if(!on){waterUniforms.uReflectOn.value=0;return;}
   waterRefl.frame++;
-  if(waterRefl.frame%(waterFX.reflEvery||2)!==0)return;
+  var every=IS_DESKTOP?(waterFX.reflEvery||2):4;
+  if(waterRefl.frame%every!==0)return;
   var R=waterRefl,vc=R.vcam;
   camera.updateMatrixWorld();
   R.camPos.setFromMatrixPosition(camera.matrixWorld);

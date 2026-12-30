@@ -587,7 +587,9 @@
     }
     var dest = null, label = '', sub = '';
     if (target === 'spawn') { dest = { x: 0, z: 58 }; label = 'Spawn Camp'; }
-    else if (target === 'dustfall') {
+    else if (target === 'boss') {
+      dest = { x: -102, z: -2 }; label = 'Final Boss Arena'; sub = 'Emberfall Giant awaits';
+    } else if (target === 'dustfall') {
       dest = { x: -40, z: -14 }; label = 'Dustfall Town';
     } else if (target === 'neon-city') {
       dest = { x: 145, z: 88 }; label = 'Neon City';

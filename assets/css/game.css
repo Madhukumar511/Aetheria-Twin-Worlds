@@ -222,9 +222,14 @@
     #gearVal{font-size:22px}
     #rpmBar{width:118px}
   }
-  /* software rasterizer: backdrop blur + vignette repaint over a
-     live WebGL canvas can stall capture/low-end compositors */
-  body.software-gl .plate,body.software-gl #start{backdrop-filter:none}
+  /* software rasterizer & mobile WebView: backdrop blur over a live
+     WebGL canvas triggers expensive readbacks/blur copies per frame */
+  body.software-gl .plate,body.software-gl #start,
+  body.is-touch .plate,body.is-apk .plate,
+  body.is-touch #controls .btn,body.is-apk #controls .btn,
+  body.is-touch #worldMapOverlay,body.is-apk #worldMapOverlay{backdrop-filter:none;-webkit-backdrop-filter:none}
+  body.is-touch .plate,body.is-apk .plate{background:rgba(16,12,8,.72)}
+  body.is-touch #controls .btn,body.is-apk #controls .btn{background:rgba(18,14,10,.76)}
   body.software-gl #vignette{display:none}
 
   /* ---- device HUD split ----
@@ -338,15 +343,15 @@
     #modebar .btn{min-height:28px;padding:4px 9px;font-size:10px;letter-spacing:.08em}
     #compass{top:38px;height:20px;width:min(250px,34vw)}
     #compassStrip{top:1px;font-size:10.5px}
-    #menuBtn{top:70px;left:calc(12px + env(safe-area-inset-left,0px));min-height:34px;min-width:38px;padding:4px 8px;font-size:14px}
-    #toolbar{top:108px;left:calc(12px + env(safe-area-inset-left,0px));width:205px;max-height:calc(100dvh - 122px);gap:5px}
+    #menuBtn{top:88px;left:calc(12px + env(safe-area-inset-left,0px));min-height:34px;min-width:38px;padding:4px 8px;font-size:14px}
+    #toolbar{top:126px;left:calc(12px + env(safe-area-inset-left,0px));width:205px;max-height:calc(100dvh - 138px);gap:5px}
     #toolbar .btn,#toolbar select{min-height:30px;font-size:11px;padding:4px 7px}
     #joy{left:calc(20px + env(safe-area-inset-left,0px));bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:124px;height:124px}
     #joyKnob{width:50px;height:50px}
-    #controls{right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,44px);gap:6px}
+    #controls{right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,50px);gap:8px}
     #controls .ctrl-sm{width:42px;height:42px;font-size:8.5px}
-    #controls .ctrl-md{width:50px;height:50px;font-size:9px}
-    #controls .ctrl-lg{width:66px;height:66px;font-size:12px}
+    #controls .ctrl-md{width:46px;height:46px;font-size:9px}
+    #controls .ctrl-lg{width:54px;height:54px;font-size:11px;letter-spacing:.08em}
     #meters{bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(210px,32vw)}
     #meters .lab{font-size:8.5px}
     #timeWrap{display:none}
@@ -355,7 +360,7 @@
     #bossBar{top:calc(40px + env(safe-area-inset-top,0px));width:min(420px,56vw)}
     #bossBar .bossName{font-size:13px;letter-spacing:.32em}
     #bossBar .bossTrack{height:9px;margin-top:3px}
-    #subtitle{bottom:calc(86px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(480px,60vw);font-size:12px;padding:6px 10px}
+    #subtitle{bottom:calc(108px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(480px,60vw);font-size:12px;padding:6px 10px}
     #speedo{right:calc(190px + env(safe-area-inset-right,0px));bottom:calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
     #speedVal{font-size:40px}
     #gearVal{font-size:20px}
@@ -399,3 +404,35 @@
     cursor:pointer;background:#263022;
   }
   #worldMapHint{font-size:11px;color:#cdbb96;letter-spacing:.08em}
+
+  /* Open-world compass sits cleanly at top center now that modebar is removed */
+  #compass{top:12px}
+  /* Center aim reticle + hitmarker for Pistol / Rifle */
+  #crosshair{
+    position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:26px;height:26px;pointer-events:none;z-index:6;display:none;
+    align-items:center;justify-content:center;
+  }
+  #crosshair.show{display:flex}
+  #crosshair .dot{
+    width:5px;height:5px;border-radius:50%;background:#fff;
+    box-shadow:0 0 0 2px rgba(0,0,0,.65),0 0 8px rgba(255,220,120,.85);
+  }
+  #crosshair .hm{
+    position:absolute;font-size:20px;line-height:1;font-weight:700;
+    color:#ff4b4b;text-shadow:0 0 6px rgba(0,0,0,.9);
+    opacity:0;transform:scale(0.8);transition:opacity .06s,transform .06s;
+  }
+  #crosshair.hit .hm{opacity:1;transform:scale(1.15)}
+  #ammoPill{
+    display:none;left:50%;transform:translateX(-50%);
+    bottom:calc(92px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    padding:4px 11px;border-radius:999px;pointer-events:auto;cursor:pointer;
+    background:rgba(16,12,8,.78);border:1px solid rgba(255,215,94,.7);
+    color:#ffe89b;font-size:11.5px;letter-spacing:.12em;font-variant-numeric:tabular-nums;
+    text-shadow:0 1px 4px #000;
+  }
+  @media (max-height:540px) and (orientation:landscape){
+    #compass{top:8px}
+    #ammoPill{bottom:calc(78px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));font-size:10.5px;padding:3px 9px}
+  }

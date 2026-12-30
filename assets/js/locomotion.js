@@ -400,29 +400,25 @@ function locoPose(c,dt,t){
       locoStrike(side,wx,wz,groundAt(wx,wz),speed);
     foot.prevU=fuN;
   }
-  /* --- arms: counter-swing, elbow pump, shoulder dip --- */
-  /* contained amplitudes: hands stay beside the hips/ribs, never
-     flung past the torso — 0.46 rad shoulder swing and a 0.78 rad
-     elbow at sprint reads clearly without tearing the sleeve */
-  var swingAmp=lerp(0.31,0.52,Math.max(walkK*0.55,runK))*w;
-  var elbowBase=lerp(0.34,0.82,runK);
-  var elbowPump=lerp(0.16,0.28,runK)*w;
+  /* --- arms: athletic counter-swing, crisp bent elbow carry --- */
+  var swingAmp=lerp(0.24,0.40,Math.max(walkK*0.55,runK))*w;
+  var elbowBase=lerp(0.30,0.72,runK);
+  var elbowPump=lerp(0.12,0.22,runK)*w;
   var cosU=Math.cos(2*Math.PI*u);
   /* forearm lags shoulder swing ~0.065 cycle for natural pendulum follow-through */
   var cosLag=Math.cos(2*Math.PI*(u-0.065));
-  var dipAmp=lerp(0.017,0.04,runK)*w; /* shoulder rock was penguin cue #3 */
-  c.armL.sh.rotation.x=lerp(Math.sin(t*1.6)*0.05,swingAmp*cosU,w);
-  c.armR.sh.rotation.x=lerp(-Math.sin(t*1.6)*0.05,-swingAmp*cosU,w);
-  c.armL.el.rotation.x=-(elbowBase*w+0.16*idleW)
+  var dipAmp=lerp(0.012,0.028,runK)*w;
+  c.armL.sh.rotation.x=lerp(Math.sin(t*1.6)*0.035,swingAmp*cosU,w);
+  c.armR.sh.rotation.x=lerp(-Math.sin(t*1.6)*0.035,-swingAmp*cosU,w);
+  c.armL.el.rotation.x=-(elbowBase*w+0.14*idleW)
     -elbowPump*Math.max(0,-cosLag);
-  c.armR.el.rotation.x=-(elbowBase*w+0.16*idleW)
+  c.armR.el.rotation.x=-(elbowBase*w+0.14*idleW)
     -elbowPump*Math.max(0,cosLag);
-  /* arms hang close to the body (0.035 rad, not flipper-out 0.09),
-     hands drift inward at sprint */
-  c.armL.sh.rotation.z=-0.035-dipAmp*Math.sin(2*Math.PI*u)+runK*w*0.06;
-  c.armR.sh.rotation.z=0.035+dipAmp*Math.sin(2*Math.PI*u)-runK*w*0.06;
-  c.armL.sh.rotation.y=LOCO.shoulderYaw*0.4;
-  c.armR.sh.rotation.y=LOCO.shoulderYaw*0.4;
+  /* hands stay naturally tucked beside the coat silhouette */
+  c.armL.sh.rotation.z=-0.025-dipAmp*Math.sin(2*Math.PI*u)+runK*w*0.035;
+  c.armR.sh.rotation.z=0.025+dipAmp*Math.sin(2*Math.PI*u)-runK*w*0.035;
+  c.armL.sh.rotation.y=LOCO.shoulderYaw*0.32;
+  c.armR.sh.rotation.y=LOCO.shoulderYaw*0.32;
   /* --- head stabilization & turn look-ahead: counter pelvis/shoulder motion --- */
   c.head.rotation.y=lerp(Math.sin(t*0.37)*0.22,
     -LOCO.shoulderYaw*0.55+clamp(LOCO.turnVel*0.14,-0.36,0.36),w);

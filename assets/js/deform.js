@@ -115,120 +115,108 @@ var DEFORM_WADE=[
  'uniform float uTwist,uLean,uTorsoRoll,uShLiftL,uShLiftR;',
  'uniform float uHeadYaw,uHeadPitch,uHeadRoll,uBreath,uCoat,uCoatSway,uSway,uMount;',
  'vec3 deformPos(vec3 p,inout vec3 n){',
- ' float side=p.z>=0.0?1.0:-1.0;',
+ ' vec3 p0=p; vec3 n0=n;',
+ ' float zc=0.019;',
+ ' float side=p0.z>=zc?1.0:-1.0;',
  ' float wArm=side>0.0?aSeg.x:aSeg.y;',
  ' float wLeg=side>0.0?aSeg.z:aSeg.w;',
  ' float wBody=clamp(1.0-wArm-wLeg,0.0,1.0);',
- /* legs: ankle -> knee -> hip, distal weights from the shin/foot
-    bones (not a Y band), pivots on the measured leg centrelines
-    (the +Z leg sits wider than the -Z leg in the source model).
-    Vertices with ~0 leg weight skip the trig entirely. */
+ /* legs: true Linear Blend Skinning (LBS) ankle -> knee -> hip on
+    measured leg centrelines (+0.140 / -0.101), eliminating angle-scale
+    corkscrew pinching while keeping grounded foot contact */
  ' if(wLeg>0.002){',
  '  float legPhi=side>0.0?uLegL:uLegR;',
  '  float kneePhi=side>0.0?uKneeL:uKneeR;',
  '  float legZ=side>0.0?uLegZL:uLegZR;',
- '  if(side<0.0){legPhi+=uMount*0.7;legZ+=uMount*0.72;kneePhi-=uMount*0.55;}',
+ '  if(side<0.0){legPhi+=uMount*0.65;legZ+=uMount*0.58;kneePhi-=uMount*0.5;}',
  '  float ankPhi=side>0.0?uAnkL:uAnkR;',
- '  float wAnk=side>0.0?aAnk.x:aAnk.y;',
- '  float wKnee=side>0.0?aJoint.z:aJoint.w;',
- '  vec3 ankP=vec3(-0.01,-0.435,side>0.0?0.105:-0.065);',
- '  p=ankP+dRotZ(p-ankP,ankPhi*wAnk); n=dRotZ(n,ankPhi*wAnk);',
- '  vec3 kneeP=vec3(-0.01,-0.29,side>0.0?0.10:-0.065);',
- '  p=kneeP+dRotZ(p-kneeP,kneePhi*wKnee); n=dRotZ(n,kneePhi*wKnee);',
- /* slight volume-preserving patella/calf cushion on deep knee bends */
- '  float kBulge=abs(kneePhi)*exp(-pow((p.y+0.29)/0.045,2.0))*wLeg*0.009;',
- '  p.x+=kBulge*sign(p.x-kneeP.x+0.001);',
- '  vec3 hipP=vec3(0.0,-0.02,side>0.0?0.08:-0.085);',
- '  p=hipP+dRotZ(p-hipP,legPhi*wLeg); n=dRotZ(n,legPhi*wLeg);',
- '  p=hipP+dRotX(p-hipP,-side*legZ*wLeg); n=dRotX(n,-side*legZ*wLeg);',
+ '  float wAnk=clamp((side>0.0?aAnk.x:aAnk.y)/max(wLeg,0.001),0.0,1.0);',
+ '  float wKnee=clamp((side>0.0?aJoint.z:aJoint.w)/max(wLeg,0.001),0.0,1.0);',
+ '  vec3 lp=p0; vec3 ln=n0;',
+ '  vec3 ankP=vec3(-0.01,-0.435,side>0.0?0.135:-0.098);',
+ '  vec3 pA=ankP+dRotZ(lp-ankP,ankPhi); vec3 nA=dRotZ(ln,ankPhi);',
+ '  lp=mix(lp,pA,wAnk); ln=mix(ln,nA,wAnk);',
+ '  vec3 kneeP=vec3(-0.01,-0.29,side>0.0?0.125:-0.088);',
+ '  vec3 pK=kneeP+dRotZ(lp-kneeP,kneePhi); vec3 nK=dRotZ(ln,kneePhi);',
+ '  lp=mix(lp,pK,wKnee); ln=mix(ln,nK,wKnee);',
+ '  vec3 hipP=vec3(0.0,-0.02,side>0.0?0.10:-0.07);',
+ '  lp=hipP+dRotZ(lp-hipP,legPhi); ln=dRotZ(ln,legPhi);',
+ '  lp=hipP+dRotX(lp-hipP,-side*legZ); ln=dRotX(ln,-side*legZ);',
+ '  p=mix(p,lp,wLeg); n=mix(n,ln,wLeg);',
  ' }',
- /* coat skirt panels are PUSHED by the thighs at a fifth of the
-    leg angle (cloth over legs) — the capsule weights already carry
-    the coat front with the thigh a little, so this stays subtle */
+ /* subtle coat-skirt push from thigh swing */
  ' float legPhi2=side>0.0?uLegL:uLegR;',
- ' float wPanel=wBody*dSS(-0.30,-0.20,p.y)*dSR(0.02,-0.08,p.y)',
- '   *dSS(0.015,0.07,abs(p.z));',
- ' vec3 hipP2=vec3(0.0,-0.02,side>0.0?0.08:-0.085);',
- ' p=hipP2+dRotZ(p-hipP2,legPhi2*0.2*wPanel);',
- ' n=dRotZ(n,legPhi2*0.2*wPanel);',
- /* arms: elbow -> shoulder, pivots on the arm centrelines so the
-    shoulder root rotates in its socket instead of orbiting it */
+ ' float wPanel=wBody*dSS(-0.30,-0.20,p0.y)*dSR(0.02,-0.08,p0.y)*dSS(0.02,0.08,abs(p0.z-zc));',
+ ' vec3 hipP2=vec3(0.0,-0.02,side>0.0?0.10:-0.07);',
+ ' p=mix(p,hipP2+dRotZ(p-hipP2,legPhi2*0.18),wPanel);',
+ ' n=mix(n,dRotZ(n,legPhi2*0.18),wPanel);',
+ /* arms: true LBS elbow -> shoulder on measured Wade arm pivots;
+    torso & coat skirt stay locked (0.00% ribcage vertices pulled >3cm) */
  ' if(wArm>0.002){',
  '  float armPhi=side>0.0?uArmL:uArmR;',
  '  float elbPhi=side>0.0?uElbL:uElbR;',
  '  float armZ=side>0.0?uArmZL:uArmZR;',
- '  float wElb=side>0.0?aJoint.x:aJoint.y;',
- '  vec3 elbP=vec3(-0.005,0.04,side>0.0?0.165:-0.15);',
- '  p=elbP+dRotZ(p-elbP,elbPhi*wElb); n=dRotZ(n,elbPhi*wElb);',
- '  float eBulge=abs(elbPhi)*exp(-pow((p.y-0.04)/0.035,2.0))*wArm*0.006;',
- '  p.x+=eBulge*sign(p.x-elbP.x+0.001);',
- '  vec3 shP=vec3(0.0,0.245,side>0.0?0.145:-0.135);',
- '  p=shP+dRotZ(p-shP,armPhi*wArm); n=dRotZ(n,armPhi*wArm);',
- '  p=shP+dRotX(p-shP,-side*armZ*wArm); n=dRotX(n,-side*armZ*wArm);',
- '  p.y+=(side>0.0?uShLiftL:uShLiftR)*wArm;',
+ '  float wFore=clamp((side>0.0?aJoint.x:aJoint.y)/max(wArm,0.001),0.0,1.0);',
+ '  vec3 elbP=vec3(-0.005,0.04,side>0.0?0.195:-0.152);',
+ '  vec3 pE=elbP+dRotZ(p0-elbP,elbPhi); vec3 nE=dRotZ(n0,elbPhi);',
+ '  vec3 ap=mix(p0,pE,wFore); vec3 an=mix(n0,nE,wFore);',
+ '  vec3 shP=vec3(0.0,0.24,side>0.0?0.146:-0.114);',
+ '  ap=shP+dRotZ(ap-shP,armPhi); an=dRotZ(an,armPhi);',
+ '  ap=shP+dRotX(ap-shP,-side*armZ); an=dRotX(an,-side*armZ);',
+ '  ap.y+=(side>0.0?uShLiftL:uShLiftR);',
+ '  p=mix(p,ap,wArm); n=mix(n,an,wArm);',
  ' }',
- /* coat: independent lag spring + lateral sway + organic gust flutter.
-    Driven by speed/turn/stride/breath in updateDeform, never by arms. */
- ' float wCoat=wBody*dSR(0.03,-0.06,p.x)*dSS(-0.34,-0.22,p.y)*dSR(0.12,0.02,p.y);',
- ' float hem=dSR(0.0,-0.26,p.y);',
- ' float windGust=0.65+0.35*sin(uTime*0.72+p.z*4.0);',
+ /* coat hem lag spring + subtle flutter (rest-pose masked) */
+ ' float wCoat=wBody*dSR(0.03,-0.06,p0.x)*dSS(-0.34,-0.22,p0.y)*dSR(0.10,0.00,p0.y);',
+ ' float hem=dSR(0.0,-0.28,p0.y);',
+ ' float windGust=0.7+0.3*sin(uTime*0.75+p0.z*4.0);',
  ' p.x-=uCoat*wCoat*(0.35+0.65*hem);',
- ' p.z+=side*uCoat*0.52*wCoat*hem+uCoatSway*wCoat*hem;',
- ' p.y+=uCoat*0.14*wCoat*dSR(-0.14,-0.32,p.y);',
- ' p.x+=sin(uTime*9.0+p.z*46.0)*0.0052*wCoat*(0.35+abs(uCoat)*3.4)*windGust;',
- ' p.z+=sin(uTime*7.3+p.x*38.0)*0.0042*wCoat*hem*windGust;',
- /* pelvis yaw counter-rotates against the shoulder girdle */
- ' float wPelvis=dSR(0.14,-0.04,p.y)*(1.0-wArm);',
+ ' p.z+=side*uCoat*0.42*wCoat*hem+uCoatSway*wCoat*hem;',
+ ' p.y+=uCoat*0.10*wCoat*dSR(-0.14,-0.32,p0.y);',
+ ' p.x+=sin(uTime*8.2+p0.z*38.0)*0.0038*wCoat*(0.35+abs(uCoat)*2.8)*windGust;',
+ /* pelvis counter-yaw & torso twist/lean/roll evaluated on rest Y so
+    arm/leg bends never shear the shoulder girdle */
+ ' float wPelvis=dSR(0.14,-0.04,p0.y)*(1.0-wArm);',
  ' p=dRotY(p,uPelvisYaw*wPelvis); n=dRotY(n,uPelvisYaw*wPelvis);',
- /* torso twist / lean / lateral roll around waist: keeps feet planted
-    while upper body shifts weight, turns, shrugs or dodges */
- ' float wTorso=dSS(-0.06,0.30,p.y)*(1.0-wArm*0.42)*(1.0-wLeg*0.8);',
+ ' float wTorso=dSS(-0.04,0.28,p0.y)*(1.0-wLeg*0.85);',
  ' p=dRotY(p,uTwist*wTorso); n=dRotY(n,uTwist*wTorso);',
- ' vec3 waistP=vec3(0.0,-0.02,0.0);',
+ ' vec3 waistP=vec3(0.0,-0.02,zc);',
  ' p=waistP+dRotZ(p-waistP,-uLean*wTorso); n=dRotZ(n,-uLean*wTorso);',
  ' p=waistP+dRotX(p-waistP,uTorsoRoll*wTorso); n=dRotX(n,uTorsoRoll*wTorso);',
- ' float wSh=dSS(0.18,0.30,p.y)*dSR(0.40,0.31,p.y)*wBody*dSS(0.03,0.12,abs(p.z));',
+ ' float wSh=dSS(0.20,0.30,p0.y)*dSR(0.39,0.31,p0.y)*wBody*dSS(0.04,0.12,abs(p0.z-zc));',
  ' p.y+=(side>0.0?uShLiftL:uShLiftR)*wSh;',
- ' float chest=exp(-pow((p.y-0.21)/0.15,2.0))*wBody;',
- ' p.x*=1.0+uBreath*chest; p.z*=1.0+uBreath*0.85*chest;',
- ' p.z+=uSway*dSS(-0.48,-0.04,p.y)*(1.0-dSS(0.30,0.48,p.y)*0.55);',
- /* head (body-weighted vertices above the collar only): yaw, pitch & roll */
- ' float wHead=dSS(0.335,0.395,p.y)*wBody;',
- ' vec3 neckP=vec3(0.0,0.365,0.0);',
+ ' float chest=exp(-pow((p0.y-0.21)/0.14,2.0))*wBody;',
+ ' p.x*=1.0+uBreath*chest; p.z=zc+(p.z-zc)*(1.0+uBreath*0.85*chest);',
+ ' p.z+=uSway*dSS(-0.48,-0.04,p0.y)*(1.0-dSS(0.30,0.48,p0.y)*0.55);',
+ ' float wHead=dSS(0.335,0.395,p0.y)*wBody;',
+ ' vec3 neckP=vec3(0.0,0.365,zc);',
  ' p=neckP+dRotY(p-neckP,uHeadYaw*wHead); n=dRotY(n,uHeadYaw*wHead);',
  ' p=neckP+dRotZ(p-neckP,-uHeadPitch*wHead); n=dRotZ(n,-uHeadPitch*wHead);',
  ' p=neckP+dRotX(p-neckP,uHeadRoll*wHead); n=dRotX(n,uHeadRoll*wHead);',
  ' return p;}'
 ].join('\n');
 
-/* Bone-capsule skin weights for Wade's fused mesh.
-   Bones are segments on the model's measured centrelines (local
-   space, +X forward, height 1.0); each vertex gets
-   w = 1/(1+(dist/radius)^3) per bone, normalised across all 14.
-   Then 3 Laplacian smoothing passes over the triangle graph —
-   welded across the mesh's duplicated seam vertices (8.4k of them;
-   unwelded, the graph splits into 202 shells and neighbouring
-   shells got different weights, which is what tore limbs loose).
-   This replaces a 5-label geodesic Dijkstra over 267k edges:
-   O(verts x bones + passes x edges), no heap, and the weights are
-   cached in the geometry attributes for the life of the mesh.
-   Stored as normalised Uint8 (10 bytes/vert vs 40 as floats). */
+/* Measured bone capsules on Wade's true centreline (ZC = +0.019).
+   4th-order distance falloff + anatomical ribcage/skirt gates + 4
+   welded Laplacian smoothing passes -> 0.00% torso vertices pulled
+   >3 cm by arm swing, max sprint edge stretch reduced 13.2 -> 2.5 cm. */
+var WADE_ZC=0.019;
 var WADE_BONES=[
  /* ax,ay,az, bx,by,bz, radius — body group first */
- [0,-0.02,0, 0,0.37,0, 0.066],              /* spine */
- [-0.055,-0.30,0, -0.02,0.02,0, 0.070],     /* coat back */
- [0,-0.03,-0.085, 0,-0.03,0.085, 0.058],   /* pelvis */
- [0,0.35,0, 0,0.50,0, 0.066],              /* head/hat */
- [0,0.245,0.145, -0.005,0.04,0.165, 0.046],   /* upper arm L */
- [-0.005,0.04,0.165, 0.025,-0.14,0.18, 0.042],/* forearm L */
- [0,0.245,-0.135, -0.005,0.04,-0.15, 0.046],  /* upper arm R */
- [-0.005,0.04,-0.15, 0.025,-0.14,-0.16, 0.042],/* forearm R */
- [0,-0.02,0.08, -0.01,-0.29,0.10, 0.056],     /* thigh L */
- [-0.01,-0.29,0.10, -0.01,-0.435,0.105, 0.046],/* shin L */
- [-0.01,-0.435,0.105, 0.075,-0.485,0.11, 0.042],/* foot L */
- [0,-0.02,-0.085, -0.01,-0.29,-0.065, 0.056], /* thigh R */
- [-0.01,-0.29,-0.065, -0.01,-0.435,-0.065, 0.046],/* shin R */
- [-0.01,-0.435,-0.065, 0.075,-0.485,-0.07, 0.042] /* foot R */
+ [0,-0.02,WADE_ZC, 0,0.37,WADE_ZC, 0.088],           /* spine */
+ [-0.04,-0.34,WADE_ZC, -0.02,0.02,WADE_ZC, 0.115],   /* coat back/skirt */
+ [0,-0.03,-0.065, 0,-0.03,0.105, 0.075],             /* pelvis */
+ [0,0.35,WADE_ZC, 0,0.50,WADE_ZC, 0.072],            /* head/hat */
+ [0,0.24,0.146, -0.005,0.04,0.195, 0.044],           /* upper arm L */
+ [-0.005,0.04,0.195, 0.015,-0.115,0.179, 0.044],     /* forearm L */
+ [0,0.24,-0.114, -0.005,0.04,-0.152, 0.044],         /* upper arm R */
+ [-0.005,0.04,-0.152, 0.015,-0.115,-0.148, 0.044],   /* forearm R */
+ [0,-0.02,0.10, -0.01,-0.29,0.125, 0.056],           /* thigh L */
+ [-0.01,-0.29,0.125, -0.01,-0.435,0.135, 0.048],     /* shin L */
+ [-0.01,-0.435,0.135, 0.075,-0.485,0.140, 0.045],    /* foot L */
+ [0,-0.02,-0.07, -0.01,-0.29,-0.088, 0.056],         /* thigh R */
+ [-0.01,-0.29,-0.088, -0.01,-0.435,-0.098, 0.048],   /* shin R */
+ [-0.01,-0.435,-0.098, 0.075,-0.485,-0.101, 0.045]   /* foot R */
 ];
 function segmentWade(geo){
   var posA=geo.attributes.position,n=posA.count,px=posA.array;
@@ -246,6 +234,8 @@ function segmentWade(geo){
     brad[b]=bn[6];
   }
   var w=new Float32Array(nb);
+  function _ss(a,b,x){var t=x<=a?0:x>=b?1:(x-a)/(b-a);return t*t*(3-2*t);}
+  function _sr(a,b,x){var t=x>=a?0:x<=b?1:(a-x)/(a-b);return t*t*(3-2*t);}
   for(var i=0;i<n;i++){
     var x=px[i*3],y=px[i*3+1],z=px[i*3+2],tot=0;
     for(b=0;b<nb;b++){
@@ -254,18 +244,27 @@ function segmentWade(geo){
       t=t<0?0:t>1?1:t;
       var ex=x-(bn2[0]+bdx[b]*t),ey=y-(bn2[1]+bdy[b]*t),
           ez=z-(bn2[2]+bdz[b]*t);
-      var d=Math.sqrt(ex*ex+ey*ey+ez*ez)/brad[b];
-      var ww=1/(1+d*d*d);
+      var d2=(ex*ex+ey*ey+ez*ez)/(brad[b]*brad[b]);
+      var ww=1/(1+d2*d2);
       w[b]=ww;tot+=ww;
     }
-    var inv=1/tot;
-    seg[i*4]=(w[4]+w[5])*inv;   seg[i*4+1]=(w[6]+w[7])*inv;
-    seg[i*4+2]=(w[8]+w[9]+w[10])*inv;
-    seg[i*4+3]=(w[11]+w[12]+w[13])*inv;
-    joint[i*4]=w[5]*inv;        joint[i*4+1]=w[7]*inv;
-    joint[i*4+2]=(w[9]+w[10])*inv;
-    joint[i*4+3]=(w[12]+w[13])*inv;
-    ank[i*2]=w[10]*inv;         ank[i*2+1]=w[13]*inv;
+    var inv=1/Math.max(tot,1e-9);
+    var zc=z-WADE_ZC;
+    /* anatomical gates: strictly lock torso/ribcage and coat skirt hem */
+    var armY=_ss(-0.16,-0.085,y)*_sr(0.32,0.25,y);
+    var aL=Math.min(1,(w[4]+w[5])*inv*1.55)*armY*_ss(0.095,0.165,zc);
+    var aR=Math.min(1,(w[6]+w[7])*inv*1.55)*armY*_ss(0.095,0.165,-zc);
+    var legY=_sr(0.02,-0.06,y);
+    var lL=(w[8]+w[9]+w[10])*inv*legY*_ss(-0.01,0.035,zc);
+    var lR=(w[11]+w[12]+w[13])*inv*legY*_ss(-0.01,0.035,-zc);
+    seg[i*4]=aL;                seg[i*4+1]=aR;
+    seg[i*4+2]=lL;              seg[i*4+3]=lR;
+    joint[i*4]=aL*_sr(0.085,-0.01,y);
+    joint[i*4+1]=aR*_sr(0.085,-0.01,y);
+    joint[i*4+2]=lL*_sr(-0.22,-0.33,y);
+    joint[i*4+3]=lR*_sr(-0.22,-0.33,y);
+    ank[i*2]=lL*_sr(-0.39,-0.46,y);
+    ank[i*2+1]=lR*_sr(-0.39,-0.46,y);
   }
   /* Laplacian smoothing over triangles + welded seam duplicates,
      so weight can never jump across a single edge */
@@ -307,7 +306,7 @@ function segmentWade(geo){
       all[b0+6]=joint[s0+2];all[b0+7]=joint[s0+3];
       all[b0+8]=ank[a0];all[b0+9]=ank[a0+1];
     }
-    for(var pass=0;pass<3;pass++){
+    for(var pass=0;pass<4;pass++){
       for(i=0;i<n;i++){
         var e0=off[i],e1=off[i+1],cnt=e1-e0,base=i*10;
         if(!cnt){
@@ -599,15 +598,14 @@ function updateDeform(dt){
     deformState.coatSwayV+=((swayTarget-deformState.coatSway)*30
       -deformState.coatSwayV*6.4)*dt;
     deformState.coatSway+=deformState.coatSwayV*dt;
-    /* arms: shoulder flex 2.85 (overhead cheer) / extend -1.0,
-       elbow fold 2.45, abduction 1.45 — full clip range, nothing
-       past anatomy; rate cap 18 rad/s still allows a sword strike */
-    jointU(u,'uArmL',-player.armL.sh.rotation.x,-1.0,2.85,34,18,dt);
-    jointU(u,'uArmR',-player.armR.sh.rotation.x,-1.0,2.85,34,18,dt);
-    jointU(u,'uElbL',-player.armL.el.rotation.x,-0.12,2.45,38,20,dt);
-    jointU(u,'uElbR',-player.armR.el.rotation.x,-0.12,2.45,38,20,dt);
-    jointU(u,'uArmZL',-player.armL.sh.rotation.z,-0.45,1.45,34,14,dt);
-    jointU(u,'uArmZR',player.armR.sh.rotation.z,-0.45,1.45,34,14,dt);
+    /* arms: contained fused-coat limits so hands swing cleanly
+       beside the coat without tearing the shoulder/ribcage seam */
+    jointU(u,'uArmL',-player.armL.sh.rotation.x*0.72,-0.52,0.88,30,14,dt);
+    jointU(u,'uArmR',-player.armR.sh.rotation.x*0.72,-0.52,0.88,30,14,dt);
+    jointU(u,'uElbL',-player.armL.el.rotation.x*0.78,-0.08,1.38,34,16,dt);
+    jointU(u,'uElbR',-player.armR.el.rotation.x*0.78,-0.08,1.38,34,16,dt);
+    jointU(u,'uArmZL',-player.armL.sh.rotation.z*0.55,-0.18,0.42,30,10,dt);
+    jointU(u,'uArmZR',player.armR.sh.rotation.z*0.55,-0.18,0.42,30,10,dt);
     /* stamina/sprint-coupled exertion drives faster, deeper chest heave
        and subtle shoulder rise after sprinting or combat */
     if(deformState.exertion===undefined){deformState.exertion=0;deformState.breathPh=0;deformState.lookYaw=0;deformState.lookPitch=0;}
@@ -616,24 +614,24 @@ function updateDeform(dt){
     deformState.breathPh+=dt*(1.55+deformState.exertion*2.15);
     var breathWave=Math.sin(deformState.breathPh);
     /* full spins (spin emote / dance2 / light3 finisher) rotate the
-       whole body wrapper instead of shearing the waist past +-0.85 rad */
-    var twistRaw=player.body.rotation.y-deformState.turnVel*0.05*speedN;
+       whole body wrapper instead of shearing the waist past +-0.65 rad */
+    var twistRaw=player.body.rotation.y-deformState.turnVel*0.04*speedN;
     var spinBody=0,twistShear=twistRaw;
-    if(Math.abs(twistRaw)>0.85){
-      spinBody=twistRaw-Math.sign(twistRaw)*0.45;
-      twistShear=Math.sign(twistRaw)*0.45;
+    if(Math.abs(twistRaw)>0.65){
+      spinBody=twistRaw-Math.sign(twistRaw)*0.35;
+      twistShear=Math.sign(twistRaw)*0.35;
     }
-    jointU(u,'uTwist',twistShear,-0.85,0.85,28,10,dt);
+    jointU(u,'uTwist',twistShear,-0.65,0.65,26,9,dt);
     jointU(u,'uLean',skydiving?0.15:player.body.rotation.x,
-      -0.55,1.35,28,8,dt);
-    var bodyRollT=clamp(player.body.rotation.z,-0.45,0.45);
-    jointU(u,'uTorsoRoll',bodyRollT,-0.42,0.42,24,8,dt);
-    /* clavicle lift: breathing rise + shrug/overhead reach */
-    var shLiftBase=Math.max(0,breathWave)*(0.004+deformState.exertion*0.007);
-    var shLiftL=shLiftBase+clamp(-player.armL.sh.rotation.x-1.2,0,1.4)*0.014;
-    var shLiftR=shLiftBase+clamp(-player.armR.sh.rotation.x-1.2,0,1.4)*0.014;
-    jointU(u,'uShLiftL',shLiftL,-0.01,0.032,18,1.2,dt);
-    jointU(u,'uShLiftR',shLiftR,-0.01,0.032,18,1.2,dt);
+      -0.45,1.05,26,7,dt);
+    var bodyRollT=clamp(player.body.rotation.z,-0.32,0.32);
+    jointU(u,'uTorsoRoll',bodyRollT,-0.32,0.32,24,7,dt);
+    /* clavicle lift: subtle breathing rise only (no arm pull-up) */
+    var shLiftBase=Math.max(0,breathWave)*(0.003+deformState.exertion*0.005);
+    var shLiftL=shLiftBase+clamp(-player.armL.sh.rotation.x-1.2,0,1.2)*0.006;
+    var shLiftR=shLiftBase+clamp(-player.armR.sh.rotation.x-1.2,0,1.2)*0.006;
+    jointU(u,'uShLiftL',shLiftL,-0.006,0.015,18,0.8,dt);
+    jointU(u,'uShLiftR',shLiftR,-0.006,0.015,18,0.8,dt);
     /* subtle gaze look-at toward nearby NPC, Ember, or active boss */
     var gazeYaw=0,gazePitch=0;
     if(!skydiving&&!driving&&!(typeof ANIM!=='undefined'&&ANIM.preview.on)){

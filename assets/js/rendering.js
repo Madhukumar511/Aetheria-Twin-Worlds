@@ -78,15 +78,15 @@ function updateShadowCascade(){
   sun.target.position.y=P.pos.y;
 }
 
-/* ---------- post-processing: bloom ---------- */
-var composer=null,bloomPass=null,gradePass=null,useBloom=true,motionBlurOn=false,blurAmt=0;
+/* ---------- post-processing: bloom (desktop only) ---------- */
+var composer=null,bloomPass=null,gradePass=null,useBloom=IS_DESKTOP,motionBlurOn=false,blurAmt=0;
 try{
-  if(!SOFTWARE_GL&&THREE.EffectComposer&&THREE.RenderPass&&THREE.UnrealBloomPass&&THREE.OutputPass){
-    /* PC peak: 4x MSAA HDR composer. Phone: no MSAA target and
-       half-resolution bloom — the full-res MSAA+HDR chain at
-       pixelRatio 2 was enough to kill phone GPU contexts. */
+  /* Mobile/APK renders directly to the default MSAA framebuffer so
+     native hardware antialiasing stays crisp AND we skip 7 full-screen
+     HalfFloat HDR/bloom passes per frame on Adreno/Mali GPUs. */
+  if(IS_DESKTOP&&!SOFTWARE_GL&&THREE.EffectComposer&&THREE.RenderPass&&THREE.UnrealBloomPass&&THREE.OutputPass){
     composer=new THREE.EffectComposer(renderer,new THREE.WebGLRenderTarget(innerWidth,innerHeight,
-      {samples:IS_DESKTOP?2:0,type:THREE.HalfFloatType}));
+      {samples:2,type:THREE.HalfFloatType}));
     composer.addPass(new THREE.RenderPass(scene,camera));
     /* bloom is a soft glow: half resolution on every tier */
     bloomPass=new THREE.UnrealBloomPass(

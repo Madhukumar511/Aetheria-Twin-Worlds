@@ -919,9 +919,10 @@ function frame(ts){
      a built-in frame-pacing spike — and stepped character
      shadows at 20-30 Hz. Chunk culling + cast-distance streaming
      (updateStreaming) keep the per-frame shadow pass small. */
-  if(!SOFTWARE_GL)renderer.shadowMap.needsUpdate=
-    started||frameCount%20===0; /* title: backdrop shadow refreshes
-    at ~3 Hz, not every frame; in-game stays per-frame */
+  if(!SOFTWARE_GL){
+    if(IS_DESKTOP)renderer.shadowMap.needsUpdate=started||frameCount%20===0;
+    else renderer.shadowMap.needsUpdate=(started?frameCount%2===0:frameCount%24===0);
+  }
   else if(frameCount%14===0)renderer.shadowMap.needsUpdate=true;
   if(!started||frameCount%10===0)updateStreaming(); /* title: cull every frame until Play */
   /* terrain chunk LOD (world.js): throttled inside, hysteresis so
@@ -946,19 +947,15 @@ function frame(ts){
   }
   if(lastRawTs&&started&&!SOFTWARE_GL){
     var frameMs=ts-lastRawTs;
-    /* ignore compile/GC hitches (>50 ms) and the first ~2 s after
-       entering: they used to poison the EMA and slam the render
-       scale to the floor on hardware that holds 60 fps easily */
-    if(frameMs>0&&frameMs<50&&frameCount>140)
-      __perf.emaMs=__perf.emaMs?__perf.emaMs*0.96+frameMs*0.04:frameMs;
-    /* never rescale while models are still streaming in (their
-       parse/compile hitches poison the EMA) or in the first
-       seconds after entering */
+    /* ignore compile/GC hitches (>50 ms) and initial startup */
+    var warmup=IS_DESKTOP?140:70;
+    if(frameMs>0&&frameMs<50&&frameCount>warmup)
+      __perf.emaMs=__perf.emaMs?__perf.emaMs*0.95+frameMs*0.05:frameMs;
     if(frameCount>=__perf.evalAt&&frameCount>=__perf.cooldownUntil&&
-       frameCount>200&&!window.__modelsStreaming){
-      __perf.evalAt=frameCount+45;
+       frameCount>(IS_DESKTOP?200:95)&&!window.__modelsStreaming){
+      __perf.evalAt=frameCount+(IS_DESKTOP?45:30);
       var ema=__perf.emaMs;
-      if(ema>19.5&&renderScale>qualityFloor){
+      if(ema>(IS_DESKTOP?19.5:18.5)&&renderScale>qualityFloor){
         __perf.slowEvals=(__perf.slowEvals||0)+1;
         if(__perf.slowEvals>=2){
           __perf.slowEvals=0;
@@ -966,8 +963,8 @@ function frame(ts){
           renderer.setPixelRatio(renderScale);
           if(composer)composer.setPixelRatio(renderScale);
           onResize();
-          __perf.cooldownUntil=frameCount+180;
-          if(renderScale<=0.9){useBloom=false;setGrass(0.35);}
+          __perf.cooldownUntil=frameCount+150;
+          if(renderScale<=0.9){useBloom=false;setGrass(0.3);}
         }
       }else if(ema>0&&ema<13.8&&renderScale<qualityMaxScale){
         __perf.slowEvals=0;
@@ -976,8 +973,8 @@ function frame(ts){
         if(composer)composer.setPixelRatio(renderScale);
         onResize();
         __perf.cooldownUntil=frameCount+180;
-        if(renderScale>1.0&&!__composerFailed){
-          useBloom=true;setGrass(IS_PHONE?0.6:1);}
+        if(renderScale>1.0&&composer&&!__composerFailed){
+          useBloom=IS_DESKTOP;setGrass(IS_PHONE?0.45:1);}
       }else __perf.slowEvals=0;
     }
   }
