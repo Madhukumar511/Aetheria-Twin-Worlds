@@ -1,0 +1,14 @@
+{
+  "name": "Neon City",
+  "description": "GTA-style city half of the open world. Loaded at runtime into window.AETHERIA_MAPS.city.",
+  "center": {
+    "x": 145,
+    "z": 95
+  },
+  "groundY": 3,
+  "charSlot": {
+    "x": 145,
+    "z": 88,
+    "ry": 3.14159
+  }
+}

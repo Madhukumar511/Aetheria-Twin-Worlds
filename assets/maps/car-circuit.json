@@ -1,0 +1,20 @@
+{
+  "name": "Car Mode Coastal Circuit",
+  "description": "Portal car circuit island, far outside the 2560m open world so its props/colliders never leak into it. Loaded at runtime into window.AETHERIA_MAPS.carCircuit.",
+  "center": {
+    "x": 0,
+    "z": 3400,
+    "y": 8
+  },
+  "radii": {
+    "x": 96,
+    "z": 58
+  },
+  "islandRadius": 172,
+  "checkpoints": [
+    0.25,
+    0.5,
+    0.75,
+    1.0
+  ]
+}

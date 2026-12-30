@@ -1,0 +1,14 @@
+{
+  "name": "Emberfall Arena",
+  "description": "Boss arena in the western frontier. Loaded at runtime into window.AETHERIA_MAPS.bossArena.",
+  "arena": {
+    "x": -132,
+    "z": -2,
+    "r": 34
+  },
+  "boss": {
+    "hp": 1200,
+    "poise": 100,
+    "model": "assets/models/boss.glb"
+  }
+}

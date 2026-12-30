@@ -1,0 +1,425 @@
+{
+ "biomeLegend": {
+  "B": "sand/gravel shore",
+  "C": "red clay bank",
+  "D": "dry grass",
+  "F": "forest floor",
+  "G": "meadow grass",
+  "L": "lush grass (river/lake moisture)",
+  "M": "packed dirt (road shoulder, trail, town, arena)",
+  "P": "city ground",
+  "R": "rock",
+  "S": "snow",
+  "W": "river/lake bed"
+ },
+ "cityPad": {
+  "x1": 80,
+  "z1": 34,
+  "x2": 218,
+  "z2": 168,
+  "y": 3.0,
+  "blend": 20,
+  "name": "Neon City plateau"
+ },
+ "description": "Authored land definition for the open world: valley shape, hill masses, river channel, lake, road/trail elevation profiles, settlement pads and hamlet benches. assets/js/land.js turns this into the baked grids in land-heightmap.json / land-biomes.json / land-placement.json (regenerate with the same generator; the game loads the baked grids and only runs the generator as a file:// fallback). Edit features here, re-bake, and the world follows.",
+ "extent": 380,
+ "grid": 321,
+ "hills": [
+  {
+   "amp": 15,
+   "name": "Pine Ridge",
+   "sigma": 52,
+   "x": -92,
+   "z": -102
+  },
+  {
+   "amp": 12,
+   "name": "West Ridge",
+   "sigma": 55,
+   "x": -158,
+   "z": 28
+  },
+  {
+   "amp": 11,
+   "name": "Southwest Hills",
+   "sigma": 52,
+   "x": -128,
+   "z": 128
+  },
+  {
+   "amp": 6,
+   "name": "Cabin Hill",
+   "sigma": 34,
+   "x": -118,
+   "z": 64
+  },
+  {
+   "amp": 13,
+   "name": "North Hills",
+   "sigma": 58,
+   "x": -24,
+   "z": -168
+  },
+  {
+   "amp": 15,
+   "name": "Northeast Hills",
+   "sigma": 60,
+   "x": 118,
+   "z": -138
+  },
+  {
+   "amp": 10,
+   "name": "Eastwatch Hill",
+   "sigma": 55,
+   "x": 205,
+   "z": -70
+  },
+  {
+   "amp": 12,
+   "name": "East Hills",
+   "sigma": 60,
+   "x": 238,
+   "z": 30
+  },
+  {
+   "amp": 10,
+   "name": "South Hills",
+   "sigma": 60,
+   "x": -30,
+   "z": 215
+  },
+  {
+   "amp": 9,
+   "name": "South Bench Hills",
+   "sigma": 55,
+   "x": 60,
+   "z": 225
+  },
+  {
+   "amp": 9,
+   "name": "Waterfall Bluff",
+   "sigma": 20,
+   "x": 85,
+   "z": 17,
+   "sx": 0.75,
+   "sz": 1.5,
+   "rot": 0.4
+  },
+  {
+   "amp": 3.5,
+   "name": "Homestead Bench",
+   "sigma": 40,
+   "x": 104,
+   "z": -62
+  },
+  {
+   "amp": 1.6,
+   "name": "World Tree Knoll",
+   "sigma": 18,
+   "x": -30,
+   "z": 30
+  },
+  {
+   "amp": 1.2,
+   "name": "Standing Stones Knoll",
+   "sigma": 16,
+   "x": 26,
+   "z": 88
+  }
+ ],
+ "lake": {
+  "x": -66,
+  "z": 112,
+  "bedY": -2.3,
+  "bedRadius": 15,
+  "shoreRadius": 26,
+  "shoreY": 1.6,
+  "blend": 26,
+  "stretchX": 1.25,
+  "stretchZ": 0.82,
+  "rot": -0.35,
+  "comment": "Irregular elliptical basin benched into the west uplands: shore ring flattened to shoreY over blend metres, bed carved below water level. Shoreline radius is noise-warped in land.js so it is never a perfect circle or a steep pit."
+ },
+ "name": "Aetheria Land",
+ "pads": [
+  {
+   "blend": 18,
+   "name": "Spawn Camp",
+   "r": 17,
+   "x": 0,
+   "y": 2.65,
+   "z": 54
+  },
+  {
+   "blend": 22,
+   "name": "Dustfall Town",
+   "r": 34,
+   "x": -40,
+   "y": 2.45,
+   "z": -14
+  },
+  {
+   "blend": 20,
+   "name": "East Homestead",
+   "r": 19,
+   "x": 96,
+   "y": 4.6,
+   "z": -58
+  },
+  {
+   "blend": 20,
+   "name": "Old Hill Cabin",
+   "r": 13,
+   "x": -118,
+   "y": 7.4,
+   "z": 64
+  },
+  {
+   "blend": 18,
+   "name": "Emberfall Arena",
+   "r": 30,
+   "rimAmp": 3.4,
+   "rimAt": 42,
+   "rimWidth": 10,
+   "x": -132,
+   "y": 3.4,
+   "z": -2
+  },
+  {
+   "blend": 42,
+   "name": "Pinefall Hamlet bench",
+   "r": 26,
+   "x": -155,
+   "y": 7.5,
+   "z": -72
+  },
+  {
+   "blend": 42,
+   "name": "Southfork bench",
+   "r": 26,
+   "x": 84,
+   "y": 6.5,
+   "z": -178
+  },
+  {
+   "blend": 42,
+   "name": "Willow Bend bench",
+   "r": 26,
+   "x": -188,
+   "y": 6.0,
+   "z": 88
+  },
+  {
+   "blend": 42,
+   "name": "Northgate bench",
+   "r": 26,
+   "x": -72,
+   "y": 5.5,
+   "z": 188
+  },
+  {
+   "blend": 42,
+   "name": "Eastwatch bench",
+   "r": 26,
+   "x": 192,
+   "y": 8.0,
+   "z": -58
+  },
+  {
+   "blend": 36,
+   "name": "Lakeshore bench",
+   "r": 26,
+   "x": 98,
+   "y": 4.2,
+   "z": 198
+  },
+  {
+   "blend": 48,
+   "name": "Far Pine Camp bench",
+   "r": 26,
+   "x": -228,
+   "y": 11,
+   "z": -168
+  },
+  {
+   "blend": 48,
+   "name": "Sunrise Terrace bench",
+   "r": 26,
+   "x": 224,
+   "y": 9,
+   "z": 196
+  },
+  {
+   "blend": 48,
+   "name": "Mesa View bench",
+   "r": 26,
+   "x": -196,
+   "y": 9.5,
+   "z": 214
+  }
+ ],
+ "placementLegend": {
+  ".": "open ground",
+  "F": "forest (pines)",
+  "G": "meadow (grass, flowers)",
+  "R": "rocks",
+  "T": "sparse trees (oaks)",
+  "W": "waterside (reeds)",
+  "X": "no scatter (road, trail, town, city, pads, water, steep)"
+ },
+ "pool": {
+  "bedRadius": 5,
+  "bedY": 0.1,
+  "shoreRadius": 9,
+  "x": 62,
+  "z": 14
+ },
+ "river": {
+  "amp1": 17,
+  "amp2": 7,
+  "bankWidth": 11,
+  "baseX": 42,
+  "bedHalfWidth": 4.2,
+  "bedY": -1.7,
+  "floodplainWidth": 26,
+  "floodplainY": 1.85,
+  "freq1": 0.014,
+  "freq2": 0.037,
+  "phase2": 1.7
+ },
+ "road": {
+  "comment": "Main road centreline (matches frontier.json path) with an authored elevation per node. Terrain is cut/filled to this profile so the road is a real bench, not paint on noise. The bridge span is masked out: the channel stays carved under the deck.",
+  "flatHalfWidth": 3.4,
+  "nodes": [
+   [
+    0,
+    58,
+    2.65
+   ],
+   [
+    -14,
+    34,
+    2.7
+   ],
+   [
+    -30,
+    8,
+    2.55
+   ],
+   [
+    -40,
+    -14,
+    2.45
+   ],
+   [
+    -16,
+    -4,
+    2.5
+   ],
+   [
+    8,
+    0,
+    2.55
+   ],
+   [
+    32.94,
+    0,
+    2.6
+   ],
+   [
+    64.94,
+    0,
+    2.7
+   ],
+   [
+    86,
+    -26,
+    3.6
+   ],
+   [
+    104,
+    -70,
+    4.55
+   ]
+  ],
+  "shoulderWidth": 9.5
+ },
+ "trails": [
+  {
+   "name": "Pine Ridge trail",
+   "nodes": [
+    [
+     -40,
+     -14,
+     2.45
+    ],
+    [
+     -58,
+     -42,
+     7.0
+    ],
+    [
+     -72,
+     -70,
+     10.5
+    ],
+    [
+     -86,
+     -96,
+     14.5
+    ]
+   ]
+  },
+  {
+   "name": "Arena trail",
+   "nodes": [
+    [
+     -40,
+     -14,
+     2.45
+    ],
+    [
+     -70,
+     -8,
+     3.0
+    ],
+    [
+     -100,
+     -4,
+     3.3
+    ],
+    [
+     -122,
+     -2,
+     3.4
+    ]
+   ]
+  },
+  {
+   "name": "Lake trail",
+   "nodes": [
+    [
+     0,
+     58,
+     2.65
+    ],
+    [
+     -20,
+     80,
+     2.7
+    ],
+    [
+     -32,
+     92,
+     2.55
+    ],
+    [
+     -37,
+     103,
+     2.35
+    ]
+   ]
+  }
+ ],
+ "waterLevel": -0.22
+}
