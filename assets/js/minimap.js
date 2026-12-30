@@ -424,3 +424,175 @@ function drawMinimap() {
 window.__minimapBaseReady = function () { return !!__minimapBase; };
 window.__minimapDetail = function () { return __minimapDetailState; };
 window.__minimapViewM = MINIMAP_VIEW;
+
+/* Full-screen interactive 2,560 m World Map (tap minimap or press M?) */
+var __worldMapSpots = [];
+function drawWorldMap() {
+  var cv = document.getElementById('worldMapCanvas');
+  if (!cv) return;
+  var g = cv.getContext('2d'), S = cv.width, C = S / 2;
+  var EXT = window.WORLD_EXTENT || 1280;
+  var scale = S / (EXT * 2);
+  function wx(x) { return C + x * scale; }
+  function wz(z) { return C + z * scale; }
+  g.clearRect(0, 0, S, S);
+  g.fillStyle = '#263022';
+  g.fillRect(0, 0, S, S);
+  if (__minimapBase) {
+    g.imageSmoothingEnabled = true;
+    g.drawImage(__minimapBase, 0, 0, S, S);
+  } else {
+    scheduleMinimapBase();
+  }
+  /* subtle warm vignette rim */
+  var vg = g.createRadialGradient(C, C, S * 0.36, C, C, S * 0.52);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(12,10,6,0.55)');
+  g.fillStyle = vg; g.fillRect(0, 0, S, S);
+  /* playable rim circle */
+  g.strokeStyle = 'rgba(226,205,165,0.32)';
+  g.lineWidth = 1.5;
+  g.setLineDash([6, 6]);
+  g.beginPath(); g.arc(C, C, (window.PLAY_RADIUS || 1140) * scale, 0, 7); g.stroke();
+  g.setLineDash([]);
+  /* ring + spoke highways */
+  if (window.ringRadius && window.DISTRICTS) {
+    g.strokeStyle = 'rgba(232,220,192,.78)'; g.lineWidth = 3.2;
+    g.beginPath();
+    for (var t = 0; t <= Math.PI * 2 + 0.02; t += 0.05) {
+      var rr2 = window.ringRadius(t);
+      var px = wx(Math.cos(t) * rr2), pz = wz(Math.sin(t) * rr2);
+      if (t === 0) g.moveTo(px, pz); else g.lineTo(px, pz);
+    }
+    g.stroke();
+    g.strokeStyle = 'rgba(138,107,72,.9)'; g.lineWidth = 1.6; g.stroke();
+    window.DISTRICTS.forEach(function (dd) {
+      g.strokeStyle = 'rgba(232,220,192,.72)'; g.lineWidth = 2.6;
+      g.beginPath();
+      g.moveTo(wx(dd.ux * 220), wz(dd.uz * 220));
+      g.lineTo(wx(dd.x), wz(dd.z));
+      g.stroke();
+      g.strokeStyle = 'rgba(138,107,72,.85)'; g.lineWidth = 1.2; g.stroke();
+    });
+  }
+  /* authored paths */
+  if (window.WORLD_DESIGN) {
+    window.WORLD_DESIGN.paths.forEach(function (p) {
+      g.strokeStyle = p.kind === 'road' ? '#e8dcc0' : 'rgba(206,174,122,.85)';
+      g.lineWidth = p.kind === 'road' ? 2.8 : 1.5;
+      g.beginPath();
+      p.pts.forEach(function (pt, i) {
+        if (i === 0) g.moveTo(wx(pt[0]), wz(pt[1]));
+        else g.lineTo(wx(pt[0]), wz(pt[1]));
+      });
+      g.stroke();
+    });
+  }
+  /* clickable fast-travel spots */
+  __worldMapSpots = [];
+  function markSpot(label, x, z, color, travelKey, radius, ldx, ldy) {
+    var sx = wx(x), sz = wz(z);
+    g.fillStyle = color;
+    g.strokeStyle = 'rgba(20,14,8,.92)'; g.lineWidth = 1.8;
+    g.beginPath(); g.arc(sx, sz, radius || 7, 0, 7); g.fill(); g.stroke();
+    var lx = sx + (ldx || 0), ly = sz + (ldy !== undefined ? ldy : -((radius || 7) + 9));
+    if (ldx || (ldy !== undefined && Math.abs(ldy) > 20)) {
+      g.strokeStyle = 'rgba(255,246,223,.55)'; g.lineWidth = 1.1;
+      g.beginPath(); g.moveTo(sx, sz); g.lineTo(lx, ly); g.stroke();
+    }
+    g.font = 'bold 12px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    var tw = g.measureText(label).width;
+    g.fillStyle = 'rgba(14,12,8,.76)';
+    g.beginPath();
+    if (g.roundRect) g.roundRect(lx - tw / 2 - 5, ly - 8.5, tw + 10, 17, 4);
+    else g.rect(lx - tw / 2 - 5, ly - 8.5, tw + 10, 17);
+    g.fill();
+    g.fillStyle = '#fff6df';
+    g.fillText(label, lx, ly);
+    g.textBaseline = 'alphabetic';
+    if (travelKey) __worldMapSpots.push({ label: label, x: x, z: z, sx: sx, sz: sz, key: travelKey });
+  }
+  markSpot('Spawn Camp', 0, 58, '#ffd75e', 'spawn', 7, 0, 34);
+  markSpot('Dustfall', -40, -14, '#e6b86a', 'dustfall', 7, -4, -34);
+  markSpot('Neon City', 149, 101, '#ff77cf', 'neon-city', 7, 68, 12);
+  markSpot('Boss Arena', -132, -2, '#62ff95', null, 6, -68, -2);
+  if (window.DISTRICTS) window.DISTRICTS.forEach(function (dd) {
+    var col = dd.type === 'city' ? '#ff77cf' :
+      dd.type === 'forest' ? '#58c96c' :
+      dd.type === 'pine' ? '#3d8f58' :
+      dd.type === 'snow' ? '#e8f3ff' :
+      dd.type === 'desert' ? '#f0c66c' :
+      dd.type === 'mesa' ? '#d97652' :
+      dd.type === 'lake' ? '#5cc4e8' : '#ffd75e';
+    markSpot(dd.name, dd.x, dd.z, col, 'district:' + dd.name, 7.5, 0, -18);
+  });
+  /* gold nuggets */
+  g.fillStyle = '#ffd75e'; g.strokeStyle = '#7a5410'; g.lineWidth = 1.2;
+  if (typeof nuggets !== 'undefined') nuggets.forEach(function (n) {
+    if (n.taken) return;
+    g.beginPath(); g.arc(wx(n.x), wz(n.z), 4.2, 0, 7); g.fill(); g.stroke();
+  });
+  /* player arrow */
+  if (typeof P !== 'undefined') {
+    var px = wx(P.pos.x), pz = wz(P.pos.z);
+    var heading = Math.atan2(-Math.sin(camYaw), Math.cos(camYaw));
+    g.save(); g.translate(px, pz); g.rotate(heading);
+    g.fillStyle = '#ffffff'; g.strokeStyle = '#7a5410'; g.lineWidth = 1.8;
+    g.beginPath(); g.moveTo(0, -11); g.lineTo(7, 8); g.lineTo(0, 4);
+    g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke(); g.restore();
+  }
+  g.fillStyle = '#f3e9d2'; g.font = 'bold 20px Georgia'; g.textAlign = 'center';
+  g.fillText('N', C, 28);
+}
+window.toggleWorldMap = function (force) {
+  var el = document.getElementById('worldMapOverlay');
+  if (!el) return;
+  var open = typeof force === 'boolean' ? force : !el.classList.contains('open');
+  el.classList.toggle('open', open);
+  if (open) {
+    if (typeof started !== 'undefined' && !started && typeof startGame === 'function') startGame();
+    scheduleMinimapBase();
+    drawWorldMap();
+  }
+};
+window.closeWorldMap = function () { window.toggleWorldMap(false); };
+(function bindWorldMapUI() {
+  var ov = document.getElementById('worldMapOverlay');
+  var cv = document.getElementById('worldMapCanvas');
+  var cls = document.getElementById('worldMapClose');
+  var mm = document.getElementById('minimap');
+  if (mm) {
+    mm.style.pointerEvents = 'auto';
+    mm.style.cursor = 'pointer';
+    mm.title = 'Open World Map';
+    mm.addEventListener('click', function (e) { e.stopPropagation(); window.toggleWorldMap(true); });
+  }
+  if (cls) cls.addEventListener('click', function () { window.toggleWorldMap(false); });
+  if (ov) ov.addEventListener('click', function (e) { if (e.target === ov) window.toggleWorldMap(false); });
+  if (cv) cv.addEventListener('click', function (e) {
+    var r = cv.getBoundingClientRect();
+    var sx = (e.clientX - r.left) * (cv.width / r.width);
+    var sy = (e.clientY - r.top) * (cv.height / r.height);
+    var best = null, bd = 42;
+    for (var i = 0; i < __worldMapSpots.length; i++) {
+      var sp = __worldMapSpots[i];
+      var d = Math.hypot(sp.sx - sx, sp.sz - sy);
+      if (d < bd) { bd = d; best = sp; }
+    }
+    if (!best) return;
+    if (typeof fastTravelTo === 'function' && best.key.indexOf('district:') !== 0) {
+      fastTravelTo(best.key);
+    } else if (typeof P !== 'undefined') {
+      if (typeof riding !== 'undefined' && riding) { horseState.x = best.x; horseState.z = best.z; }
+      var tx = best.x, tz = best.z;
+      if (best.key.indexOf('district:') === 0 && window.DISTRICTS) {
+        var dd = window.DISTRICTS.find(function (q) { return 'district:' + q.name === best.key; });
+        if (dd) { tx = dd.x - dd.ux * (dd.padR * 0.45); tz = dd.z - dd.uz * (dd.padR * 0.45); }
+      }
+      P.pos.set(tx, groundAt(tx, tz) + 0.2, tz);
+      P.vel.set(0, 0, 0);
+      if (typeof toast === 'function') toast(best.label, 'Fast travel complete');
+    }
+    window.toggleWorldMap(false);
+  });
+})();

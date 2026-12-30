@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>AETHERIA — Twin Worlds</title>
-<link rel="stylesheet" href="assets/css/game.css?v=20261230m">
+<link rel="stylesheet" href="assets/css/game.css?v=20261230q">
 </head>
 <body class="prestart">
 <div id="game"></div>
@@ -54,12 +54,21 @@
 <button class="hud btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="toolbar">☰</button>
 <div class="hud" id="toolbar">
   <button class="btn" id="walkBtn" type="button">▶ Walk</button>
+  <button class="btn" id="mapBtn" type="button">🗺 World Map</button>
   <button class="btn" id="switchBtn" type="button">Switch character (V)</button>
   <select id="fastTravel" aria-label="Fast travel">
     <option value="">Fast travel…</option>
     <option value="spawn">Fast travel: Spawn Camp</option>
     <option value="dustfall">Fast travel: Dustfall Town</option>
     <option value="neon-city">Fast travel: Neon City</option>
+  </select>
+  <select id="forestMood" aria-label="Forest mood">
+    <option value="default" selected>Forest: Natural</option>
+    <option value="bluebell">Forest: Bluebell Wood</option>
+    <option value="ancient">Forest: Ancient Oak Wood</option>
+    <option value="autumn">Forest: Autumn Wood</option>
+    <option value="mountain">Forest: Mountain Trail</option>
+    <option value="winter">Forest: Winter Pine</option>
   </select>
   <button class="btn" id="lookBtn" type="button">Look right ⟳</button>
   <button class="btn" id="camBtn" type="button">Camera: 3rd person</button>
@@ -114,10 +123,26 @@
 <div id="nearMiss"><div class="big"></div><div class="small"></div></div>
 <div class="hud" id="joy"><div id="joyKnob"></div></div>
 <div class="hud" id="controls">
-  <button class="btn" id="runBtn" type="button">RUN</button>
-  <button class="btn" id="jumpBtn" type="button">JUMP</button>
-  <button class="btn" id="actBtn" type="button">RIDE /<br>USE</button>
-  <button class="btn" id="resetBtn" type="button">RESET</button>
+  <button class="btn ctrl-sm" id="emoteBtn" type="button">EMOTE</button>
+  <button class="btn ctrl-sm" id="swordBtn" type="button">SWORD</button>
+  <button class="btn ctrl-sm" id="blockBtn" type="button">BLOCK</button>
+  <button class="btn ctrl-sm" id="dodgeBtn" type="button">DODGE</button>
+  <button class="btn ctrl-sm" id="runBtn" type="button">RUN</button>
+  <button class="btn ctrl-sm" id="resetBtn" type="button">RESET</button>
+  <button class="btn ctrl-md" id="actBtn" type="button">RIDE /<br>USE</button>
+  <button class="btn ctrl-lg" id="attackBtn" type="button">ATK</button>
+  <button class="btn ctrl-md" id="jumpBtn" type="button">JUMP</button>
+</div>
+
+<div id="worldMapOverlay" role="dialog" aria-label="Aetheria World Map">
+  <div id="worldMapCard">
+    <div id="worldMapHead">
+      <span>AETHERIA — Twin Worlds Map (2.56 km)</span>
+      <button class="btn" id="worldMapClose" type="button">✕ Close</button>
+    </div>
+    <canvas id="worldMapCanvas" width="760" height="760"></canvas>
+    <div id="worldMapHint">Tap any town or district marker to fast travel</div>
+  </div>
 </div>
 
 <div id="start">
@@ -138,7 +163,7 @@
       <button id="loadErrorCopy" type="button">Copy details</button>
     </details>
     <p class="startHint hintDesktop"><b>W A S D</b> move &nbsp;·&nbsp; <b>E</b> ride / use &nbsp;·&nbsp; <b>Shift</b> sprint &nbsp;·&nbsp; <b>Space</b> jump</p>
-    <p class="startHint hintTouch">Joystick to move &nbsp;·&nbsp; drag to look around</p>
+    <p class="startHint hintTouch">Joystick to move &nbsp;·&nbsp; drag right side to look &nbsp;·&nbsp; tap minimap for world map</p>
     <details id="advancedControls">
       <summary>More controls</summary>
       <p><b>V</b> switch Wade / Nova · <b>1 / 2 / 3</b> Open World / Car / Sky · <b>F</b> sword · <b>Click</b> attack · <b>B</b> block · <b>Q</b> dodge · <b>Tab</b> lock-on · <b>C</b> camera · <b>H</b> minimal HUD · <b>M</b> mute</p>
@@ -152,6 +177,6 @@
   <button class="btn" id="againBtn" type="button" style="font-size:15px;padding:12px 24px">Ride again</button>
 </div></div>
 
-<script src="assets/js/loader.js?v=20261230m"></script>
+<script src="assets/js/loader.js?v=20261230q"></script>
 </body>
 </html>

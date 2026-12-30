@@ -16,21 +16,21 @@
   /* Asset version: defeats stale browser cache (an old cached
      module/model set is how a player can end up staring at the
      old procedural hero after an update). Bump on model changes. */
-  var V = '?v=20261230n';
+  var V = '?v=20261230q';
   window.AETHERIA_ASSET_V = V;
   /* Device class before first paint: laptop (fine pointer + hover)
      gets keyboard/mouse HUD only — no phone joystick/buttons.
-     Touch-primary devices keep the touch controls. A touchscreen
-     laptop still counts as desktop: its primary pointer is fine. */
+     Touch-primary devices and the Android APK always get dual-thumb
+     touch controls. */
   function deviceClass() {
+    var isApk = !!window.__AETHERIA_ANDROID || /AetheriaAPK/i.test(navigator.userAgent || '');
     var fine = matchMedia('(pointer:fine)').matches;
     var hover = matchMedia('(hover:hover)').matches;
     var coarse = matchMedia('(pointer:coarse)').matches;
-    /* Capability, not width: a narrow laptop window is still a
-       laptop; a wide touch tablet is still touch-primary. */
-    var desktop = fine && hover;
+    var desktop = !isApk && fine && hover;
     document.body.classList.toggle('is-desktop', desktop);
-    document.body.classList.toggle('is-touch', !desktop && coarse);
+    document.body.classList.toggle('is-touch', isApk || (!desktop && coarse));
+    document.body.classList.toggle('is-apk', isApk);
     return desktop;
   }
   window.AETHERIA_IS_DESKTOP = deviceClass();

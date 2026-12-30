@@ -94,12 +94,14 @@ function pathDist(x,z){var m=1e9;for(var i=0;i<PATH.length-1;i++)m=Math.min(m,di
    touchscreen laptop qualifies; a phone/tablet does not). The
    loader already set body.is-desktop / body.is-touch before first
    paint so phone buttons never flash on a laptop. */
-var IS_DESKTOP=!!(window.matchMedia&&matchMedia('(pointer:fine)').matches&&
+var IS_APK=!!window.__AETHERIA_ANDROID||/AetheriaAPK/i.test(navigator.userAgent||'');
+var IS_DESKTOP=!IS_APK&&!!(window.matchMedia&&matchMedia('(pointer:fine)').matches&&
   matchMedia('(hover:hover)').matches);
-var IS_PHONE=!IS_DESKTOP&&!!(window.matchMedia&&
-  matchMedia('(pointer:coarse)').matches);
+var IS_PHONE=IS_APK||(!IS_DESKTOP&&!!(window.matchMedia&&
+  matchMedia('(pointer:coarse)').matches));
 document.body.classList.toggle('is-desktop',IS_DESKTOP);
 document.body.classList.toggle('is-touch',IS_PHONE);
+document.body.classList.toggle('is-apk',IS_APK);
 window.AETHERIA_IS_DESKTOP=IS_DESKTOP;
 var container=document.getElementById('game');
 var renderer;

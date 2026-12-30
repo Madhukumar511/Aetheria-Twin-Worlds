@@ -423,10 +423,11 @@ function physics(dt){
   }
   if(P.grounded&&!riding){
     var curSp2=Math.hypot(P.vel.x,P.vel.z);
+    if(keys.__joySprint&&speed>0.5&&P.stamina>6)speed=Math.max(speed,6.7);
     var dvx=wishX*speed-P.vel.x,dvz=wishZ*speed-P.vel.z;
     var dvLen=Math.hypot(dvx,dvz);
-    var maxAccel=mag>0.1?lerp(10.5,5.2,sstep(0,7.6,curSp2)):12.5;
-    if(P.inWater)maxAccel*=0.55;
+    var maxAccel=mag>0.1?lerp(12.0,6.2,sstep(0,7.6,curSp2)):14.5;
+    if(P.inWater)maxAccel*=0.58;
     var dvMax=maxAccel*dt;
     if(dvLen>dvMax){dvx*=dvMax/dvLen;dvz*=dvMax/dvLen;}
     P.vel.x+=dvx;P.vel.z+=dvz;

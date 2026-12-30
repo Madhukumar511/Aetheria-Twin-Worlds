@@ -13,6 +13,11 @@ fab-downloads/
 .space-build/
 audits/
 *.zip
+*.apk
+*.aab
+*.jks
+*.keystore
+android/build/
 
 # OS / editor noise
 .DS_Store

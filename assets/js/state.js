@@ -421,31 +421,47 @@ document.addEventListener('mousemove',function(e){
   }
 });
 
-/* joystick */
+/* dual-thumb virtual joystick with sprint-lock indicator */
 (function joystick(){
   var joy=$('joy'),knob=$('joyKnob'),active=null;
-  function setKnob(dx,dy){knob.style.transform='translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))';}
+  function setKnob(dx,dy,sprint){
+    knob.style.transform='translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))';
+    knob.classList.toggle('sprint',!!sprint);
+  }
   joy.addEventListener('pointerdown',function(e){
+    e.stopPropagation();
     if(!started)startGame();
-    active=e.pointerId;joy.setPointerCapture(active);move(e);
+    if(active!==null)return;
+    active=e.pointerId;
+    try{joy.setPointerCapture(active);}catch(err){}
+    move(e);
   });
   function move(e){
-    if(active===null)return;
+    if(active===null||e.pointerId!==active)return;
     var r=joy.getBoundingClientRect();
     var dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
     var len=Math.hypot(dx,dy),max=r.width/2-8;
     if(len>max){dx*=max/len;dy*=max/len;}
-    setKnob(dx,dy);
+    var mag=len/Math.max(1,max);
+    var autoSprint=mag>0.92&&(-dy/Math.max(1,len))>0.55;
+    setKnob(dx,dy,autoSprint||runToggle);
     joyVec.x=dx/max;joyVec.y=-dy/max;
+    keys.__joySprint=autoSprint;
   }
   joy.addEventListener('pointermove',move);
   ['pointerup','pointercancel'].forEach(function(ev){
-    joy.addEventListener(ev,function(){active=null;joyVec.x=0;joyVec.y=0;setKnob(0,0);});
+    joy.addEventListener(ev,function(e){
+      if(e.pointerId!==active)return;
+      active=null;joyVec.x=0;joyVec.y=0;keys.__joySprint=false;setKnob(0,0,false);
+    });
   });
 })();
 function holdButton(id,on,off){
-  var el=$(id);
-  el.addEventListener('pointerdown',function(e){e.preventDefault();if(!started)startGame();on();});
+  var el=$(id);if(!el)return;
+  el.addEventListener('pointerdown',function(e){
+    e.preventDefault();e.stopPropagation();
+    if(!started)startGame();on();
+  });
   ['pointerup','pointerleave','pointercancel'].forEach(function(ev){
     el.addEventListener(ev,function(){if(off)off();});
   });
@@ -457,6 +473,42 @@ holdButton('runBtn',function(){
 });
 holdButton('actBtn',function(){if(skydiving)jumpQueued=true;else talk();});
 holdButton('resetBtn',function(){resetGame(true);toast('Aetheria','A fresh ride begins');});
+holdButton('swordBtn',function(){
+  if(riding||driving)return;
+  combat.drawn=!combat.drawn;
+  $('swordBtn').classList.toggle('on',combat.drawn);
+  if(typeof animPlay==='function')
+    animPlay(combat.drawn?'combat-draw':'combat-sheath',0.9);
+  toast(combat.drawn?'Sword drawn':'Sword sheathed','');
+  tone(combat.drawn?1180:620,0.16,0.04,'sine');
+});
+holdButton('attackBtn',function(){
+  if(riding||driving||skydiving)return;
+  if(!combat.drawn){
+    combat.drawn=true;
+    if($('swordBtn'))$('swordBtn').classList.add('on');
+    if(typeof animPlay==='function')animPlay('combat-draw',0.9);
+  }
+  startAttack(P.grounded?'light':'air');
+});
+holdButton('dodgeBtn',function(){if(!riding&&!driving)startDodge();});
+holdButton('blockBtn',function(){
+  if(!combat.drawn)return;
+  combat.blocking=true;combat.parryWindow=0.24;
+  $('blockBtn').classList.add('on');
+},function(){
+  combat.blocking=false;
+  if($('blockBtn'))$('blockBtn').classList.remove('on');
+});
+holdButton('emoteBtn',function(){
+  if(typeof animEmote==='function')animEmote(1);
+});
+if($('mapBtn'))$('mapBtn').addEventListener('click',function(){
+  if(typeof window.toggleWorldMap==='function')window.toggleWorldMap(true);
+});
+if($('forestMood'))$('forestMood').addEventListener('change',function(e){
+  if(typeof window.setForestMood==='function')window.setForestMood(e.target.value);
+});
 $('walkBtn').addEventListener('click',function(){
   if(!started)startGame();
   autoWalk=!autoWalk;
