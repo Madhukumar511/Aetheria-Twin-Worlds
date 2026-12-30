@@ -478,19 +478,24 @@ var DEFORM_BOSS=[
 
 function attachDeform(mesh,kind,uniforms){
   var body=kind==='wade'?DEFORM_WADE:kind==='horse'?DEFORM_HORSE:DEFORM_BOSS;
-  function inject(shader){
+  function inject(shader,isDepth){
     Object.keys(uniforms).forEach(function(k){shader.uniforms[k]=uniforms[k];});
-    shader.vertexShader=DEFORM_COMMON+'\n'+body+'\n'+shader.vertexShader
-      .replace('#include <beginnormal_vertex>',
+    var vs=shader.vertexShader;
+    if(!isDepth){
+      vs=vs.replace('#include <beginnormal_vertex>',
         '#include <beginnormal_vertex>\nvec3 deformedPos=deformPos(position,objectNormal);')
-      .replace('#include <begin_vertex>',
-        'vec3 transformed=deformedPos;');
+        .replace('#include <begin_vertex>','vec3 transformed=deformedPos;');
+    }else{
+      vs=vs.replace('#include <begin_vertex>',
+        'vec3 _defN=vec3(0.0,1.0,0.0);\nvec3 transformed=deformPos(position,_defN);');
+    }
+    shader.vertexShader=DEFORM_COMMON+'\n'+body+'\n'+vs;
   }
-  mesh.material.onBeforeCompile=inject;
+  mesh.material.onBeforeCompile=function(sh){inject(sh,false);};
   mesh.material.customProgramCacheKey=function(){return 'deform-'+kind;};
   /* shadow depth pass deforms identically — shadows stay glued */
   var depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
-  depth.onBeforeCompile=inject;
+  depth.onBeforeCompile=function(sh){inject(sh,true);};
   depth.customProgramCacheKey=function(){return 'deform-depth-'+kind;};
   mesh.customDepthMaterial=depth;
   mesh.frustumCulled=false;

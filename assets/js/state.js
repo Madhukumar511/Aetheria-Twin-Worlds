@@ -677,7 +677,7 @@ function applyQuality(q){
   var bb=$('blurBtn');
   if(bb)bb.textContent='Motion blur: '+(motionBlurOn?'on':'off');
   window.__qualityPreset=q;
-  onResize();
+  if(typeof onResize==='function')onResize();
 }
 $('quality').addEventListener('change',function(e){applyQuality(e.target.value);});
 if(!SOFTWARE_GL){

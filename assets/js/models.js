@@ -717,16 +717,16 @@ function releaseHeroGate(){
          Play, competing with hero-water seeding. Non-essential
          models (Nova/car/trees/buildings) wait for a quieter
          window there; real GPUs stream right after Play. */
-      var until=Date.now()+(SOFTWARE_GL?120000:18000);
+      var until=Date.now()+(SOFTWARE_GL?120000:12000);
       var startedAt=0;
       while(Date.now()<until){
         if(typeof started!=='undefined'&&started){
           if(!startedAt)startedAt=Date.now();
-          if(IS_DESKTOP||(!SOFTWARE_GL&&Date.now()-startedAt>3200)||Date.now()-startedAt>25000)return;
+          if(IS_DESKTOP||(!SOFTWARE_GL&&Date.now()-startedAt>900)||Date.now()-startedAt>25000)return;
         }
         if(window.__readyAt&&Date.now()-window.__readyAt>
-           (SOFTWARE_GL?60000:(IS_DESKTOP?2000:7500)))return;
-        await new Promise(function(r){setTimeout(r,200);});
+           (SOFTWARE_GL?60000:(IS_DESKTOP?1200:3000)))return;
+        await new Promise(function(r){setTimeout(r,150);});
       }
     })();
     function swapNova(glb){
@@ -750,26 +750,33 @@ function releaseHeroGate(){
       })();
     }
     M['supercar-gt']=await loadGLB('assets/models/supercar-gt.glb');
-    M.supercar=M['supercar-gt']||await loadGLB('assets/models/supercar.glb');
+    M['supercar-coupe']=await loadGLB('assets/models/supercar.glb');
+    M.supercar=M['supercar-gt']||M['supercar-coupe'];
     window.__gtCar=!!M['supercar-gt'];
     await nextFrame();
     /* --- swap supercar body, keep lights/cones/reflection --- */
     if(M.supercar){
       prepModel(M.supercar,1.5);
-      /* hide the WHOLE procedural car, wheel pivot groups
-         included: hiding only direct meshes left 4 articulated
-         wheel groups (~44 meshes) rendering inside the GT body.
-         Lights, cones, flames, glow and streak stay live. */
+      if(M['supercar-coupe'])prepModel(M['supercar-coupe'],1.5);
+      /* hide the WHOLE procedural car, wheel pivot groups included */
       carGroup.children.slice().forEach(function(ch){
         if(carLightCones.indexOf(ch)>=0||carFlames.indexOf(ch)>=0||
            ch.name==='carStreak'||ch.name==='carTailGlow'||
-           (ch.name&&ch.name.indexOf('veh-')===0)||
            ch.isLight||ch===carHeadlight.target)return;
         ch.visible=false;
       });
       window.__gtCarModel=M.supercar;
-      if(window.__activeVehicle&&window.__activeVehicle!=='gt')M.supercar.visible=false;
       carGroup.add(M.supercar);
+      if(M['supercar-coupe']&&M['supercar-coupe']!==M.supercar){
+        M['supercar-coupe'].visible=false;
+        window.__coupeCarModel=M['supercar-coupe'];
+        carGroup.add(M['supercar-coupe']);
+      }
+      if(typeof window.__spawnRealParkedFleet==='function'){
+        window.__spawnRealParkedFleet(M['supercar-gt']||M.supercar,M['supercar-coupe']);
+      }
+      if(typeof window.setActiveVehicle==='function')
+        window.setActiveVehicle(window.__activeVehicle||'gt',false);
       /* GT GLB: 62 prims in articulated pivots. mergeStaticGroup
          never merged it (root prims < its 25-mesh threshold,
          pivots excluded by name) so every prim drew separately.

@@ -496,7 +496,9 @@
     .wwSlot .ico{font-size:15px}
     .wwSlot b{font-size:8px;margin-top:2px}
     .wwSlot small{font-size:7.5px}
-    #toast{top:18%;bottom:auto}
-    #toast .big{font-size:16px;letter-spacing:.12em}
-    #toast .small{font-size:9.5px}
+    #toast{top:12%;bottom:auto}
+    #toast .big{font-size:15px;letter-spacing:.12em}
+    #toast .small{font-size:9px}
+    #subtitle{top:auto;bottom:92px;padding:6px 14px;font-size:11px;max-width:60vw}
+    #subtitleName{font-size:9px}
   }

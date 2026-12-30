@@ -121,7 +121,7 @@ renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.autoUpdate=false;
 renderer.shadowMap.needsUpdate=true;
-renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.type=THREE.PCFShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=0.98;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -174,7 +174,7 @@ function buildProceduralHDRI(){
   var sx=0.55,sy=0.46,sz=0.35,sl=Math.hypot(sx,sy,sz);
   sx/=sl;sy/=sl;sz/=sl;
   for(var y=0;y<h;y++){
-    var v=1-y/(h-1); /* 1 zenith, 0 nadir */
+    var v=1-y/(h-1);
     var theta=(1-v)*Math.PI;
     var sinT=Math.sin(theta),cosT=Math.cos(theta);
     for(var x=0;x<w;x++){
@@ -185,19 +185,14 @@ function buildProceduralHDRI(){
         var hz=Math.pow(1-dy,2.8);
         var cl=Math.sin(phi*5+dy*18)*0.5+Math.sin(phi*11-dy*27)*0.3+Math.cos(phi*7+dy*9)*0.2;
         var cloudMask=sstep(0.18,0.68,cl)*sstep(0.06,0.24,dy)*sstep(0.88,0.45,dy)*0.55;
-        /* crisp alpine blue zenith -> pale sunlit cyan-gold horizon */
-        r=lerp(72,218,hz);
-        g=lerp(136,226,hz);
-        b=lerp(220,214,hz);
+        r=lerp(72,218,hz);g=lerp(136,226,hz);b=lerp(220,214,hz);
         r=lerp(r,252,cloudMask);g=lerp(g,248,cloudMask);b=lerp(b,240,cloudMask);
         var dot=Math.max(0,dx*sx+dy*sy+dz*sz);
-        var halo=Math.pow(dot,14)*0.65+Math.pow(dot,220)*2.4;
+        var halo=Math.pow(dot,14)*0.65+Math.pow(dot,220)*1.8;
         r+=halo*255;g+=halo*232;b+=halo*192;
       }else{
         var gr=clamp(-dy,0,1);
-        r=lerp(168,78,gr);
-        g=lerp(160,68,gr);
-        b=lerp(136,52,gr);
+        r=lerp(168,78,gr);g=lerp(160,68,gr);b=lerp(136,52,gr);
       }
       var idx=(y*w+x)*4;
       data[idx]=Math.min(255,Math.max(0,r));
@@ -217,11 +212,11 @@ try{
   var pmrem=new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
   var hdriTex=buildProceduralHDRI();
-  scene.environment=pmrem.fromEquirectangular(hdriTex).texture;
+  window.__hdriRT=pmrem.fromEquirectangular(hdriTex);
+  scene.environment=window.__hdriRT.texture;
   window.__hdriEnvTex=scene.environment;
-  if('environmentIntensity' in scene)scene.environmentIntensity=0.38;
+  if('environmentIntensity' in scene)scene.environmentIntensity=0.35;
   hdriTex.dispose();
-  pmrem.dispose();
 }catch(e){}
 
 /* sky + sun + lights */
