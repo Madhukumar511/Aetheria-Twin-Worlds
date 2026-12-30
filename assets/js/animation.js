@@ -1708,10 +1708,12 @@ function registerStreamable(child){
   window.__streamablesPending=queue.length;
   var t0=performance.now();
   (function slice(){
-    var budgetEnd=performance.now()+(started?8:14);
+    var budgetEnd=performance.now()+(started?20:36);
+    var processed=0;
     while(queue.length){
       registerStreamable(queue.shift());
-      if(performance.now()>budgetEnd)break;
+      processed++;
+      if(processed>=8&&performance.now()>budgetEnd)break;
     }
     window.__streamablesPending=queue.length;
     if(queue.length){setTimeout(slice,0);return;}

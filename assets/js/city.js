@@ -25,7 +25,7 @@ scene.add(cityChar.root);
      culled at title. Centre is the city, radius its plateau. */
   g.userData.streamCenter=new THREE.Vector3(CX,0,CZ);
   g.userData.streamRadius=72;
-  g.userData.streamDist=230;
+  g.userData.streamDist=IS_DESKTOP?230:135;
   /* facade textures with lit windows */
   function facadeMats(tint,repX,repY){
     var day=canvasTex(256,512,function(gg,w,h){
@@ -266,6 +266,9 @@ scene.add(cityChar.root);
     while(n){if(n.userData&&n.userData.noMerge)return true;n=n.parent;}
     return false;
   });
+  if(!IS_DESKTOP){
+    g.traverse(function(o){if(o.isMesh)o.castShadow=false;});
+  }
   surrealUpdaters.push(function(dt,t){
     beacons.forEach(function(b,i){
       b.material.emissiveIntensity=(Math.sin(t*2.4+i*1.8)>0.4)?2.6:0.15;

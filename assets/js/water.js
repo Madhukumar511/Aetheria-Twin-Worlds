@@ -159,7 +159,7 @@ function updateWaterReflection(){
     camera.position.y>-0.05&&nearWater;
   if(!on){waterUniforms.uReflectOn.value=0;return;}
   waterRefl.frame++;
-  var every=IS_DESKTOP?(waterFX.reflEvery||2):4;
+  var every=IS_DESKTOP?(waterFX.reflEvery||2):8;
   if(waterRefl.frame%every!==0)return;
   var R=waterRefl,vc=R.vcam;
   camera.updateMatrixWorld();

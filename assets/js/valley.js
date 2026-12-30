@@ -496,10 +496,11 @@ var herd=[];
   var coats=[['#4a3220',0x170d06],['#8a5a34',0x2c1a0c],['#c8b096',0x6b543a],
     ['#33302e',0x0e0c0a],['#a06a42',0x3a2412]];
   coats.slice(0,3).forEach(function(cc,i){
-    var h=buildHorse(cc[0],cc[1],{tack:false,simple:true,socks:i===2});
+    var h=buildLightHorse(cc[0],cc[1],{socks:i===2});
     var x=70+i*6.5,z=34+(i%3)*7;
     h.g.position.set(x,heightAt(x,z),z);
     if(i===2)h.g.scale.setScalar(0.6);
+    h.g.userData.streamLive=true;h.g.userData.streamDist=IS_DESKTOP?105:70;
     scene.add(h.g);
     var col={x:x,z:z,r:1.0};colliders.push(col);
     herd.push({h:h,x:x,z:z,tx:x,tz:z,ry:rr(0,6.28),phase:rr(0,9),
@@ -552,9 +553,9 @@ var herd=[];
     var g=new THREE.Group();
     var fur=std({color:[0x9a8468,0xb59a7d,0x7d6a54][i%3],roughness:0.95});
     var bd=new THREE.Mesh(new THREE.SphereGeometry(0.17,13,10),fur);
-    bd.scale.set(0.85,0.8,1.25);bd.position.y=0.16;bd.castShadow=true;g.add(bd);
+    bd.scale.set(0.85,0.8,1.25);bd.position.y=0.16;bd.castShadow=IS_DESKTOP;g.add(bd);
     var hd=new THREE.Mesh(new THREE.SphereGeometry(0.11,12,10),fur);
-    hd.position.set(0,0.27,0.19);hd.castShadow=true;g.add(hd);
+    hd.position.set(0,0.27,0.19);hd.castShadow=IS_DESKTOP;g.add(hd);
     [-1,1].forEach(function(sd){
       var ear=new THREE.Mesh(new THREE.CapsuleGeometry(0.03,0.17,4,8),fur);
       ear.position.set(sd*0.05,0.47,0.15);ear.rotation.z=sd*-0.16;g.add(ear);

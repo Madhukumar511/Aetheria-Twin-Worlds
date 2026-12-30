@@ -242,7 +242,7 @@ function buildHorse(color,mane,opts){
       rein.castShadow=true;bodyG.add(rein);
     });
   }
-  g.traverse(function(o){if(o.isMesh)o.castShadow=true;});
+  g.traverse(function(o){if(o.isMesh)o.castShadow=IS_DESKTOP;});
   return{g:g,body:bodyG,neck:neckG,head:headG,tail:tail,legs:legs,
     ears:ears,maneStrands:maneStrands,tailStrands:tailStrands};
 }
@@ -259,14 +259,111 @@ scene.add(horse.g);
 var horseCollider={x:horseState.x,z:horseState.z,r:1.05};
 colliders.push(horseCollider);
 
+/* Lightweight articulated horse for wild herds (valley.js): ~14 draws
+   with merged body vs 67 unmerged shadow-casting meshes per horse. */
+function buildLightHorse(color,mane,opts){
+  opts=opts||{};
+  var g=new THREE.Group();
+  var bodyG=new THREE.Group();g.add(bodyG);
+  var coatM=std({color:color,roughness:0.68,metalness:0.04});
+  var maneM=std({color:mane||0x1f1207,roughness:0.86});
+  var darkM=std({color:0x1b1511,roughness:0.82});
+  var sockM=opts.socks?std({color:0xe8dfd0,roughness:0.82}):coatM;
+  var barrel=new THREE.Mesh(new THREE.CapsuleGeometry(0.46,1.18,5,10),coatM);
+  barrel.rotation.x=Math.PI/2;barrel.position.set(0,1.42,0);bodyG.add(barrel);
+  var chest=new THREE.Mesh(new THREE.SphereGeometry(0.44,10,8),coatM);
+  chest.position.set(0,1.44,0.58);bodyG.add(chest);
+  var rump=new THREE.Mesh(new THREE.SphereGeometry(0.46,10,8),coatM);
+  rump.position.set(0,1.46,-0.58);bodyG.add(rump);
+  var neckG=new THREE.Group();neckG.position.set(0,1.62,0.62);bodyG.add(neckG);
+  var neck=new THREE.Mesh(new THREE.CapsuleGeometry(0.22,0.62,4,8),coatM);
+  neck.position.set(0,0.34,0.16);neck.rotation.x=0.46;neckG.add(neck);
+  var maneRidge=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.62,0.14),maneM);
+  maneRidge.position.set(0,0.44,0.02);maneRidge.rotation.x=0.46;neckG.add(maneRidge);
+  var headG=new THREE.Group();headG.position.set(0,0.68,0.36);neckG.add(headG);
+  var head=new THREE.Mesh(new THREE.CapsuleGeometry(0.14,0.34,4,8),coatM);
+  head.rotation.x=1.22;head.position.set(0,-0.06,0.16);headG.add(head);
+  var muzzle=new THREE.Mesh(new THREE.SphereGeometry(0.095,7,6),darkM);
+  muzzle.position.set(0,-0.16,0.36);headG.add(muzzle);
+  var ears=[];
+  [-1,1].forEach(function(sd){
+    var e=new THREE.Group();e.position.set(sd*0.1,0.13,-0.02);
+    var em=new THREE.Mesh(new THREE.ConeGeometry(0.045,0.18,5),coatM);
+    em.position.y=0.08;em.rotation.z=sd*-0.22;e.add(em);headG.add(e);ears.push(e);
+  });
+  var tail=new THREE.Group();tail.position.set(0,1.52,-0.88);bodyG.add(tail);
+  var tm=new THREE.Mesh(new THREE.ConeGeometry(0.11,0.68,6),maneM);
+  tm.position.set(0,-0.32,-0.08);tm.rotation.x=2.85;tail.add(tm);
+  var legs=[];
+  [[-0.24,0.52,false],[0.24,0.52,false],[-0.25,-0.56,true],[0.25,-0.56,true]].forEach(function(p,li){
+    var hip=new THREE.Group();hip.position.set(p[0],1.22,p[1]);g.add(hip);
+    var up=new THREE.Mesh(new THREE.CylinderGeometry(0.105,0.068,0.64,7),coatM);
+    up.position.y=-0.3;hip.add(up);
+    var knee=new THREE.Group();knee.position.y=-0.6;hip.add(knee);
+    var lo=new THREE.Mesh(new THREE.CylinderGeometry(0.058,0.046,0.56,6),li>=2&&opts.socks?sockM:coatM);
+    lo.position.y=-0.27;knee.add(lo);
+    var fet=new THREE.Group();fet.position.y=-0.56;knee.add(fet);
+    var hoof=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.065,0.11,6),darkM);
+    hoof.position.y=-0.04;fet.add(hoof);
+    legs.push({hip:hip,knee:knee,fet:fet,hind:p[2]});
+  });
+  g.traverse(function(o){if(o.isMesh){o.castShadow=IS_DESKTOP;o.receiveShadow=true;}});
+  if(typeof mergeStatic==='function')mergeStatic(bodyG);
+  return{g:g,body:bodyG,neck:neckG,head:headG,tail:tail,legs:legs,ears:ears,maneStrands:[],tailStrands:[]};
+}
+
 var deer=[];
+function buildLightDeer(color){
+  var g=new THREE.Group();
+  var bodyG=new THREE.Group();g.add(bodyG);
+  var coatM=std({color:color,roughness:0.78});
+  var darkM=std({color:0x4a3826,roughness:0.86});
+  var whiteM=std({color:0xf2ead9,roughness:0.8});
+  var antlerM=std({color:0xc9b18c,roughness:0.82});
+  /* sleek body, chest, rump */
+  var barrel=new THREE.Mesh(new THREE.CapsuleGeometry(0.32,0.88,4,8),coatM);
+  barrel.rotation.x=Math.PI/2;barrel.position.set(0,1.25,0);bodyG.add(barrel);
+  var neckG=new THREE.Group();neckG.position.set(0,1.45,0.52);bodyG.add(neckG);
+  var neck=new THREE.Mesh(new THREE.CapsuleGeometry(0.13,0.48,4,7),coatM);
+  neck.position.set(0,0.24,0.12);neck.rotation.x=0.45;neckG.add(neck);
+  var headG=new THREE.Group();headG.position.set(0,0.52,0.28);neckG.add(headG);
+  var head=new THREE.Mesh(new THREE.CapsuleGeometry(0.11,0.24,4,7),coatM);
+  head.rotation.x=1.25;head.position.set(0,-0.02,0.12);headG.add(head);
+  var nose=new THREE.Mesh(new THREE.SphereGeometry(0.06,6,5),darkM);
+  nose.position.set(0,-0.08,0.28);headG.add(nose);
+  var ears=[];
+  [-1,1].forEach(function(sd){
+    var e=new THREE.Group();e.position.set(sd*0.09,0.1,-0.02);
+    var em=new THREE.Mesh(new THREE.ConeGeometry(0.045,0.2,5),coatM);
+    em.position.y=0.08;em.rotation.z=sd*-0.3;e.add(em);headG.add(e);ears.push(e);
+    var ant=new THREE.Mesh(new THREE.CylinderGeometry(0.008,0.018,0.42,5),antlerM);
+    ant.position.set(sd*0.14,0.24,-0.02);ant.rotation.z=sd*-0.45;headG.add(ant);
+  });
+  var tail=new THREE.Group();tail.position.set(0,1.32,-0.62);bodyG.add(tail);
+  var tm=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.24,5),whiteM);
+  tm.position.set(0,-0.08,-0.05);tm.rotation.x=2.4;tail.add(tm);
+  var legs=[];
+  [[-0.18,0.42,false],[0.18,0.42,false],[-0.19,-0.46,true],[0.19,-0.46,true]].forEach(function(p){
+    var hip=new THREE.Group();hip.position.set(p[0],1.1,p[1]);g.add(hip);
+    var up=new THREE.Mesh(new THREE.CylinderGeometry(0.065,0.045,0.58,6),coatM);
+    up.position.y=-0.28;hip.add(up);
+    var knee=new THREE.Group();knee.position.y=-0.54;hip.add(knee);
+    var lo=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.032,0.54,6),darkM);
+    lo.position.y=-0.26;knee.add(lo);
+    var fet=new THREE.Group();fet.position.y=-0.52;knee.add(fet);
+    legs.push({hip:hip,knee:knee,fet:fet,hind:p[2]});
+  });
+  g.traverse(function(o){if(o.isMesh){o.castShadow=IS_DESKTOP;o.receiveShadow=true;}});
+  if(typeof mergeStatic==='function')mergeStatic(bodyG);
+  return{g:g,body:bodyG,neck:neckG,head:headG,tail:tail,legs:legs,ears:ears,maneStrands:[],tailStrands:[]};
+}
 (function makeDeer(){
   for(var i=0;i<3;i++){
-    var h=buildHorse('#9a7a52',0x5d4630,{tack:false,deer:true,simple:true});
-    h.g.scale.setScalar(0.62);
+    var h=buildLightDeer(0x9a7a52);
+    h.g.scale.setScalar(0.88);
     var x=rr(-90,90),z=rr(-110,40);
     if(!scatterOK(x,z,{town:44,path:6})) {x=60+i*8;z=-90+i*6;}
-    h.g.userData.streamLive=true;h.g.userData.streamDist=90;
+    h.g.userData.streamLive=true;h.g.userData.streamDist=IS_DESKTOP?95:70;
     h.g.position.set(x,heightAt(x,z),z);
     scene.add(h.g);
     deer.push({h:h,x:x,z:z,tx:x,tz:z,state:'graze',timer:rr(2,7),ry:rr(0,6.28),phase:rr(0,9)});

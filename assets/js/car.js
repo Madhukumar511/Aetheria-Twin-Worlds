@@ -222,6 +222,9 @@ var carFlames=[],carTailGlow=null,carStreak=null,carFlameLight=null;
       return false;
     });
   }
+  if(!IS_DESKTOP){
+    carGroup.traverse(function(o){if(o.isMesh)o.castShadow=false;});
+  }
 })();
 /* parking presentation: reflective show pad + ring + light poles
    where the supercar waits in the open world */

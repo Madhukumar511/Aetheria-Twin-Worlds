@@ -145,12 +145,13 @@ var DEFORM_WADE=[
  '  lp=hipP+dRotX(lp-hipP,-side*legZ); ln=dRotX(ln,-side*legZ);',
  '  p=mix(p,lp,wLeg); n=mix(n,ln,wLeg);',
  ' }',
- /* subtle coat-skirt push from thigh swing */
+ /* coat-skirt follows thigh swing cleanly so knees/pants never clip out
+    through a frozen lower coat hem */
  ' float legPhi2=side>0.0?uLegL:uLegR;',
- ' float wPanel=wBody*dSS(-0.30,-0.20,p0.y)*dSR(0.02,-0.08,p0.y)*dSS(0.02,0.08,abs(p0.z-zc));',
+ ' float wPanel=wBody*dSS(-0.34,-0.16,p0.y)*dSR(0.03,-0.08,p0.y)*dSS(0.015,0.09,abs(p0.z-zc));',
  ' vec3 hipP2=vec3(0.0,-0.02,side>0.0?0.10:-0.07);',
- ' p=mix(p,hipP2+dRotZ(p-hipP2,legPhi2*0.18),wPanel);',
- ' n=mix(n,dRotZ(n,legPhi2*0.18),wPanel);',
+ ' p=mix(p,hipP2+dRotZ(p-hipP2,legPhi2*0.42),wPanel);',
+ ' n=mix(n,dRotZ(n,legPhi2*0.42),wPanel);',
  /* arms: true LBS elbow -> shoulder on measured Wade arm pivots;
     torso & coat skirt stay locked (0.00% ribcage vertices pulled >3cm) */
  ' if(wArm>0.002){',
@@ -584,44 +585,44 @@ function updateDeform(dt){
        at sprint cadence instead of the old trailing swing), inside
        anatomical limits: hip flex 1.58 / extend -0.85, knee bend
        2.0, ankle +-0.9, abduction capped so feet stay under hips */
-    jointU(u,'uLegL',-player.legL.hip.rotation.x,-0.85,1.58,46,13,dt);
-    jointU(u,'uLegR',-player.legR.hip.rotation.x,-0.85,1.58,46,13,dt);
-    jointU(u,'uKneeL',-player.legL.knee.rotation.x,-2.0,0.12,46,16,dt);
-    jointU(u,'uKneeR',-player.legR.knee.rotation.x,-2.0,0.12,46,16,dt);
-    jointU(u,'uLegZL',-player.legL.hip.rotation.z,-0.35,0.95,40,10,dt);
-    jointU(u,'uLegZR',player.legR.hip.rotation.z,-0.35,0.95,40,10,dt);
+    jointU(u,'uLegL',-player.legL.hip.rotation.x,-0.88,1.58,62,16,dt);
+    jointU(u,'uLegR',-player.legR.hip.rotation.x,-0.88,1.58,62,16,dt);
+    jointU(u,'uKneeL',-player.legL.knee.rotation.x,-2.0,0.12,62,18,dt);
+    jointU(u,'uKneeR',-player.legR.knee.rotation.x,-2.0,0.12,62,18,dt);
+    jointU(u,'uLegZL',-player.legL.hip.rotation.z,-0.35,0.95,48,12,dt);
+    jointU(u,'uLegZR',player.legR.hip.rotation.z,-0.35,0.95,48,12,dt);
     jointU(u,'uAnkL',player.legL.ankle?-player.legL.ankle.rotation.x:0,
-      -0.9,0.9,46,16,dt);
+      -0.9,0.9,62,18,dt);
     jointU(u,'uAnkR',player.legR.ankle?-player.legR.ankle.rotation.x:0,
-      -0.9,0.9,46,16,dt);
+      -0.9,0.9,62,18,dt);
     jointU(u,'uPelvisYaw',
-      (typeof LOCO!=='undefined')?LOCO.pelvisYaw:0,-0.35,0.35,40,8,dt);
+      (typeof LOCO!=='undefined')?LOCO.pelvisYaw*1.15:0,-0.38,0.38,48,10,dt);
     /* coat cloth spring: trails speed, sways against turns and
        stride — fully independent of arm motion */
     if(deformState.coat===undefined){
       deformState.coat=0;deformState.coatV=0;
       deformState.coatSway=0;deformState.coatSwayV=0;
     }
-    var coatTarget=clamp(P.speedNow*0.013,0,0.11)
+    var coatTarget=clamp(P.speedNow*0.017,0,0.14)
       +(skydiving?0.13:0)+(riding?0.03:0)
-      +((typeof LOCO!=='undefined')?clamp(LOCO.coatPose||0,0,0.14):0)
+      +((typeof LOCO!=='undefined')?clamp(LOCO.coatPose||0,0,0.16):0)
       +Math.max(0,-P.vy)*0.006;
-    deformState.coatV+=((coatTarget-deformState.coat)*34
+    deformState.coatV+=((coatTarget-deformState.coat)*38
       -deformState.coatV*7.2)*dt;
     deformState.coat+=deformState.coatV*dt;
-    var swayTarget=clamp(-deformState.turnVel*0.028*speedN,-0.05,0.05)
-      +Math.sin(P.phase)*0.012*speedN;
-    deformState.coatSwayV+=((swayTarget-deformState.coatSway)*30
+    var swayTarget=clamp(-deformState.turnVel*0.032*speedN,-0.06,0.06)
+      +Math.sin(P.phase)*0.016*speedN;
+    deformState.coatSwayV+=((swayTarget-deformState.coatSway)*32
       -deformState.coatSwayV*6.4)*dt;
     deformState.coatSway+=deformState.coatSwayV*dt;
-    /* arms: contained fused-coat limits so hands swing cleanly
-       beside the coat without tearing the shoulder/ribcage seam */
-    jointU(u,'uArmL',-player.armL.sh.rotation.x*0.72,-0.52,0.88,30,14,dt);
-    jointU(u,'uArmR',-player.armR.sh.rotation.x*0.72,-0.52,0.88,30,14,dt);
-    jointU(u,'uElbL',-player.armL.el.rotation.x*0.78,-0.08,1.38,34,16,dt);
-    jointU(u,'uElbR',-player.armR.el.rotation.x*0.78,-0.08,1.38,34,16,dt);
-    jointU(u,'uArmZL',-player.armL.sh.rotation.z*0.55,-0.18,0.42,30,10,dt);
-    jointU(u,'uArmZR',player.armR.sh.rotation.z*0.55,-0.18,0.42,30,10,dt);
+    /* arms: smooth athletic swing + natural runner elbow bend */
+    var runBend=sstep(0.15,0.85,speedN)*0.42;
+    jointU(u,'uArmL',-player.armL.sh.rotation.x*0.86,-0.58,0.95,38,16,dt);
+    jointU(u,'uArmR',-player.armR.sh.rotation.x*0.86,-0.58,0.95,38,16,dt);
+    jointU(u,'uElbL',-player.armL.el.rotation.x*0.85+runBend,-0.08,1.52,42,18,dt);
+    jointU(u,'uElbR',-player.armR.el.rotation.x*0.85+runBend,-0.08,1.52,42,18,dt);
+    jointU(u,'uArmZL',-player.armL.sh.rotation.z*0.58,-0.18,0.44,34,12,dt);
+    jointU(u,'uArmZR',player.armR.sh.rotation.z*0.58,-0.18,0.44,34,12,dt);
     /* stamina/sprint-coupled exertion drives faster, deeper chest heave
        and subtle shoulder rise after sprinting or combat */
     if(deformState.exertion===undefined){deformState.exertion=0;deformState.breathPh=0;deformState.lookYaw=0;deformState.lookPitch=0;}

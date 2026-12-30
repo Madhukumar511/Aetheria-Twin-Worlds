@@ -667,9 +667,9 @@ function applyQuality(q){
     qualityMaxScale=1.0;qualityFloor=0.68;renderScale=IS_DESKTOP?1:0.78;
     setShadow(512);setGrass(0.2);useBloom=false;motionBlurOn=false;}
   if(q==='auto'){renderTier.shadowScale=IS_DESKTOP?1:0.82;renderTier.mist=IS_DESKTOP;renderTier.ao=true;
-    qualityMaxScale=IS_DESKTOP?1.25:1.0;qualityFloor=IS_DESKTOP?0.8:0.72;
-    renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.15:1.0);
-    setShadow(IS_DESKTOP?2048:1024);setGrass(IS_DESKTOP?1:0.42);
+    qualityMaxScale=IS_DESKTOP?1.25:1.0;qualityFloor=IS_DESKTOP?0.8:0.65;
+    renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.15:0.85);
+    setShadow(IS_DESKTOP?2048:768);setGrass(IS_DESKTOP?1:0.35);
     useBloom=IS_DESKTOP;motionBlurOn=false;}
   if(SOFTWARE_GL){renderScale=0.5;qualityMaxScale=0.5;qualityFloor=0.5;useBloom=false;}
   renderer.setPixelRatio(renderScale);
