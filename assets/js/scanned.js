@@ -17,8 +17,8 @@
 (function () {
   'use strict';
 
-  var SIZE = SOFTWARE_GL ? 96 : (IS_DESKTOP ? 320 : 256);
-  var DETAIL_SIZE = SOFTWARE_GL ? 96 : (IS_DESKTOP ? 256 : 192);
+  var SIZE = SOFTWARE_GL ? 96 : (IS_DESKTOP ? 256 : 128);
+  var DETAIL_SIZE = SOFTWARE_GL ? 96 : (IS_DESKTOP ? 256 : 128);
 
   /* ---------- tileable value noise / fbm / cellular ---------- */
   function hashI(ix, iy, seed) {
@@ -557,4 +557,37 @@
       lod2: rockLOD2.attributes.position.count / 3
     }
   };
+
+  /* Real Poly Haven CC0 photo-scanned 512px PBR maps (assets/textures/pbr/*).
+     Loaded asynchronously via GPU image decode (zero startup CPU loop lag)
+     and swapped directly into existing texture objects so compiled terrain
+     and prop shaders upgrade live with zero recompile hitch. */
+  if (typeof THREE !== 'undefined' && THREE.TextureLoader && !SOFTWARE_GL) {
+    var phLoader = new THREE.TextureLoader();
+    var phV = (typeof window !== 'undefined' && window.AETHERIA_ASSET_V) || '';
+    function swapPhoto(targetTex, url, srgb) {
+      if (!targetTex) return;
+      phLoader.load(url + phV, function (loaded) {
+        if (!loaded || !loaded.image) return;
+        targetTex.image = loaded.image;
+        if (srgb) targetTex.colorSpace = THREE.SRGBColorSpace;
+        targetTex.wrapS = targetTex.wrapT = THREE.RepeatWrapping;
+        targetTex.anisotropy = MAX_ANISO;
+        targetTex.needsUpdate = true;
+      });
+    }
+    swapPhoto(typeof texMeadow !== 'undefined' ? texMeadow : null, 'assets/textures/pbr/grass_albedo.jpg', true);
+    swapPhoto(gravel.map, 'assets/textures/pbr/dirt_albedo.jpg', true);
+    swapPhoto(gravel.normalMap, 'assets/textures/pbr/dirt_normal.jpg', false);
+    swapPhoto(cliff.map, 'assets/textures/pbr/cliff_albedo.jpg', true);
+    swapPhoto(cliff.normalMap, 'assets/textures/pbr/cliff_normal.jpg', false);
+    swapPhoto(rock.map, 'assets/textures/pbr/cliff_albedo.jpg', true);
+    swapPhoto(rock.normalMap, 'assets/textures/pbr/cliff_normal.jpg', false);
+    swapPhoto(bark.map, 'assets/textures/pbr/bark_albedo.jpg', true);
+    swapPhoto(bark.normalMap, 'assets/textures/pbr/bark_normal.jpg', false);
+    if (MAT.stone && MAT.stone.map) swapPhoto(MAT.stone.map, 'assets/textures/pbr/cobble_albedo.jpg', true);
+    if (MAT.stone && MAT.stone.normalMap) swapPhoto(MAT.stone.normalMap, 'assets/textures/pbr/cobble_normal.jpg', false);
+    window.__photoPBRActive = true;
+    window.__scanStats.polyHavenCC0 = true;
+  }
 })();

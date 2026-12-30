@@ -540,6 +540,25 @@ function animateWorld(dt){
   updateVolumetricMist(dt,t);
   updateCombat(dt,t);
   updateDeform(dt);
+  if(window.__heroMixer&&window.__heroActions){
+    var hActs=window.__heroActions;
+    var hSpd=(driving||riding||skydiving)?0:(P.speedNow||0);
+    var nextKey=hSpd>4.1?'run':(hSpd>0.35?'walk':'idle');
+    if(!hActs[nextKey])nextKey='idle';
+    if(nextKey!==window.__heroActiveAnim&&hActs[nextKey]){
+      var prevA=hActs[window.__heroActiveAnim],nextA=hActs[nextKey];
+      nextA.reset().fadeIn(0.18).play();
+      if(prevA)prevA.fadeOut(0.18);
+      window.__heroActiveAnim=nextKey;
+    }
+    var curA=hActs[window.__heroActiveAnim];
+    if(curA){
+      if(nextKey==='walk')curA.timeScale=clamp(hSpd/1.85,0.65,1.65);
+      else if(nextKey==='run')curA.timeScale=clamp(hSpd/5.4,0.75,1.45);
+      else curA.timeScale=1;
+    }
+    window.__heroMixer.update(Math.min(dt,0.05));
+  }
   /* speed-based radial motion blur (toggleable, quality-gated) */
   var blurTarget=0;
   if(motionBlurOn&&gradePass){

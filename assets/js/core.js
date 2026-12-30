@@ -116,7 +116,7 @@ try{
     'WebGL could not start — enable hardware acceleration, then try again.';
   throw e;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,IS_DESKTOP?1.35:1.0));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.autoUpdate=false;
@@ -155,7 +155,7 @@ if(SOFTWARE_GL){
   renderer.shadowMap.enabled=false;
 }
 var QF=SOFTWARE_GL?0.07:1;
-var MAX_ANISO=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+var MAX_ANISO=Math.min(IS_DESKTOP?8:4,renderer.capabilities.getMaxAnisotropy());
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(0xcacdb8); /* never a black first frame */
 scene.fog=new THREE.Fog(0xcacdb8,340,1550); /* big world: districts read kilometres away, fog is aerial perspective only */
@@ -231,11 +231,11 @@ if(THREE.Sky&&!SOFTWARE_GL){
 }
 var sun=new THREE.DirectionalLight(0xffe7bd,2.7);
 sun.castShadow=true;
-var __shadowSize=SOFTWARE_GL?512:(IS_DESKTOP?2048:1536);
+var __shadowSize=SOFTWARE_GL?512:(IS_DESKTOP?2048:1024);
 sun.shadow.mapSize.set(__shadowSize,__shadowSize);
-sun.shadow.camera.left=-46;sun.shadow.camera.right=46;
-sun.shadow.camera.top=46;sun.shadow.camera.bottom=-46;
-sun.shadow.camera.near=10;sun.shadow.camera.far=380;
+sun.shadow.camera.left=-44;sun.shadow.camera.right=44;
+sun.shadow.camera.top=44;sun.shadow.camera.bottom=-44;
+sun.shadow.camera.near=10;sun.shadow.camera.far=360;
 sun.shadow.bias=-0.00018;sun.shadow.normalBias=0.04;sun.shadow.radius=IS_DESKTOP?3.0:2.2;
 scene.add(sun);scene.add(sun.target);
 var hemi=new THREE.HemisphereLight(0xdcd9c2,0x8a6f45,0.58);scene.add(hemi);
