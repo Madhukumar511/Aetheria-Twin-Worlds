@@ -384,8 +384,9 @@
     var cols = willow ?
       [0x4f752f, 0x5c8438, 0x6b9440, 0x7aa34a, 0x86ae52, 0x749a44, 0x8eb858] :
       [0x3b612b, 0x487234, 0x55803d, 0x628f45, 0x709e4e, 0x598642, 0x7ba956, 0x4f7b3a];
+    var icoDetail = (IS_DESKTOP && !SOFTWARE_GL) ? 1 : 0;
     blobs.forEach(function (b, i) {
-      parts.push({ geo: new THREE.IcosahedronGeometry(1, 1),
+      parts.push({ geo: new THREE.IcosahedronGeometry(1, icoDetail),
         color: cols[i % cols.length],
         m: m4(b[0], b[1], b[2], i * 1.37, b[3], b[4], b[3] * (0.9 + (i % 3) * 0.08)) });
     });
@@ -1270,8 +1271,45 @@
   window.__forestStats = stats;
   window.__forestRecords = records;
 
-  var lastTileUpdate = 0, lastBandUpdate = 0;
+  var lastTileUpdate = 0, lastBandUpdate = 0, lastShaftUpdate = 0;
+  var forestWarmed = false;
+  function warmForestShaders() {
+    if (forestWarmed || typeof renderer === 'undefined' || !renderer.compile) return;
+    forestWarmed = true;
+    try {
+      /* Genshin-style PSO/shader pre-warm: compile every hidden forest
+         material once during startup so walking into trees never freezes
+         the GPU on first approach. */
+      var warmScene = new THREE.Scene();
+      warmScene.fog = scene.fog;
+      var samples = [nearTiles[0], canopyTiles[0], impostorMeshes[0]];
+      var fSeen = {};
+      for (var wi = 0; wi < floorTiles.length; wi++) {
+        var fm = floorTiles[wi];
+        var fk = fm.userData.forestTile && fm.userData.forestTile.kind;
+        if (fk && !fSeen[fk]) { fSeen[fk] = true; samples.push(fm); }
+      }
+      var restore = [];
+      for (var si2 = 0; si2 < samples.length; si2++) {
+        var sm = samples[si2];
+        if (!sm) continue;
+        restore.push({ m: sm, p: sm.parent, v: sm.visible });
+        sm.visible = true;
+        warmScene.add(sm);
+      }
+      renderer.compile(warmScene, camera);
+      for (var ri = 0; ri < restore.length; ri++) {
+        var it = restore[ri];
+        it.m.visible = it.v;
+        if (it.p) it.p.add(it.m);
+      }
+    } catch (e) { /* keep gameplay safe on unusual GL drivers */ }
+  }
+  window.__warmForestShaders = warmForestShaders;
+  setTimeout(warmForestShaders, 250);
+
   window.updateForest = function (nowMs) {
+    if (!forestWarmed && typeof started !== 'undefined' && started) warmForestShaders();
     /* projected-size uniform from the real drawing buffer */
     var dbH = renderer.domElement.height || innerHeight;
     U.uProj.value = dbH / (2 * Math.tan(camera.fov * Math.PI / 360));
@@ -1310,17 +1348,18 @@
       }
     }
 
-    /* update sun-angle light shafts in nearby groves */
+    /* update sun-angle light shafts in nearby groves (throttled to ~11 Hz) */
     if (shaftMesh && typeof sunDir !== 'undefined') {
       var lowSun = clamp(1 - Math.abs(sunDir.y - 0.30) / 0.46, 0, 1);
       var shaftOp = dayK * lowSun * 0.15 * U.uShaftBoost.value;
       shaftMat.opacity = shaftOp;
       shaftMesh.visible = shaftOp > 0.012 && sunDir.y > 0.05;
-      if (shaftMesh.visible) {
+      if (shaftMesh.visible && nowMs - lastShaftUpdate >= 90) {
+        lastShaftUpdate = nowMs;
         _shaftDir.copy(sunDir).normalize();
         _shaftQ.setFromUnitVectors(_shaftUp, _shaftDir);
         var cxS = camera.position.x, czS = camera.position.z;
-        /* pick nearest shaft anchors smoothly every frame (only 64 checked) */
+        /* pick nearest shaft anchors smoothly (only 64 checked) */
         var picked = 0;
         for (var si = 0; si < shaftAnchors.length && picked < shaftPoolN; si++) {
           var sa = shaftAnchors[si];
@@ -1341,31 +1380,55 @@
       }
     }
 
-    if (nowMs - lastTileUpdate < 140) return;
+    if (nowMs - lastTileUpdate < 110) return;
     lastTileUpdate = nowMs;
     var cx = camera.position.x, cz = camera.position.z;
     var isStarted = typeof started !== 'undefined' && started;
     var canopyRange = isStarted ? 420 * gov : 0;
     var floorRange = isStarted ? FLOOR_RANGE * gov : Math.min(85, FLOOR_RANGE);
     farMeshes.forEach(function (m) { m.visible = isStarted && IS_DESKTOP; });
+    /* Staggered GPU buffer reveal budget (Genshin-style): hide far tiles
+       immediately, but reveal nearest newly-in-range tiles a few per tick
+       so approaching dense woods never spikes a single frame. */
+    var maxReveal = (isStarted && !IS_DESKTOP) ? 2 : (isStarted ? 4 : 99);
+    var toShow = [];
     var nearVis = 0, canopyVis = 0, floorVis = 0, i, m, t, d;
     for (i = 0; i < nearTiles.length; i++) {
       m = nearTiles[i]; t = m.userData.forestTile;
       d = Math.hypot(cx - t.x, cz - t.z) - TILE * 0.71;
-      m.visible = d < NEAR_OUT + 10;
-      if (m.visible) nearVis++;
+      if (d < NEAR_OUT + 10) {
+        if (m.visible) nearVis++;
+        else toShow.push({ m: m, d: d, kind: 'near' });
+      } else {
+        m.visible = false;
+      }
     }
     for (i = 0; i < canopyTiles.length; i++) {
       m = canopyTiles[i]; t = m.userData.forestTile;
       d = Math.hypot(cx - t.x, cz - t.z) - (t.tile || TILE) * 0.71;
-      m.visible = d < canopyRange;
-      if (m.visible) canopyVis++;
+      if (d < canopyRange) {
+        if (m.visible) canopyVis++;
+        else toShow.push({ m: m, d: d, kind: 'canopy' });
+      } else {
+        m.visible = false;
+      }
     }
     for (i = 0; i < floorTiles.length; i++) {
       m = floorTiles[i]; t = m.userData.forestTile;
       d = Math.hypot(cx - t.x, cz - t.z) - (t.tile || FLOOR_TILE) * 0.71;
-      m.visible = d < floorRange;
-      if (m.visible) floorVis++;
+      if (d < floorRange) {
+        if (m.visible) floorVis++;
+        else toShow.push({ m: m, d: d, kind: 'floor' });
+      } else {
+        m.visible = false;
+      }
+    }
+    if (toShow.length > 1) toShow.sort(function (a, b) { return a.d - b.d; });
+    for (i = 0; i < toShow.length && i < maxReveal; i++) {
+      toShow[i].m.visible = true;
+      if (toShow[i].kind === 'near') nearVis++;
+      else if (toShow[i].kind === 'canopy') canopyVis++;
+      else floorVis++;
     }
     stats.draws.nearTiles = nearVis;
     stats.draws.canopyTiles = canopyVis;
@@ -1374,7 +1437,7 @@
       impostorMeshes.length + (isStarted ? farMeshes.length : 0) +
       (groundMistMesh && groundMistMesh.visible ? 1 : 0) +
       (shaftMesh && shaftMesh.visible ? 1 : 0);
-    if (nowMs - lastBandUpdate > 600) {
+    if (window.__forestDebug && nowMs - lastBandUpdate > 600) {
       lastBandUpdate = nowMs;
       var near = 0, mid = 0, far = 0;
       var proj = U.uProj.value, farPx = U.uFarPx.value;

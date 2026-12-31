@@ -849,19 +849,25 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
         tree.rotation.y=sp[3];tree.scale.setScalar(sp[2]);
         tree.traverse(function(o){
           if(o.isMesh){o.castShadow=!SOFTWARE_GL;o.receiveShadow=true;
-            if(o.material){o.material.envMapIntensity=0.12;
-              if(o.material.map)o.material.map.anisotropy=MAX_ANISO;
-              if(o.material.name==='OakLeaves'){
-                o.material.emissive=new THREE.Color(0x16240f);
-                o.material.emissiveIntensity=0.17;
-                if(o.material.map){o.material.emissiveMap=o.material.map;}
-                patchLeafWind(o.material,0.07,9);
+            if(o.material){
+              if(!o.material.userData.__heroPatched){
+                o.material.userData.__heroPatched=true;
+                o.material.envMapIntensity=0.12;
+                if(o.material.map)o.material.map.anisotropy=MAX_ANISO;
+                if(o.material.name==='OakLeaves'){
+                  o.material.emissive=new THREE.Color(0x16240f);
+                  o.material.emissiveIntensity=0.17;
+                  if(o.material.map){o.material.emissiveMap=o.material.map;}
+                  patchLeafWind(o.material,0.07,9);
+                }
+                if(o.material.name==='Bark'){o.material.emissive=new THREE.Color(0x1c120a);o.material.emissiveIntensity=0.3;
+                  if(window.SCAN_PBR&&!o.material.userData.scanPBR)
+                    window.SCAN_PBR.applyPBR(o.material,
+                      {normalMap:window.SCAN_PBR.bark.normalMap,
+                       ormMap:window.SCAN_PBR.bark.ormMap},0.6,0.7);}
               }
-              if(o.material.name==='Bark'){o.material.emissive=new THREE.Color(0x1c120a);o.material.emissiveIntensity=0.3;
-                if(window.SCAN_PBR&&!o.material.userData.scanPBR)
-                  window.SCAN_PBR.applyPBR(o.material,
-                    {normalMap:window.SCAN_PBR.bark.normalMap,
-                     ormMap:window.SCAN_PBR.bark.ormMap},0.6,0.7);}}}
+            }
+          }
         });
         scene.add(tree);
         if(window.__registerStreamable)window.__registerStreamable(tree);

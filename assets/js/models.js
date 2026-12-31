@@ -703,7 +703,7 @@ function releaseHeroGate(){
             scene.remove(player.root);rigH.root.visible=true;
             scene.add(rigH.root);player=rigH;
             riggedOK=true;
-            if(window.console)console.info('Wade 49-bone rigged GLB in (30.3k tris):',Object.keys(hActs));
+            if(window.console)console.info('Wade 58-bone rigged GLB in (15 coat/scabbard bones, 30.3k tris):',Object.keys(hActs));
           }
         }catch(re){if(window.console)console.warn('wade-rigged fallback to wade.glb',re&&re.message);}
       }
