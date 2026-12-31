@@ -508,7 +508,7 @@
         im.setMatrixAt(i, dummy.matrix);
         im.setColorAt(i, tmpC.setRGB(rec.tint[0], rec.tint[1], rec.tint[2]));
       });
-      im.castShadow = !SOFTWARE_GL;
+      im.castShadow = IS_DESKTOP && !SOFTWARE_GL;
       im.receiveShadow = true;
       im.customDepthMaterial = nearDepth;
       im.computeBoundingSphere();

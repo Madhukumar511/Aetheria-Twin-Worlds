@@ -121,7 +121,7 @@ function updateWaterFX(dt){
    shadow map not re-rendered (autoUpdate is off). */
 var waterRefl=(function(){
   if(SOFTWARE_GL)return null;
-  var size=IS_DESKTOP?512:320;
+  var size=IS_DESKTOP?512:256;
   var rt=new THREE.WebGLRenderTarget(size,size,
     {type:IS_DESKTOP?THREE.HalfFloatType:THREE.UnsignedByteType,samples:0});
   rt.texture.minFilter=THREE.LinearFilter;
@@ -137,18 +137,24 @@ var waterRefl=(function(){
 })();
 function updateWaterReflection(){
   if(!waterRefl||typeof waterUniforms==='undefined')return;
+  /* Mobile low/med/auto: use fast Fresnel sky+sun water reflection instead of a 2nd full-scene 3D pass */
+  var qp=window.__qualityPreset||'auto';
+  if(IS_PHONE&&(qp==='low'||qp==='med'||qp==='auto')){
+    waterUniforms.uReflectOn.value=0;
+    return;
+  }
   /* Adaptive frame throttling: slow frames widen the refresh interval
      temporarily instead of killing mirror water reflections permanently. */
   var nowMs=performance.now();
   if(waterRefl.lastMs){
     var frameMs=nowMs-waterRefl.lastMs;
-    if(frameMs>(IS_DESKTOP?52:48)&&frameMs<30000)waterRefl.slow=Math.min(24,(waterRefl.slow||0)+1);
+    if(frameMs>(IS_DESKTOP?52:40)&&frameMs<30000)waterRefl.slow=Math.min(24,(waterRefl.slow||0)+1);
     else waterRefl.slow=Math.max(0,(waterRefl.slow||0)-2);
   }
   waterRefl.lastMs=nowMs;
   /* Reflect whenever near the river or lake (including shore overlooks) */
-  var lakeLim=IS_DESKTOP?125:115;
-  var rivLim=IS_DESKTOP?58:52;
+  var lakeLim=IS_DESKTOP?125:95;
+  var rivLim=IS_DESKTOP?58:42;
   var nearWater=(typeof lakeDist==='function'&&lakeDist(P.pos.x,P.pos.z)<lakeLim)||
     Math.abs(P.pos.x-riverX(P.pos.z))<rivLim;
   var on=(typeof gameMode==='undefined'||gameMode==='open')&&
@@ -156,7 +162,7 @@ function updateWaterReflection(){
     camera.position.y>-0.05&&nearWater;
   if(!on){waterUniforms.uReflectOn.value=0;return;}
   waterRefl.frame++;
-  var baseEvery=IS_DESKTOP?(waterFX.reflEvery||2):5;
+  var baseEvery=IS_DESKTOP?(waterFX.reflEvery||2):8;
   var every=waterRefl.slow>12?baseEvery+6:(waterRefl.slow>5?baseEvery+3:baseEvery);
   if(waterRefl.frame%every!==0)return;
   var R=waterRefl,vc=R.vcam;

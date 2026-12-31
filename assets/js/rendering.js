@@ -43,7 +43,7 @@ var mistSprites=[],godRaySprites=[];
   /* Volumetric 3D Fresnel Light Cones + Screen-Space Crepuscular God-Ray Burst
      (zero extra render targets — works natively on Android APK WebView!) */
   if(!SOFTWARE_GL){
-    var coneGeo=new THREE.ConeGeometry(8.5,66,12,1,true);
+    var coneGeo=new THREE.ConeGeometry(8.5,66,IS_DESKTOP?12:8,1,true);
     var coneVS=[
       'varying vec2 vUv;varying vec3 vN;varying vec3 vVP;',
       'void main(){',
@@ -66,12 +66,12 @@ var mistSprites=[],godRaySprites=[];
       ' gl_FragColor=vec4(uColor,a);',
       '}'
     ].join('\n');
-    var rayN=IS_DESKTOP?18:12;
+    var rayN=IS_DESKTOP?18:4;
     for(var ri=0;ri<rayN;ri++){
       var rm=new THREE.ShaderMaterial({
         uniforms:{uColor:{value:new THREE.Color(0xffdf9e)},uOpacity:{value:0},uTime:{value:0},uPhase:{value:ri*1.91}},
         vertexShader:coneVS,fragmentShader:coneFS,
-        transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide
+        transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:IS_DESKTOP?THREE.DoubleSide:THREE.FrontSide
       });
       var rMesh=new THREE.Mesh(coneGeo,rm);
       rMesh.userData={offA:rr(-0.95,0.95),dist:rr(22,92),yOff:rr(12,26),baseOp:rr(0.14,0.26),shimmer:rr(0.32,0.72),scaleW:rr(0.75,1.55),scaleH:rr(0.85,1.45)};

@@ -1021,10 +1021,11 @@ function frame(ts){
      shadows at 20-30 Hz. Chunk culling + cast-distance streaming
      (updateStreaming) keep the per-frame shadow pass small. */
   if(!SOFTWARE_GL){
-    renderer.shadowMap.needsUpdate=started?(IS_DESKTOP||frameCount%3===0):(frameCount%20===0);
+    var shEvery=IS_DESKTOP?1:((typeof driving!=='undefined'&&driving)?3:6);
+    renderer.shadowMap.needsUpdate=started?(frameCount%shEvery===0):(frameCount%20===0);
   }
   else if(frameCount%14===0)renderer.shadowMap.needsUpdate=true;
-  if(!started||frameCount%10===0)updateStreaming(); /* title: cull every frame until Play */
+  if(!started||frameCount%(IS_DESKTOP?10:15)===0)updateStreaming(); /* title: cull every frame until Play */
   /* terrain chunk LOD (world.js): throttled inside, hysteresis so
      chunks never flicker between detail levels */
   if(typeof updateWorldLOD==='function')
@@ -1223,14 +1224,12 @@ function frame(ts){
       +(performance.memory.usedJSHeapSize/1048576).toFixed(1):null;
     __perf.chunks=(typeof terrainChunks!=='undefined')?
       terrainChunks.length:0;
-    if(ts-__perf.objectsAt>2000){
+    if(!__perf.farSpritesAt||ts-__perf.farSpritesAt>15000){
+      __perf.farSpritesAt=ts;
+      collectFarSprites();
+    }
+    if((!IS_PHONE||__perf.showOverlay)&&ts-__perf.objectsAt>4000){
       __perf.objectsAt=ts;
-      /* draw audit: visible renderables by type (submitted draws
-         are frustum-culled below this), shadow casters that will
-         pay the shadow pass, streamables currently culled */
-      /* TRUE visibility: a mesh under a hidden group does not
-         draw, but o.visible alone counted it (1270 'visible'
-         meshes vs 677 submitted). Propagate ancestor state. */
       var vis=0,inst=0,meshN=0,pts=0,spr=0,casters=0;
       (function walk(o,parentVis){
         var v=parentVis&&o.visible;
@@ -1245,13 +1244,7 @@ function frame(ts){
           walk(o.children[ci],v);
       })(scene,true);
       __perf.visibleObjects=vis;
-      if(!__perf.farSpritesAt||ts-__perf.farSpritesAt>10000){
-        __perf.farSpritesAt=ts;
-        collectFarSprites();
-      }
-      /* attribution: visible renderables per top-level scene
-         child, largest first — names the draw flood's owner */
-      var byTop=scene.children.map(function(child,idx){
+      var byTop=IS_PHONE?[]:scene.children.map(function(child,idx){
         var n=0,nm=0,ni=0,ns=0,sample=[];
         if(child.visible)(function walk2(o,pv){
           var v=pv&&o.visible;
@@ -1288,7 +1281,7 @@ function frame(ts){
       __perf.geoCount=renderer.info.memory.geometries;
       __perf.texCount=renderer.info.memory.textures;
     }
-    if(ts-__perf.texAt>5000){
+    if((!IS_PHONE||__perf.texMB===0)&&ts-__perf.texAt>8000){
       __perf.texAt=ts;
       var est=estimateTextureMB();
       __perf.texMB=+est.mb.toFixed(1);
