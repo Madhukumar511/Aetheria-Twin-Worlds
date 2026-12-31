@@ -829,7 +829,7 @@
       ' if(vPx>uFarPx) discard;\n' +
       ' vec3 col=vCol*(1.08-gl_PointCoord.y*0.38);\n' +
       ' float fogK=smoothstep(uFogNear,uFogFar,vDist);\n' +
-      ' col=mix(col,uFogColor,fogK*0.85);\n' +
+      ' col=mix(col,uFogColor,fogK);\n' +
       ' gl_FragColor=vec4(col,1.0);\n' +
       '}\n',
     transparent: false, depthWrite: true
@@ -1506,7 +1506,7 @@
     var cfx = _camFwdS.x, cfz = _camFwdS.z, cfl = Math.hypot(cfx, cfz) || 1;
     cfx /= cfl; cfz /= cfl;
     var isStarted = typeof started !== 'undefined' && started;
-    var canopyRange = isStarted ? (IS_DESKTOP ? 420 : 280) * gov : 0;
+    var canopyRange = isStarted ? (IS_DESKTOP ? 420 : 195) * gov : 0;
     var floorRange = isStarted ? (IS_DESKTOP ? FLOOR_RANGE : Math.min(FLOOR_RANGE, 110)) * gov : Math.min(85, FLOOR_RANGE);
     farMeshes.forEach(function (m) { m.visible = isStarted && IS_DESKTOP; });
     /* View-cone priority streaming: only what you see loads first & quickly! */

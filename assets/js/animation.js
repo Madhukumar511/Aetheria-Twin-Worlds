@@ -1022,7 +1022,7 @@ function frame(ts){
      shadows at 20-30 Hz. Chunk culling + cast-distance streaming
      (updateStreaming) keep the per-frame shadow pass small. */
   if(!SOFTWARE_GL){
-    renderer.shadowMap.needsUpdate=started?(IS_DESKTOP||frameCount%2===0):(frameCount%20===0);
+    renderer.shadowMap.needsUpdate=started?(IS_DESKTOP||frameCount%3===0):(frameCount%20===0);
   }
   else if(frameCount%14===0)renderer.shadowMap.needsUpdate=true;
   if(!started||frameCount%10===0)updateStreaming(); /* title: cull every frame until Play */

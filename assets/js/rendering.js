@@ -95,6 +95,7 @@ var mistSprites=[],godRaySprites=[];
         ' vec2 d=vUv-uLightUV;',
         ' d.x*=uAspect;',
         ' float dist=length(d);',
+        ' if(dist>1.35)discard;',
         ' float ang=atan(d.y,d.x);',
         ' float r1=pow(0.5+0.5*sin(ang*14.0+uTime*0.18),3.0);',
         ' float r2=pow(0.5+0.5*cos(ang*23.0-uTime*0.12),4.0);',

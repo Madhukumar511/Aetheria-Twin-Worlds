@@ -913,10 +913,7 @@ var AETHERIA_WATER=(function(){
   function tierDims(tierName){
     var t=TIERS[tierName];
     var lw=t.liquidW,lh=t.liquidH,ww=t.whiteW,wh=t.whiteH;
-    if(SOFTWARE_GL){lw=64;lh=64;ww=32;wh=32;}
-    else if(typeof IS_PHONE!=='undefined'&&IS_PHONE&&lw*lh>65536){
-      lw=256;lh=256;ww=128;wh=128;
-    }
+    if(SOFTWARE_GL||(typeof IS_PHONE!=='undefined'&&IS_PHONE)){lw=64;lh=64;ww=32;wh=32;}
     return{lw:lw,lh:lh,ww:ww,wh:wh,
       key:lw+'x'+lh+'/'+ww+'x'+wh};
   }

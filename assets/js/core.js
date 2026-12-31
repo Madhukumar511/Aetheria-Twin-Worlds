@@ -105,7 +105,7 @@ window.AETHERIA_IS_DESKTOP=IS_DESKTOP;
 var container=document.getElementById('game');
 var renderer;
 try{
-  renderer=new THREE.WebGLRenderer({antialias:true,
+  renderer=new THREE.WebGLRenderer({antialias:!IS_APK,
     powerPreference:'high-performance',stencil:false});
 }catch(e){
   window.__webglFailed=true;window.__webglError=e;
@@ -116,7 +116,7 @@ try{
     'WebGL could not start — enable hardware acceleration, then try again.';
   throw e;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,IS_DESKTOP?2.0:1.75));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,IS_DESKTOP?1.75:1.15));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.autoUpdate=false;
@@ -231,10 +231,10 @@ if(THREE.Sky&&!SOFTWARE_GL){
 }
 var sun=new THREE.DirectionalLight(0xf6cf92,2.85);
 sun.castShadow=true;
-var __shadowSize=SOFTWARE_GL?512:(IS_DESKTOP?2048:1536);
+var __shadowSize=SOFTWARE_GL?512:(IS_DESKTOP?2048:1024);
 sun.shadow.mapSize.set(__shadowSize,__shadowSize);
-sun.shadow.camera.left=-36;sun.shadow.camera.right=36;
-sun.shadow.camera.top=36;sun.shadow.camera.bottom=-36;
+sun.shadow.camera.left=IS_DESKTOP?-36:-30;sun.shadow.camera.right=IS_DESKTOP?36:30;
+sun.shadow.camera.top=IS_DESKTOP?36:30;sun.shadow.camera.bottom=IS_DESKTOP?-36:-30;
 sun.shadow.camera.near=10;sun.shadow.camera.far=320;
 sun.shadow.bias=-0.00042;sun.shadow.normalBias=0.032;sun.shadow.radius=IS_DESKTOP?2.4:1.9;
 scene.add(sun);scene.add(sun.target);

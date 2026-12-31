@@ -79,9 +79,9 @@ function updateSun(){
     .lerp(cTwilight,twilight*0.58);
   if(overcast)scene.fog.color.lerp(tmpC.set(0x9ea5a6),0.5*dayFactor);
   if(!sky)scene.background=scene.fog.color;
-  /* Closer RDR2 atmospheric distance fog hides far LOD pop-in and gives lush depth */
-  scene.fog.near=SOFTWARE_GL?95:lerp(lerp(lerp(42,125,dayFactor),48,goldenFactor),88,overcast);
-  scene.fog.far=SOFTWARE_GL?380:lerp(lerp(lerp(280,620,dayFactor),310,goldenFactor),440,overcast);
+  /* Dense RDR2 atmospheric horizon fog dissolves far boxy trees seamlessly into mist */
+  scene.fog.near=SOFTWARE_GL?80:lerp(lerp(lerp(28,68,dayFactor),32,goldenFactor),52,overcast);
+  scene.fog.far=SOFTWARE_GL?260:lerp(lerp(lerp(165,295,dayFactor),185,goldenFactor),240,overcast);
   /* auto exposure: clamped so sky NEVER clips to pure white! */
   var camFwd=camera.getWorldDirection(tmpC2v);
   var facing=camFwd.dot(sunDir);

@@ -62,10 +62,32 @@ public class MainActivity extends Activity {
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             win.setAttributes(lp);
         }
+        /* Unlock 90/120Hz high-refresh display mode when supported by the device */
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            android.view.Display disp = win.getWindowManager().getDefaultDisplay();
+            if (disp != null) {
+                android.view.Display.Mode cur = disp.getMode();
+                android.view.Display.Mode best = cur;
+                for (android.view.Display.Mode m : disp.getSupportedModes()) {
+                    if (m.getPhysicalWidth() == cur.getPhysicalWidth()
+                        && m.getPhysicalHeight() == cur.getPhysicalHeight()
+                        && m.getRefreshRate() > best.getRefreshRate()) {
+                        best = m;
+                    }
+                }
+                if (best.getModeId() != cur.getModeId()) {
+                    WindowManager.LayoutParams lp = win.getAttributes();
+                    lp.preferredDisplayModeId = best.getModeId();
+                    win.setAttributes(lp);
+                }
+            }
+        }
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.rgb(16, 12, 8));
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        /* LAYER_TYPE_NONE avoids allocating a redundant full-screen GPU FBO copy
+           every frame while the Activity remains hardware-accelerated. */
+        webView.setLayerType(View.LAYER_TYPE_NONE, null);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setVerticalScrollBarEnabled(false);
         webView.setHorizontalScrollBarEnabled(false);
