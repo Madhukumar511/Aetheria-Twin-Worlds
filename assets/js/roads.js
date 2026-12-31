@@ -4,42 +4,45 @@
    share one global scope; do not reorder. */
 /* ---------- paved road ribbon: cracks, patches, markings, debris ---------- */
 (function buildRoad(){
-  var roadTex=canvasTex(512,512,function(g,w,h){
+  var roadMarkings=function(g,w,h){
+    /* worn edge lines */
+    g.fillStyle='rgba(232,228,214,.78)';
+    g.fillRect(28,0,14,h);g.fillRect(w-42,0,14,h);
+    /* faded centre dashes */
+    g.fillStyle='rgba(240,205,110,.82)';
+    g.fillRect(w/2-10,52,20,300);
+    /* dirt + wear over the paint */
+    for(var di=0;di<2600;di++){
+      g.fillStyle=rnd()<0.6?'rgba(120,96,64,.30)':'rgba(20,20,20,.26)';
+      var edge=rnd()<0.62;
+      var dx=edge?(rnd()<0.5?rnd()*104:w-rnd()*104):rnd()*w;
+      g.fillRect(dx,rnd()*h,rr(2,8),rr(2,6));
+    }
+    for(var wi=0;wi<300;wi++){
+      g.fillStyle='rgba(60,62,64,.75)';
+      g.fillRect(rnd()<0.5?24+rnd()*20:w-44+rnd()*20,rnd()*h,rr(4,12),rr(4,14));
+    }
+  };
+  var roadTex=canvasTex(1024,1024,function(g,w,h){
     g.fillStyle='#403d37'; /* warm asphalt: blue-grey read as a blue slope in shade */g.fillRect(0,0,w,h);
-    speckle(g,w,h,15000,['#322f2a','#4c4840','#57534a','#28251f'],1,3);
+    speckle(g,w,h,18000,['#322f2a','#4c4840','#57534a','#28251f'],1,4);
     /* patched repairs */
     for(var pi=0;pi<7;pi++){
       g.fillStyle='rgba(24,25,27,.72)';
       var px=rnd()*w*0.8,py=rnd()*h;
-      g.fillRect(px,py,rr(50,150),rr(34,90));
-      g.strokeStyle='rgba(12,12,13,.8)';g.lineWidth=3;
-      g.strokeRect(px,py,rr(50,150),rr(34,90));
+      g.fillRect(px,py,rr(100,300),rr(68,180));
+      g.strokeStyle='rgba(12,12,13,.8)';g.lineWidth=4;
+      g.strokeRect(px,py,rr(100,300),rr(68,180));
     }
     /* cracks */
     for(var ci=0;ci<26;ci++){
-      g.strokeStyle='rgba(16,16,18,.85)';g.lineWidth=rr(1,2.6);
+      g.strokeStyle='rgba(16,16,18,.85)';g.lineWidth=rr(1.5,3.5);
       var cx=rnd()*w,cy=rnd()*h;
       g.beginPath();g.moveTo(cx,cy);
-      for(var seg=0;seg<7;seg++){cx+=rr(-34,34);cy+=rr(8,42);g.lineTo(cx,cy);}
+      for(var seg=0;seg<7;seg++){cx+=rr(-68,68);cy+=rr(16,84);g.lineTo(cx,cy);}
       g.stroke();
     }
-    /* worn edge lines */
-    g.fillStyle='rgba(232,228,214,.78)';
-    g.fillRect(14,0,7,h);g.fillRect(w-21,0,7,h);
-    /* faded centre dashes */
-    g.fillStyle='rgba(240,205,110,.82)';
-    g.fillRect(w/2-5,26,10,150);
-    /* dirt + wear over the paint */
-    for(var di=0;di<2600;di++){
-      g.fillStyle=rnd()<0.6?'rgba(120,96,64,.34)':'rgba(20,20,20,.3)';
-      var edge=rnd()<0.62;
-      var dx=edge?(rnd()<0.5?rnd()*52:w-rnd()*52):rnd()*w;
-      g.fillRect(dx,rnd()*h,rr(1,5),rr(1,4));
-    }
-    for(var wi=0;wi<300;wi++){
-      g.fillStyle='rgba(60,62,64,.8)';
-      g.fillRect(rnd()<0.5?12+rnd()*10:w-22+rnd()*10,rnd()*h,rr(2,6),rr(2,7));
-    }
+    roadMarkings(g,w,h);
   },1,1);
   roadTex.wrapS=THREE.ClampToEdgeWrapping;
   roadTex.wrapT=THREE.RepeatWrapping;
@@ -80,7 +83,7 @@
   geo.setIndex(indices);
   geo.computeVertexNormals();
   /* PBR road surface: height-derived micro-aggregate normal + roughness
-     so dry asphalt reads crisp and rain/storm turns it mirror-slick. */
+     upgraded live with 2K Poly Haven asphalt_albedo & asphalt_normal. */
   var roadPBR=null;
   if(window.SCAN_PBR&&window.SCAN_PBR.gravel){
     roadPBR=window.SCAN_PBR.gravel;
@@ -88,7 +91,7 @@
   var mat=new THREE.MeshPhysicalMaterial({
     map:roadTex,
     normalMap:roadPBR?roadPBR.normalMap:null,
-    normalScale:new THREE.Vector2(0.45,0.45),
+    normalScale:new THREE.Vector2(0.75,0.75),
     roughness:0.86,
     metalness:0.06,
     clearcoat:0.18,
@@ -96,6 +99,27 @@
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2
   });
   mat.envMapIntensity=0.45;
+  if(typeof THREE!=='undefined'&&THREE.TextureLoader&&!SOFTWARE_GL){
+    var rdV=(typeof window!=='undefined'&&window.AETHERIA_ASSET_V)||'';
+    var rdLoader=new THREE.TextureLoader();
+    rdLoader.load('assets/textures/pbr/asphalt_albedo.jpg'+rdV,function(loaded){
+      if(!loaded||!loaded.image||!roadTex.image)return;
+      var c=roadTex.image,g=c.getContext('2d');
+      g.drawImage(loaded.image,0,0,c.width,c.height);
+      g.fillStyle='rgba(44,40,34,0.28)';
+      g.fillRect(0,0,c.width,c.height);
+      roadMarkings(g,c.width,c.height);
+      roadTex.needsUpdate=true;
+    });
+    rdLoader.load('assets/textures/pbr/asphalt_normal.jpg'+rdV,function(loaded){
+      if(!loaded||!loaded.image)return;
+      loaded.wrapS=THREE.ClampToEdgeWrapping;
+      loaded.wrapT=THREE.RepeatWrapping;
+      loaded.anisotropy=MAX_ANISO;
+      mat.normalMap=loaded;
+      mat.needsUpdate=true;
+    });
+  }
   var road=new THREE.Mesh(geo,mat);
   road.receiveShadow=true;
   scene.add(road);

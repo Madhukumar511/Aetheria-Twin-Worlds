@@ -17,8 +17,8 @@
 (function () {
   'use strict';
 
-  var SIZE = SOFTWARE_GL ? 96 : (IS_DESKTOP ? 256 : 128);
-  var DETAIL_SIZE = SOFTWARE_GL ? 96 : (IS_DESKTOP ? 256 : 128);
+  var SIZE = SOFTWARE_GL ? 96 : 256;
+  var DETAIL_SIZE = SOFTWARE_GL ? 96 : 256;
 
   /* ---------- tileable value noise / fbm / cellular ---------- */
   function hashI(ix, iy, seed) {
@@ -558,7 +558,7 @@
     }
   };
 
-  /* Real Poly Haven CC0 photo-scanned 512px PBR maps (assets/textures/pbr/*).
+  /* Real Poly Haven CC0 photo-scanned 2K PBR maps (assets/textures/pbr/*).
      Loaded asynchronously via GPU image decode (zero startup CPU loop lag)
      and swapped directly into existing texture objects so compiled terrain
      and prop shaders upgrade live with zero recompile hitch. */
@@ -585,9 +585,14 @@
     swapPhoto(rock.normalMap, 'assets/textures/pbr/cliff_normal.jpg', false);
     swapPhoto(bark.map, 'assets/textures/pbr/bark_albedo.jpg', true);
     swapPhoto(bark.normalMap, 'assets/textures/pbr/bark_normal.jpg', false);
+    swapPhoto(forest.map, 'assets/textures/pbr/forest_albedo.jpg', true);
+    swapPhoto(forest.normalMap, 'assets/textures/pbr/forest_normal.jpg', false);
+    swapPhoto(sand.map, 'assets/textures/pbr/sand_albedo.jpg', true);
+    swapPhoto(sand.normalMap, 'assets/textures/pbr/sand_normal.jpg', false);
     if (MAT.stone && MAT.stone.map) swapPhoto(MAT.stone.map, 'assets/textures/pbr/cobble_albedo.jpg', true);
     if (MAT.stone && MAT.stone.normalMap) swapPhoto(MAT.stone.normalMap, 'assets/textures/pbr/cobble_normal.jpg', false);
     window.__photoPBRActive = true;
     window.__scanStats.polyHavenCC0 = true;
+    window.__scanStats.polyHavenRes = '2K';
   }
 })();

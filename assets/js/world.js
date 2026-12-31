@@ -108,10 +108,9 @@ var __worldLOD={last:0,builds:0};
   }
 
   var splat=buildSplatTextures();
-  /* On mobile/APK, skip the 7 extra textureGrad detail atlas lookups per
-     ground pixel (cuts terrain fetches from ~21 to ~11) while keeping all
-     biome splat colors, cliff rock, grass, snow, and sand layers crisp. */
-  var scan=IS_DESKTOP?(window.SCAN_PBR||null):null;
+  /* Enable packed terrain PBR normal/AO/roughness detail atlas on all real GPUs
+     including Android APK (14 samplers total, within 16-unit mobile limit). */
+  var scan=!SOFTWARE_GL?(window.SCAN_PBR||null):null;
   var mat=std({map:texMeadow||groundDetail,vertexColors:true,roughness:1,metalness:0});
   mat.envMapIntensity=0.02; /* matte earth: no sky reflection on dry land */
   if(scan){

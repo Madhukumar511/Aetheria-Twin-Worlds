@@ -698,7 +698,7 @@
     tex.colorSpace = mode === 'normal' ? THREE.NoColorSpace :
       THREE.SRGBColorSpace;
     tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.anisotropy = Math.min(4, MAX_ANISO || 4);
+    tex.anisotropy = MAX_ANISO || 4;
     tex.generateMipmaps = true;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     return tex;

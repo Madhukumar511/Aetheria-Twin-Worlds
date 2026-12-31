@@ -116,7 +116,7 @@ try{
     'WebGL could not start — enable hardware acceleration, then try again.';
   throw e;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,IS_DESKTOP?1.5:1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,IS_DESKTOP?2.0:1.75));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.autoUpdate=false;
@@ -155,7 +155,7 @@ if(SOFTWARE_GL){
   renderer.shadowMap.enabled=false;
 }
 var QF=SOFTWARE_GL?0.07:1;
-var MAX_ANISO=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+var MAX_ANISO=Math.min(16,renderer.capabilities.getMaxAnisotropy());
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(0xcacdb8); /* never a black first frame */
 scene.fog=new THREE.Fog(0xcacdb8,340,1550); /* big world: districts read kilometres away, fog is aerial perspective only */

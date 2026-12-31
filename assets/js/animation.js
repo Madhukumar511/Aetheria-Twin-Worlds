@@ -1056,26 +1056,26 @@ function frame(ts){
        frameCount>(IS_DESKTOP?200:95)&&!window.__modelsStreaming){
       __perf.evalAt=frameCount+(IS_DESKTOP?45:30);
       var ema=__perf.emaMs;
-      if(ema>(IS_DESKTOP?20.5:24.0)&&renderScale>qualityFloor){
+      if(ema>(IS_DESKTOP?22.0:28.0)&&renderScale>qualityFloor){
         __perf.slowEvals=(__perf.slowEvals||0)+1;
-        if(__perf.slowEvals>=2){
+        if(__perf.slowEvals>=3){
           __perf.slowEvals=0;
-          renderScale=Math.max(qualityFloor,renderScale-0.08);
+          renderScale=Math.max(qualityFloor,renderScale-0.05);
           renderer.setPixelRatio(renderScale);
           if(composer)composer.setPixelRatio(renderScale);
           onResize();
-          __perf.cooldownUntil=frameCount+150;
-          if(renderScale<=0.9){useBloom=false;setGrass(0.3);}
+          __perf.cooldownUntil=frameCount+180;
+          if(renderScale<=0.95){useBloom=false;setGrass(0.45);}
         }
-      }else if(ema>0&&ema<13.8&&renderScale<qualityMaxScale){
+      }else if(ema>0&&ema<16.0&&renderScale<qualityMaxScale){
         __perf.slowEvals=0;
-        renderScale=Math.min(qualityMaxScale,renderScale+0.05);
+        renderScale=Math.min(qualityMaxScale,renderScale+0.06);
         renderer.setPixelRatio(renderScale);
         if(composer)composer.setPixelRatio(renderScale);
         onResize();
         __perf.cooldownUntil=frameCount+180;
-        if(renderScale>1.0&&composer&&!__composerFailed){
-          useBloom=IS_DESKTOP;setGrass(IS_PHONE?0.45:1);}
+        if(renderScale>1.05&&composer&&!__composerFailed){
+          useBloom=IS_DESKTOP;setGrass(IS_PHONE?0.85:1);}
       }else __perf.slowEvals=0;
     }
   }
@@ -1164,8 +1164,8 @@ function frame(ts){
         if(__drawScale<0.85){__drawScale=0.85;
           window.__drawScale=__drawScale;updateStreaming();}}
       if(__perf.draws>__perf.budget.draws&&
-         __drawScale>(started?0.35:0.6)){
-        __drawScale=Math.max(started?0.35:0.6,__drawScale*0.82);
+         __drawScale>(started?0.65:0.75)){
+        __drawScale=Math.max(started?0.65:0.75,__drawScale*0.86);
         window.__drawScale=__drawScale;
         updateStreaming();
       }else if(__perf.draws<260&&__drawScale<1){
