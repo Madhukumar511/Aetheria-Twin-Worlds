@@ -274,7 +274,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
         s:new THREE.Vector3(t.s*rr(0.8,1.25),t.s,t.s)});
     }
   });
-  instanced(rootGeo,MAT.trunk,rootFins,true,{maxDist:190,castDist:60});
+  instanced(rootGeo,MAT.trunk,rootFins,false,{maxDist:160,cell:120});
   /* branches: primaries fork into secondary twigs that carry the
      leaf clusters, so canopies connect to the trunk visibly */
   var branchGeo=new THREE.CylinderGeometry(0.018,0.08,1,6);
@@ -349,7 +349,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
       }
     }
   });
-  instanced(clusterGeo(SOFTWARE_GL?0:1),MAT.pine,pineClusters,true,{maxDist:330});
+  instanced(clusterGeo(SOFTWARE_GL?0:1),MAT.pine,pineClusters,true,{maxDist:300,castDist:56,cell:120});
   /* oak crowns: many overlapping leaf clusters, varied greens + blossom */
   var oakClusters=[],vines=[];
   oaks.forEach(function(t){
@@ -384,7 +384,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
       }
     }
   });
-  instanced(clusterGeo(SOFTWARE_GL?0:1),MAT.leaf,oakClusters,true,{maxDist:330});
+  instanced(clusterGeo(SOFTWARE_GL?0:1),MAT.leaf,oakClusters,true,{maxDist:300,castDist:56,cell:120});
   /* individual leaf cards on oak crown shells: painted branchlets
      with layered shadow/highlight leaves and alpha gaps, so the
      crown edge reads as foliage, not a solid blob */
@@ -438,17 +438,17 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
     }
   });
   var leafCardGeo=new THREE.PlaneGeometry(1,1);
-  var leafCardMesh=instanced(leafCardGeo,leafCardMat,leafCards,false,{maxDist:250,cell:70});
+  var leafCardMesh=instanced(leafCardGeo,leafCardMat,leafCards,false,{maxDist:240,cell:120});
   leafCardMesh.receiveShadow=true;
   if(IS_DESKTOP&&!SOFTWARE_GL){
     /* crossed second layer on laptop: cards read from every angle */
     var crossed=leafCards.map(function(cd){
       return{p:cd.p,ry:cd.ry+Math.PI/2,rx:cd.rx*0.6,s:cd.s,c:cd.c};});
-    var crossedMesh=instanced(leafCardGeo,leafCardMat,crossed,false,{maxDist:250,cell:70});
+    var crossedMesh=instanced(leafCardGeo,leafCardMat,crossed,false,{maxDist:240,cell:120});
     crossedMesh.receiveShadow=true;
   }
   var vineGeo=new THREE.CylinderGeometry(0.016,0.03,1.5,5);vineGeo.translate(0,-0.75,0);
-  instanced(vineGeo,MAT.leaf,vines,false);
+  instanced(vineGeo,MAT.leaf,vines,false,{maxDist:160,cell:120});
   /* ferns + undergrowth clustered at tree bases */
   var fernMat=new THREE.MeshStandardMaterial({map:texGrassBlade,alphaTest:0.36,
     side:THREE.DoubleSide,roughness:0.78,color:0xb5d694,
@@ -473,9 +473,9 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
       s:new THREE.Vector3(rr(0.8,1.6),rr(0.8,1.5),1),
       c:tintCol(0.8,1.0,0.66)});
   }
-  instanced(fernGeo,fernMat,ferns,false,{maxDist:150,cell:60});
+  instanced(fernGeo,fernMat,ferns,false,{maxDist:140,cell:110});
   instanced(fernGeo,fernMat,ferns.map(function(f){
-    return{p:f.p,ry:f.ry+Math.PI/2,s:f.s,c:f.c};}),false,{maxDist:150,cell:60});
+    return{p:f.p,ry:f.ry+Math.PI/2,s:f.s,c:f.c};}),false,{maxDist:140,cell:110});
   /* fallen logs + stumps */
   var logGeo=new THREE.CylinderGeometry(0.17,0.22,2.6,8);
   var logs=[],stumps=[];
@@ -494,8 +494,8 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
     stumps.push({p:new THREE.Vector3(sx,heightAt(sx,sz)+0.22,sz),ry:rr(0,6.28),
       s:new THREE.Vector3(rr(0.8,1.5),rr(0.7,1.2),rr(0.8,1.5))});
   }
-  instanced(logGeo,MAT.trunk,logs,true);
-  instanced(new THREE.CylinderGeometry(0.3,0.38,0.55,9),MAT.trunk,stumps,true);
+  instanced(logGeo,MAT.trunk,logs,true,{maxDist:160,castDist:48,cell:120});
+  instanced(new THREE.CylinderGeometry(0.3,0.38,0.55,9),MAT.trunk,stumps,true,{maxDist:160,castDist:48,cell:120});
 
   /* bushes */
   var bushes=[];tries=0;
@@ -509,7 +509,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
   var bushPts=bushes.map(function(b){
     return {x:b.p.x,z:b.p.z,s:Math.max(b.s.x,b.s.z)};});
   window.bushPts=bushPts; /* camera collision (animation.js) */
-  instanced(smoothGeo(new THREE.IcosahedronGeometry(0.85,1)),MAT.leaf,bushes,false,{maxDist:270});
+  instanced(smoothGeo(new THREE.IcosahedronGeometry(0.85,1)),MAT.leaf,bushes,false,{maxDist:250,cell:120});
 
   /* rocks */
   var rocks=[];tries=0;
@@ -525,7 +525,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
       c:tmpCol.setHSL(0.08,rr(0.03,0.1),rr(0.42,0.62)).clone()});
     if(rs>0.85)colliders.push({x:rx2,z:rz2,r:rs*0.82});
   }
-  instanced(window.SCAN_ROCK.lod0,MAT.scanRock,rocks,true,{maxDist:320});
+  instanced(window.SCAN_ROCK.lod0,MAT.scanRock,rocks,true,{maxDist:280,castDist:56,cell:120});
 
   /* hero scanned props near spawn (scanned.js equivalents):
      displaced mossy boulders on gravel grounding discs + a fallen
@@ -545,7 +545,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
       colliders.push({x:sp[0],z:sp[1],r:sp[2]*0.85});
     });
     instanced(window.SCAN_ROCK.lod0,MAT.scanRock,heroRocks,true,
-      {maxDist:340});
+      {maxDist:300,castDist:56,cell:120});
     var discGeo=new THREE.CircleGeometry(1,24);
     discGeo.rotateX(-Math.PI/2);
     var discMesh=instanced(discGeo,window.SCAN_PBR.gravelMat,discs,

@@ -928,15 +928,14 @@ var frameCount=0,lastRawTs=0;
 var lastRenderTs=0;
 var __frameErrCount=0,__composerFailed=false;
 var __prevPhys={x:0,y:0,z:0,facing:0,horsePhase:0,wheelSpin:0,valid:false};
-var __perf={fps:0,ms:16.7,p95Ms:0,worstMs:0,spikes:0,draws:0,
-  tris:0,scale:1,emaMs:0,evalAt:120,cooldownUntil:0,readoutAt:0,
+var __perf={fps:0,ms:16.7,cpuMs:0,gpuMs:'N/A',p95Ms:0,worstMs:0,spikes:0,draws:0,
+  tris:0,grassCount:0,scale:1,emaMs:0,evalAt:100,cooldownUntil:0,readoutAt:0,
   texMB:0,texCount:0,geoCount:0,width:0,height:0,quality:'auto',
   audio:'menu',water:null,texAt:0,heapMB:null,chunks:0,
-  visibleObjects:0,objectsAt:0,
-  /* explicit laptop budgets (1080p, RTX 3050 target); actuals are
-     reported next to them, never replaced by them */
-  budget:{draws:350,tris:1200000,frameMs:16.7,p95Ms:20,
-    texMB:220,waterDraws:12}};
+  visibleObjects:0,objectsAt:0,showOverlay:false,
+  /* hard mobile budgets: reported next to measured actuals */
+  budget:{draws:200,tris:1000000,frameMs:16.7,p95Ms:33,
+    texMB:120,waterDraws:12}};
 /* frame-time ring buffer for p95 (preallocated, no per-frame alloc) */
 var __frameRing=new Float32Array(240),__frameRingN=0,__frameRingI=0;
 var __frameSort=new Float32Array(240);
@@ -1056,25 +1055,25 @@ function frame(ts){
        frameCount>(IS_DESKTOP?200:95)&&!window.__modelsStreaming){
       __perf.evalAt=frameCount+(IS_DESKTOP?45:30);
       var ema=__perf.emaMs;
-      if(ema>(IS_DESKTOP?22.0:28.0)&&renderScale>qualityFloor){
+      if(ema>(IS_DESKTOP?19.5:21.0)&&renderScale>qualityFloor){
         __perf.slowEvals=(__perf.slowEvals||0)+1;
-        if(__perf.slowEvals>=3){
+        if(__perf.slowEvals>=2){
           __perf.slowEvals=0;
-          renderScale=Math.max(qualityFloor,renderScale-0.05);
+          renderScale=Math.max(qualityFloor,+(renderScale-0.06).toFixed(2));
           renderer.setPixelRatio(renderScale);
           if(composer)composer.setPixelRatio(renderScale);
           onResize();
-          __perf.cooldownUntil=frameCount+180;
-          if(renderScale<=0.95){useBloom=false;setGrass(0.45);}
+          __perf.cooldownUntil=frameCount+90;
+          if(renderScale<=0.85){useBloom=false;setGrass(0.45);}
         }
-      }else if(ema>0&&ema<16.0&&renderScale<qualityMaxScale){
+      }else if(ema>0&&ema<15.8&&renderScale<qualityMaxScale){
         __perf.slowEvals=0;
-        renderScale=Math.min(qualityMaxScale,renderScale+0.06);
+        renderScale=Math.min(qualityMaxScale,+(renderScale+0.05).toFixed(2));
         renderer.setPixelRatio(renderScale);
         if(composer)composer.setPixelRatio(renderScale);
         onResize();
-        __perf.cooldownUntil=frameCount+180;
-        if(renderScale>1.05&&composer&&!__composerFailed){
+        __perf.cooldownUntil=frameCount+110;
+        if(renderScale>0.98&&composer&&!__composerFailed){
           useBloom=IS_DESKTOP;setGrass(IS_PHONE?0.85:1);}
       }else __perf.slowEvals=0;
     }
@@ -1128,6 +1127,7 @@ function frame(ts){
       console.warn('Aetheria frame update recovered',e);
     lastTs=ts;
   }
+  var __cpuT0=performance.now();
   restorePhys(savedPhys);
   if(renderer.info)renderer.info.reset();
   /* planar water reflection pass (water.js), then the real frame.
@@ -1147,29 +1147,30 @@ function frame(ts){
       try{renderer.render(scene,camera);}catch(e3){}
     }
   }
+  __perf.cpuMs=+(performance.now()-__cpuT0).toFixed(2);
   /* count AFTER the fallback too: software-GL composer throws every
      frame, and the hero gate waits on this counter */
   window.__framesRendered=(window.__framesRendered||0)+1;
   /* perf stats: real measured frame interval + submitted draws/
      triangles across shadow + composer passes (info.autoReset
-     is off; reset happens above). Readout lives in the menu. */
+     is off; reset happens above). Readout lives in the menu + F3 overlay. */
   if(renderer.info&&ts-__perf.readoutAt>500){
     __perf.readoutAt=ts;
     __perf.ms=__perf.emaMs||16.7;
     __perf.fps=__perf.ms>0?Math.round(1000/__perf.ms):0;
     __perf.draws=renderer.info.render.calls;
-    if(ts-(__perf.govAt||0)>(started?2000:900)){
+    if(ts-(__perf.govAt||0)>(started?1200:750)){
       __perf.govAt=ts;
       if(started&&!__perf.govReset){__perf.govReset=true;
         if(__drawScale<0.85){__drawScale=0.85;
           window.__drawScale=__drawScale;updateStreaming();}}
       if(__perf.draws>__perf.budget.draws&&
-         __drawScale>(started?0.65:0.75)){
-        __drawScale=Math.max(started?0.65:0.75,__drawScale*0.86);
+         __drawScale>(started?0.55:0.70)){
+        __drawScale=Math.max(started?0.55:0.70,__drawScale*0.84);
         window.__drawScale=__drawScale;
         updateStreaming();
-      }else if(__perf.draws<260&&__drawScale<1){
-        __drawScale=Math.min(1,__drawScale*1.12);
+      }else if(__perf.draws<165&&__drawScale<1){
+        __drawScale=Math.min(1,__drawScale*1.10);
         window.__drawScale=__drawScale;
         updateStreaming();
       }
@@ -1180,18 +1181,43 @@ function frame(ts){
     __perf.width=Math.round(innerWidth*renderScale);
     __perf.height=Math.round(innerHeight*renderScale);
     __perf.quality=window.__qualityPreset||'auto';
+    var gCnt=0;
+    if(window.__grassA&&window.__grassA.visible)gCnt+=window.__grassA.count||0;
+    if(window.__grassCarpet&&window.__grassCarpet.visible)gCnt+=window.__grassCarpet.count||0;
+    if(typeof __instChunks!=='undefined'){
+      for(var gi=0;gi<__instChunks.length;gi++){
+        var gm=__instChunks[gi];
+        if(gm.visible&&gm.userData.chunk&&gm.userData.chunk.grass)gCnt+=gm.count||0;
+      }
+    }
+    __perf.grassCount=gCnt;
     __perf.audio=window.AETHERIA_AUDIO?
       window.AETHERIA_AUDIO.getState():'off';
     __perf.water=window.AETHERIA_WATER?
       window.AETHERIA_WATER.stats:null;
     if(__frameRingN>20){
-      __frameSort.set(__frameRing.subarray(0,__frameRingN));
-      var sorted=Array.prototype.slice.call(
-        __frameSort.subarray(0,__frameRingN)).sort(
-        function(a,b){return a-b;});
-      __perf.p95Ms=+sorted[Math.min(sorted.length-1,
-        Math.floor(sorted.length*0.95))].toFixed(1);
-      __perf.worstMs=+sorted[sorted.length-1].toFixed(1);
+      var sView=__frameSort.subarray(0,__frameRingN);
+      sView.set(__frameRing.subarray(0,__frameRingN));
+      sView.sort();
+      __perf.p95Ms=+sView[Math.min(__frameRingN-1,
+        Math.floor(__frameRingN*0.95))].toFixed(1);
+      __perf.worstMs=+sView[__frameRingN-1].toFixed(1);
+    }
+    var po=document.getElementById('perfOverlay');
+    if(po&&__perf.showOverlay){
+      var mainD=__perf.draws-(__perf.reflDraws||0);
+      var dcTag=__perf.draws<=__perf.budget.draws?'PASS':'OVER';
+      var triK=Math.round(__perf.tris/1000);
+      var triTag=__perf.tris<=__perf.budget.tris?'PASS':'OVER';
+      po.textContent=
+        'PERF '+__perf.quality.toUpperCase()+'  ['+dcTag+'/'+triTag+']\n'+
+        'FPS  '+(__frameRingN>20?__perf.fps:'n/a')+'  CPU '+__perf.cpuMs+'ms\n'+
+        'GPU  '+__perf.gpuMs+' (WebGL)\n'+
+        'DC   '+__perf.draws+'/'+__perf.budget.draws+' (R:'+(__perf.reflDraws||0)+' M+S:'+mainD+')\n'+
+        'TRIS '+triK+'K / 1000K\n'+
+        'GRASS '+__perf.grassCount+'\n'+
+        'SCALE '+__perf.scale.toFixed(2)+'  D:'+__drawScale.toFixed(2);
+      po.style.borderColor=__perf.draws<=__perf.budget.draws?'rgba(110,231,183,0.65)':'rgba(248,113,113,0.75)';
     }
     __perf.heapMB=(performance&&performance.memory)?
       +(performance.memory.usedJSHeapSize/1048576).toFixed(1):null;
@@ -2211,4 +2237,20 @@ if(window.__wadeLoadFailed){
   __enterBtn.disabled=true;
   __enterBtn.textContent='Play';
 }else{__enterBtn.disabled=false;__enterBtn.textContent='Play';}
+window.__togglePerfOverlay=function(){
+  __perf.showOverlay=!__perf.showOverlay;
+  var el=document.getElementById('perfOverlay');
+  if(el)el.hidden=!__perf.showOverlay;
+  return __perf.showOverlay;
+};
+window.addEventListener('keydown',function(ev){
+  if(ev.key==='F3'){ev.preventDefault();window.__togglePerfOverlay();}
+});
+(function(){
+  var plEl=document.getElementById('perfLine');
+  if(plEl){
+    plEl.style.cursor='pointer';
+    plEl.addEventListener('click',function(){window.__togglePerfOverlay();});
+  }
+})();
 requestAnimationFrame(frame);

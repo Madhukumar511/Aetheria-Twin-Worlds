@@ -684,18 +684,18 @@ function applyQuality(q){
     renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?2.0:1.5);
     setShadow(2048);setGrass(IS_DESKTOP?1.0:0.82);
     useBloom=IS_DESKTOP;motionBlurOn=false;}
-  if(q==='med'){renderTier.shadowScale=IS_DESKTOP?1.0:0.9;renderTier.mist=true;renderTier.ao=true;
-    qualityMaxScale=IS_DESKTOP?1.5:1.35;qualityFloor=IS_DESKTOP?0.95:0.85;
-    renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.35:1.08);
-    setShadow(IS_DESKTOP?1536:1024);setGrass(0.55);useBloom=IS_DESKTOP;motionBlurOn=false;}
-  if(q==='low'){renderTier.shadowScale=IS_DESKTOP?1.25:1.0;renderTier.mist=false;renderTier.ao=false;
-    qualityMaxScale=1.0;qualityFloor=0.72;renderScale=IS_DESKTOP?0.95:0.8;
+  if(q==='med'){renderTier.shadowScale=IS_DESKTOP?0.9:0.78;renderTier.mist=true;renderTier.ao=true;
+    qualityMaxScale=IS_DESKTOP?1.35:1.0;qualityFloor=IS_DESKTOP?0.78:0.70;
+    renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.25:0.92);
+    setShadow(1024);setGrass(0.55);useBloom=IS_DESKTOP;motionBlurOn=false;}
+  if(q==='low'){renderTier.shadowScale=IS_DESKTOP?1.0:0.85;renderTier.mist=false;renderTier.ao=false;
+    qualityMaxScale=1.0;qualityFloor=0.70;renderScale=IS_DESKTOP?0.88:0.72;
     setShadow(512);setGrass(0.32);useBloom=false;motionBlurOn=false;}
-  if(q==='auto'){renderTier.shadowScale=IS_DESKTOP?0.95:0.78;renderTier.mist=true;renderTier.ao=true;
-    qualityMaxScale=IS_DESKTOP?2.25:1.35;
-    qualityFloor=IS_DESKTOP?1.0:0.85;
-    renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.75:1.0);
-    setShadow(IS_DESKTOP?2048:1024);setGrass(IS_DESKTOP?1:0.65);
+  if(q==='auto'){renderTier.shadowScale=IS_DESKTOP?0.9:0.72;renderTier.mist=true;renderTier.ao=true;
+    qualityMaxScale=IS_DESKTOP?2.0:1.0;
+    qualityFloor=IS_DESKTOP?0.78:0.70;
+    renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.5:0.90);
+    setShadow(IS_DESKTOP?2048:1024);setGrass(IS_DESKTOP?0.9:0.60);
     useBloom=IS_DESKTOP;motionBlurOn=false;}
   if(SOFTWARE_GL){renderScale=0.5;qualityMaxScale=0.5;qualityFloor=0.5;useBloom=false;}
   renderer.setPixelRatio(renderScale);
