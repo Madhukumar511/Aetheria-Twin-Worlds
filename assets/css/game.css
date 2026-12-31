@@ -107,9 +107,9 @@
   #win h2{margin:0;font-size:34px;letter-spacing:.18em;font-weight:400}
   #win p{color:#e2d2ac}
   body.minimal-hud #topbar,body.minimal-hud #compass,body.minimal-hud #modebar,
-  body.minimal-hud #meters,body.minimal-hud #timeWrap,body.minimal-hud #swordHp,
+  body.minimal-hud #meters,body.minimal-hud #timeWrap,body.minimal-hud #swordHp,body.minimal-hud #playerPostureBar,
   body.minimal-hud #toolbar{display:none!important}
-  body.prestart .hud,body.prestart #swordHp,body.prestart #comboCount,body.prestart #bossBar,body.prestart #animDebug{display:none!important}
+  body.prestart .hud,body.prestart #swordHp,body.prestart #comboCount,body.prestart #bossBar,body.prestart #sekiroPeril,body.prestart #sekiroDeathblow,body.prestart #playerPostureBar,body.prestart #animDebug{display:none!important}
   #err{position:fixed;z-index:50;left:50%;transform:translateX(-50%);
     bottom:calc(150px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     max-width:min(92vw,460px);display:none;pointer-events:none;text-align:center;
@@ -172,14 +172,57 @@
     #objective{max-width:calc(100vw - 94px)}
   }
 
-  #bossBar{position:fixed;z-index:6;top:calc(64px + env(safe-area-inset-top,0px));left:50%;
-    transform:translateX(-50%);width:min(760px,86vw);display:none;text-align:center;pointer-events:none}
-  #bossBar .bossName{font-size:clamp(15px,2.6vw,23px);letter-spacing:.42em;color:#e9d8ff;
-    text-shadow:0 0 14px rgba(138,77,255,.9),0 2px 6px #000}
-  #bossBar .bossTrack{margin-top:6px;height:13px;border:1px solid rgba(233,216,255,.75);
-    background:rgba(10,6,18,.72);box-shadow:0 0 18px rgba(57,255,122,.35),inset 0 0 8px #000}
-  #bossFill{height:100%;width:100%;background:linear-gradient(90deg,#1fe05e,#8affb0,#39ff7a);
-    box-shadow:0 0 14px rgba(57,255,122,.9);transition:width .18s}
+  #bossBar{position:fixed;z-index:6;top:calc(58px + env(safe-area-inset-top,0px));left:50%;
+    transform:translateX(-50%);width:min(680px,78vw);display:none;text-align:center;pointer-events:none}
+  #bossBar .bossHead{display:flex;align-items:center;justify-content:center;gap:10px}
+  #bossBar .bossNodes{display:flex;gap:6px;align-items:center}
+  #bossBar .bNode{width:13px;height:13px;border-radius:50%;border:2px solid rgba(255,215,180,.85);
+    background:rgba(20,6,10,.8);box-shadow:inset 0 0 4px #000;transition:all .25s}
+  #bossBar .bNode.on{background:radial-gradient(circle at 35% 35%,#ff8266,#d61c1c 65%,#6b0000);
+    box-shadow:0 0 12px rgba(255,48,38,.95),0 0 22px rgba(255,90,40,.55)}
+  #bossBar .bossName{font-size:clamp(14px,2.3vw,20px);letter-spacing:.34em;color:#f5e6d3;
+    text-shadow:0 0 12px rgba(214,28,28,.85),0 2px 6px #000}
+  #bossBar .bossTrack{margin-top:5px;height:10px;border:1px solid rgba(255,210,180,.72);
+    background:rgba(14,5,8,.78);box-shadow:0 0 14px rgba(180,22,22,.4),inset 0 0 6px #000}
+  #bossFill{height:100%;width:100%;background:linear-gradient(90deg,#8c1212,#d92b2b,#ff5b42);
+    box-shadow:0 0 10px rgba(255,60,42,.7);transition:width .16s}
+  #bossBar .bossPostureTrack{position:relative;margin:5px auto 0;width:62%;height:8px;
+    border:1px solid rgba(255,204,92,.78);background:rgba(14,9,4,.86);overflow:hidden}
+  #bossPostureFill{position:absolute;left:50%;top:0;height:100%;min-height:8px;width:0%;display:block;
+    transform:translateX(-50%);background:linear-gradient(90deg,#ff6a00,#ffd447 50%,#ff6a00);
+    box-shadow:0 0 10px rgba(255,190,50,.95);transition:width .09s,background .15s;will-change:width}
+  #bossPostureFill.hot{background:linear-gradient(90deg,#ff2a00,#fff0a6 50%,#ff2a00);
+    box-shadow:0 0 16px rgba(255,120,20,1)}
+  #playerPostureBar{position:fixed;z-index:6;left:50%;bottom:calc(82px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translateX(-50%);width:min(260px,38vw);height:6px;display:none;pointer-events:none;
+    border:1px solid rgba(255,204,92,.72);background:rgba(12,8,4,.82);overflow:hidden}
+  #playerPostureBar.on{display:block}
+  #playerPostureFill{position:absolute;left:50%;top:0;height:100%;min-height:6px;width:0%;display:block;
+    transform:translateX(-50%);background:linear-gradient(90deg,#e67e22,#ffe066 50%,#e67e22);
+    box-shadow:0 0 8px rgba(255,196,60,.85);transition:width .08s;will-change:width}
+  #playerPostureFill.hot{background:linear-gradient(90deg,#ff2a00,#fff0a6 50%,#ff2a00);
+    box-shadow:0 0 14px rgba(255,100,20,1)}
+  #sekiroPeril{position:fixed;z-index:9;left:50%;top:42%;transform:translate(-50%,-50%) scale(.7);
+    opacity:0;pointer-events:none;text-align:center;transition:opacity .12s,transform .16s}
+  #sekiroPeril.on{opacity:1;transform:translate(-50%,-50%) scale(1.04)}
+  #sekiroPeril .kanji{font-size:clamp(42px,9vw,72px);font-weight:900;line-height:1;color:#ff2626;
+    text-shadow:0 0 24px rgba(255,20,20,1),0 0 44px rgba(255,80,20,.8),0 4px 10px #000}
+  #sekiroPeril .pLabel{margin-top:4px;font-size:clamp(10px,1.8vw,14px);letter-spacing:.26em;font-weight:700;
+    color:#ffe8cc;text-shadow:0 0 10px #ff2626,0 2px 6px #000}
+  #sekiroDeathblow{position:fixed;z-index:9;left:50%;top:48%;transform:translate(-50%,-50%);
+    display:none;pointer-events:none;text-align:center}
+  #sekiroDeathblow.on{display:block}
+  #sekiroDeathblow .dbOuter{width:64px;height:64px;margin:0 auto;border-radius:50%;
+    border:3px solid #ff3b30;box-shadow:0 0 24px rgba(255,36,24,.95),inset 0 0 14px rgba(255,50,30,.75);
+    animation:dbPulse .55s infinite alternate}
+  #sekiroDeathblow .dbCore{width:24px;height:24px;margin:-44px auto 0;border-radius:50%;
+    background:radial-gradient(circle,#fff4d6,#ff2b2b 58%,#7a0000);box-shadow:0 0 22px #ff2b2b}
+  #sekiroDeathblow .dbTxt{margin-top:30px;font-size:12px;letter-spacing:.28em;font-weight:800;
+    color:#ffe4d6;text-shadow:0 0 10px #ff2b2b,0 2px 6px #000}
+  #attackBtn.exec{background:radial-gradient(circle,#ff4d3b,#9e0b0f 75%)!important;
+    border-color:#ffd447!important;color:#fff7e0!important;
+    box-shadow:0 0 20px rgba(255,48,32,.95)!important;animation:dbPulse .5s infinite alternate}
+  @keyframes dbPulse{from{transform:scale(.88);opacity:.8}to{transform:scale(1.18);opacity:1}}
   #swordHp{position:fixed;z-index:6;left:16px;bottom:calc(118px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     display:flex;align-items:center;gap:7px;pointer-events:none}
   #swordHp .swordIcon{font-size:25px;filter:drop-shadow(0 0 7px rgba(255,61,240,.95))}

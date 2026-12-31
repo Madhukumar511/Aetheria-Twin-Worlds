@@ -191,33 +191,33 @@ var __worldLOD={last:0,builds:0};
       'float wRock=sA.b*(1.0-slopeK)+slopeK;float wDirt=sA.a*(1.0-slopeK);'+
       'float wLush=sB.r*(1.0-slopeK);float wSand=sB.g*(1.0-slopeK);'+
       'float wSnow=sB.b*(1.0-slopeK);float wForest=sB.a*(1.0-slopeK);'+
-      'vec3 grass=mix(texture2D(map,p*0.085).rgb,'+
-      'texture2D(map,mat2(0.8,-0.6,0.6,0.8)*p*0.027+vec2(7.3,2.9)).rgb,'+
+      'vec3 grass=mix(texture2D(map,p*0.145).rgb,'+
+      'texture2D(map,mat2(0.8,-0.6,0.6,0.8)*p*0.042+vec2(7.3,2.9)).rgb,'+
       'smoothstep(0.32,0.68,rvNoise(p*0.018)))*uGrassTint;'+
-      'vec3 lush=texture2D(map,mat2(-0.45,0.89,-0.89,-0.45)*p*0.11+vec2(3.1,8.4)).rgb'+
+      'vec3 lush=texture2D(map,mat2(-0.45,0.89,-0.89,-0.45)*p*0.165+vec2(3.1,8.4)).rgb'+
       '*uGrassTint*vec3(0.68,0.96,0.58);'+
       'float rockBlend=smoothstep(0.3,0.7,rvNoise(p*0.021+9.0));'+
       'vec3 groundCol=grass*wGrass'+
-      '+texture2D(tDry,p*0.13).rgb*vec3(0.88,1.0,0.72)*wDry'+
-      '+mix(texture2D(tRock,p*0.07).rgb,'+
-      'texture2D(tRock,mat2(0.6,-0.8,0.8,0.6)*p*0.045+vec2(4.7,1.3)).rgb,'+
+      '+texture2D(tDry,p*0.18).rgb*vec3(0.88,1.0,0.72)*wDry'+
+      '+mix(texture2D(tRock,p*0.115).rgb,'+
+      'texture2D(tRock,mat2(0.6,-0.8,0.8,0.6)*p*0.068+vec2(4.7,1.3)).rgb,'+
       'rockBlend)*wRock'+
-      '+texture2D(tDirt,p*0.16).rgb*wDirt'+
+      '+texture2D(tDirt,p*0.24).rgb*wDirt'+
       '+lush*wLush'+
-      '+texture2D(tSand,p*0.2).rgb*wSand'+
-      '+texture2D(tSnow,p*0.05).rgb*wSnow'+
-      '+texture2D(tForest,p*0.14).rgb*wForest;'+
+      '+texture2D(tSand,p*0.24).rgb*wSand'+
+      '+texture2D(tSnow,p*0.08).rgb*wSnow'+
+      '+texture2D(tForest,p*0.20).rgb*wForest;'+
       'diffuseColor.rgb*=groundCol;'+
       (scan?
       /* packed detail: RG normal XY, B AO, A roughness */
-      'vec4 dGrass=scanDetail(0.0,p*0.085);'+
-      'vec4 dDry=scanDetail(1.0,p*0.13);'+
-      'vec4 dRock=mix(scanDetail(2.0,p*0.07),'+
-      'scanDetail(2.0,mat2(0.6,-0.8,0.8,0.6)*p*0.045+vec2(4.7,1.3)),rockBlend);'+
-      'vec4 dDirt=scanDetail(3.0,p*0.16);'+
-      'vec4 dSand=scanDetail(4.0,p*0.2);'+
-      'vec4 dSnow=scanDetail(5.0,p*0.05);'+
-      'vec4 dForest=scanDetail(6.0,p*0.14);'+
+      'vec4 dGrass=scanDetail(0.0,p*0.145);'+
+      'vec4 dDry=scanDetail(1.0,p*0.18);'+
+      'vec4 dRock=mix(scanDetail(2.0,p*0.115),'+
+      'scanDetail(2.0,mat2(0.6,-0.8,0.8,0.6)*p*0.068+vec2(4.7,1.3)),rockBlend);'+
+      'vec4 dDirt=scanDetail(3.0,p*0.24);'+
+      'vec4 dSand=scanDetail(4.0,p*0.24);'+
+      'vec4 dSnow=scanDetail(5.0,p*0.08);'+
+      'vec4 dForest=scanDetail(6.0,p*0.20);'+
       'gScanN=(dGrass.rg*2.0-1.0)*(wGrass+wLush)'+
       '+(dDry.rg*2.0-1.0)*wDry+(dRock.rg*2.0-1.0)*wRock'+
       '+(dDirt.rg*2.0-1.0)*wDirt+(dSand.rg*2.0-1.0)*wSand'+
@@ -253,6 +253,7 @@ var __worldLOD={last:0,builds:0};
     return lod;
   }
   var group=new THREE.Group();group.name='terrainChunks';
+  group.userData.noMerge=true;
   scene.add(group);
   var chunkMap={};
   var waterGeoShared=null;
@@ -534,6 +535,7 @@ var waterMat=new THREE.ShaderMaterial({
    waterline, so chunk edges never show. `water` is a group;
    water.js toggles its visibility for the reflection pass. */
 var water=new THREE.Group();water.name='waterChunks';
+water.userData.noMerge=true;
 scene.add(water);
 window.__waterUniforms=waterUniforms;
 

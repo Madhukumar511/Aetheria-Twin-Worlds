@@ -651,17 +651,17 @@ function releaseHeroGate(){
         window.__loadProgressReset(84);
       window.__wadeLoadFailed=false;
       var wadeT=Date.now();
-      /* Prefer real 49-bone rigged SkinnedMesh (11.3k tris, real Idle/Walk/Run
-         clips, 7.8x lighter than unrigged 89k wade.glb). Fall back cleanly to
-         wade.glb if unavailable. */
+      /* Load user's OWN Wade rigged onto 49 real Mixamo bones in Blender
+         (assets/models/wade-rigged.glb — 30.3k tris vs 89k unrigged,
+         embedded Wade PBR maps, real Idle/Walk/Run skeletal clips). */
       var riggedOK=false;
       if(!window.__realWade&&!window.__heroRigged&&THREE.GLTFLoader){
         try{
-          var rUrl='assets/models/hero-rigged.glb'+(window.AETHERIA_ASSET_V||'');
+          var rUrl='assets/models/wade-rigged.glb'+(window.AETHERIA_ASSET_V||'');
           var rGltf=await new Promise(function(res,rej){
             new THREE.GLTFLoader().load(rUrl,res,function(ev){
               if(ev&&ev.total&&window.__loadProgress)
-                window.__loadProgress(84+(ev.loaded/ev.total)*14,'Loading hero rig');
+                window.__loadProgress(84+(ev.loaded/ev.total)*14,'Loading rigged Wade');
             },rej);
           });
           if(rGltf&&rGltf.scene&&rGltf.animations&&rGltf.animations.length){
@@ -670,13 +670,18 @@ function releaseHeroGate(){
               if(o.isMesh){
                 o.castShadow=!SOFTWARE_GL;o.receiveShadow=true;
                 o.frustumCulled=false;
-                if(o.material&&o.material.map){
-                  o.material.map.anisotropy=MAX_ANISO;
-                  o.material.map.colorSpace=THREE.SRGBColorSpace;
+                var wm=o.material;
+                if(wm){
+                  if(wm.map){wm.map.anisotropy=MAX_ANISO;wm.map.colorSpace=THREE.SRGBColorSpace;}
+                  if(wm.normalMap){wm.normalMap.anisotropy=MAX_ANISO;if(wm.normalScale)wm.normalScale.set(1.25,1.25);}
+                  wm.roughness=Math.min(wm.roughness==null?1:wm.roughness,0.82);
+                  wm.metalness=0;
+                  if(wm.color)wm.color.setRGB(1.04,1.02,1.0);
+                  wm.envMapIntensity=0.65;
                 }
               }
             });
-            /* Mixamo Soldier.glb faces -Z locally; rotate PI so hero faces +Z forward */
+            /* Wade faces +Y in Blender -> -Z in glTF -> rotate PI so Wade faces +Z forward */
             hs.rotation.y=Math.PI;
             hs.scale.setScalar(1.0);
             var hMixer=new THREE.AnimationMixer(hs);
@@ -691,16 +696,16 @@ function releaseHeroGate(){
             window.__heroRigged=true;
             window.__realWade=true;
             var rigH=dummyCharRig();
-            rigH.root.name='hero-rigged-root';
+            rigH.root.name='wade-rigged-root';
             rigH.root.add(hs);
             rigH.root.position.copy(player.root.position);
             rigH.root.rotation.copy(player.root.rotation);
             scene.remove(player.root);rigH.root.visible=true;
             scene.add(rigH.root);player=rigH;
             riggedOK=true;
-            if(window.console)console.info('Rigged hero GLB in (49 bones, 11.4k tris):',Object.keys(hActs));
+            if(window.console)console.info('Wade 49-bone rigged GLB in (30.3k tris):',Object.keys(hActs));
           }
-        }catch(re){if(window.console)console.warn('hero-rigged fallback to wade.glb',re&&re.message);}
+        }catch(re){if(window.console)console.warn('wade-rigged fallback to wade.glb',re&&re.message);}
       }
       var glb=(riggedOK||window.__realWade)?true:
         await loadHeroGLB('assets/models/wade.glb',3,function(f){

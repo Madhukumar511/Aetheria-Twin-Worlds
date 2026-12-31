@@ -4,7 +4,7 @@
    share one global scope; do not reorder. */
 /* ---------- procedural textures ---------- */
 function canvasTex(w,h,draw,rx,ry){
-  var mScale=(typeof IS_DESKTOP!=='undefined'&&!IS_DESKTOP&&w>=512)?0.5:1;
+  var mScale=(typeof SOFTWARE_GL!=='undefined'&&SOFTWARE_GL&&w>=512)?0.5:1;
   var cw=Math.max(64,Math.round(w*mScale)),ch=Math.max(64,Math.round(h*mScale));
   var c=document.createElement('canvas');c.width=cw;c.height=ch;
   var ctx=c.getContext('2d');

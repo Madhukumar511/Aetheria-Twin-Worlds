@@ -1698,6 +1698,9 @@ function registerStreamable(child){
 (function registerStreamables(){
   var exempt=[portalGroup,jumpPlane,chuteGroup,carGroup,horse.g,
     player.root,cityChar.root];
+  var _tc=scene.getObjectByName('terrainChunks'),_wc=scene.getObjectByName('waterChunks');
+  if(_tc)exempt.push(_tc);
+  if(_wc)exempt.push(_wc);
   /* exempt from streaming, not from merging: car body panels are
      direct children (wheels/flames live in pivot groups and stay
      articulated); portal/plane/chute merge eligible meshes only */
@@ -1768,7 +1771,8 @@ function batchStaticScene(exempt){
   var wp=new THREE.Vector3();
   scene.children.slice().forEach(function(top){
     if(exempt.indexOf(top)>=0||top.userData.streamLive||
-       top.userData.noMerge)return;
+       top.userData.noMerge||top.name==='terrainChunks'||
+       top.name==='waterChunks'||/^outer_/.test(top.name||''))return;
     if(typeof bossGroup!=='undefined'&&top===bossGroup)return;
     var meshCount=0,hasSprite=false;
     top.traverse(function(o){

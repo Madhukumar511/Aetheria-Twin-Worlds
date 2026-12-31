@@ -468,6 +468,7 @@
 
     var group = new THREE.Group();
     group.name = 'outer_' + key;
+    group.userData.noMerge = true;
     var defs = [
       [pineGeo, vcMat, lists.pine, true],
       [oakGeo, vcMat, lists.oak, true],

@@ -16,9 +16,13 @@ var ARENA=MAP_ARENA.arena||{x:-132,z:-2,r:34};
 var combat={drawn:false,attack:0,attackKind:null,combo:0,comboTimer:0,comboCount:0,
   blocking:false,parryWindow:0,dodge:0,iframes:0,hitStop:0,shake:0,lockOn:false,
   swordDmg:1,airDashUsed:false,hurt:0,attackDur:0.42,comboInit:true,blockHit:0,parryPose:0,
+  posture:0,maxPosture:100,
   hurtDir:0,dodgeDirRel:0,dodgeAir:false};
 var __bossHp=(MAP_ARENA.boss&&MAP_ARENA.boss.hp)||1200;
-var boss={hp:__bossHp,maxHp:__bossHp,poise:(MAP_ARENA.boss&&MAP_ARENA.boss.poise)||100,state:'sleep',t:0,phase:1,x:ARENA.x,z:ARENA.z-8,
+var boss={hp:__bossHp,maxHp:__bossHp,poise:(MAP_ARENA.boss&&MAP_ARENA.boss.poise)||100,
+  posture:0,maxPosture:100,deathblows:2,maxDeathblows:2,deathblowReady:false,
+  perilous:null,perilT:0,mikiriDone:false,
+  state:'sleep',t:0,phase:1,x:ARENA.x,z:ARENA.z-8,
   ry:0,attackKind:null,flash:0,stagger:0,defeated:false,respawn:0};
 var swordGroup=null,swordTip=null,trailMesh=null,trailPts=[];
 var bossGroup=null,bossArmL=null,bossArmR=null,bossHead=null,bossFlames=[];
@@ -540,10 +544,74 @@ function ensureSwordAttached(){
   }
 }
 function bossDist(){return Math.hypot(boss.x-P.pos.x,boss.z-P.pos.z);}
+function showPeril(text,dur){
+  var el=document.getElementById('sekiroPeril'),lb=document.getElementById('perilLabel');
+  if(!el)return;
+  if(lb)lb.textContent=text||'PERILOUS';
+  el.classList.add('on');
+  boss.perilT=dur||0.85;
+  tone(880,0.09,0.07,'sawtooth');tone(540,0.22,0.08,'sawtooth',0.06);
+}
+function clearPeril(){
+  boss.perilT=0;boss.perilous=null;
+  var el=document.getElementById('sekiroPeril');
+  if(el)el.classList.remove('on');
+}
+function addBossPosture(amt){
+  if(boss.state==='sleep'||boss.defeated||boss.deathblowReady)return;
+  boss.posture=Math.min(boss.maxPosture,boss.posture+amt);
+  if(boss.posture>=boss.maxPosture){
+    boss.posture=boss.maxPosture;
+    boss.state='stagger';boss.t=0;boss.deathblowReady=true;clearPeril();
+    toast('POSTURE BROKEN','Strike ATK for DEATHBLOW');
+    tone(110,0.65,0.11,'sawtooth');tone(1760,0.18,0.06,'triangle');
+    combat.hitStop=0.09;combat.shake=0.45;
+    spawnBurst(boss.x,heightAt(boss.x,boss.z)+5.2,boss.z,32,3.2,2.8,0xff3b30);
+    updateBossHUD();
+  }
+}
+function performDeathblow(){
+  if(!boss.deathblowReady||boss.defeated)return false;
+  boss.deathblowReady=false;clearPeril();
+  boss.deathblows=Math.max(0,boss.deathblows-1);
+  boss.posture=0;
+  combat.hitStop=0.18;combat.shake=0.85;
+  var gy=heightAt(boss.x,boss.z);
+  spawnBurst(boss.x,gy+4.8,boss.z,70,4.5,4.2,0xff2b2b);
+  spawnBurst(boss.x,gy+4.2,boss.z,40,3.8,3.2,0xffd447);
+  spawnDebris(boss.x,gy+5,boss.z,18);
+  tone(92,0.55,0.14,'sawtooth');tone(1320,0.22,0.08,'square');noiseBurst(0.28,1600,0.12);
+  window.__combatStats.hits++;
+  window.__combatStats.lastHitAt=elapsed;
+  if(boss.deathblows>0){
+    /* Phase 2 resurrection: enraged, faster, more perilous attacks */
+    boss.phase=2;
+    boss.hp=boss.maxHp;
+    boss.state='recover';boss.t=-0.8;
+    if(bossGroup)bossGroup.rotation.x=0;
+    toast('DEATHBLOW','Phase 2 — Emberfall awakens enraged');
+    if(typeof showSubtitle==='function')showSubtitle('Wade','One more Deathblow ends this!',3.2);
+  }else{
+    boss.hp=0;boss.defeated=true;boss.state='dead';boss.t=0;boss.respawn=180;
+    combat.lockOn=false;
+    P.hp=100;P.stamina=100;combat.posture=0;combat.swordDmg=1.5;
+    toast('SHINOBI EXECUTION','The Emberfall Giant falls. Blade empowered (+50% dmg).');
+    setObjective('The giant is defeated. Aetheria breathes again.',
+      'Gold '+P.gold+' / 8 · Landmarks '+P.found+' / '+landmarks.length,9);
+    tone(523,0.8,0.07,'sine');tone(784,0.9,0.06,'sine',0.2);tone(1046,1.1,0.05,'sine',0.42);
+    window.__combatStats.bossDeaths++;
+    if(window.AETHERIA_AUDIO)window.AETHERIA_AUDIO.sting('boss');
+    if(typeof showSubtitle==='function')showSubtitle('Wade','Shinobi Execution. Aetheria breathes again.',4.5);
+  }
+  updateBossHUD();
+  return true;
+}
 function damageBoss(amount,heavy){
   if(boss.state==='sleep'||boss.defeated)return;
+  if(boss.deathblowReady){performDeathblow();return;}
   boss.hp-=amount*combat.swordDmg;
-  boss.poise-=heavy?26:11;
+  var posDmg=heavy?20:10;
+  if(boss.state==='recover'||boss.state==='stagger')posDmg*=1.6;
   boss.flash=1;
   window.__combatStats.hits++;
   window.__combatStats.damage+=amount*combat.swordDmg;
@@ -552,63 +620,66 @@ function damageBoss(amount,heavy){
   var fill=document.getElementById('bossFill');
   if(fill){fill.classList.add('hit');
     setTimeout(function(){fill.classList.remove('hit');},130);}
-  combat.hitStop=heavy?0.085:0.045;
-  combat.shake=Math.min(0.5,combat.shake+(heavy?0.3:0.16));
+  combat.hitStop=heavy?0.075:0.04;
+  combat.shake=Math.min(0.5,combat.shake+(heavy?0.3:0.15));
   combat.comboCount++;combat.comboTimer=2.6;
   spawnBurst(P.pos.x+Math.sin(P.facing)*1.6,P.pos.y+2.2,P.pos.z+Math.cos(P.facing)*1.6,
-    heavy?22:13,2.2,2.4,0xff3df0);
-  spawnDebris(boss.x+rr(-1.5,1.5),heightAt(boss.x,boss.z)+rr(2,6),boss.z+rr(-1.5,1.5),heavy?7:4);
+    heavy?20:12,2.2,2.4,0xffd447);
+  spawnDebris(boss.x+rr(-1.5,1.5),heightAt(boss.x,boss.z)+rr(2,6),boss.z+rr(-1.5,1.5),heavy?6:3);
   tone(heavy?180:320,0.12,0.07,'sawtooth');noiseBurst(0.09,2400,0.05);
-  if(boss.poise<=0&&boss.hp>0){
-    boss.state='stagger';boss.t=0;boss.poise=100;
-    toast('STAGGERED','Strike now — heavy attacks deal bonus damage');
-    tone(98,0.7,0.09,'sawtooth');
-  }
-  var newPhase=boss.hp>boss.maxHp*0.66?1:boss.hp>boss.maxHp*0.33?2:3;
-  if(newPhase!==boss.phase&&boss.hp>0){
-    boss.phase=newPhase;
-    toast(newPhase===2?'THE GIANT BURNS HOTTER':'ENRAGED','New attacks — watch the telegraphs');
-    noiseBurst(0.8,300,0.16);combat.shake=0.55;
-    spawnBurst(boss.x,heightAt(boss.x,boss.z)+6,boss.z,40,3.4,3.4,0x39ff7a);
-  }
-  if(boss.hp<=0){
-    boss.hp=0;boss.defeated=true;boss.state='dead';boss.t=0;boss.respawn=180;
-    combat.lockOn=false;
-    P.hp=100;P.stamina=100;combat.swordDmg=1.5;
-    toast('GIANT FELLED','The Emberfall Giant crumbles. Your blade burns brighter (+50% damage).');
-    setObjective('The giant is defeated. Aetheria breathes again.',
-      'Gold '+P.gold+' / 8 · Landmarks '+P.found+' / '+landmarks.length,9);
-    tone(523,0.8,0.07,'sine');tone(784,0.9,0.06,'sine',0.2);tone(1046,1.1,0.05,'sine',0.42);
-    window.__combatStats.bossDeaths++;
-    if(window.AETHERIA_AUDIO)window.AETHERIA_AUDIO.sting('boss');
-    if(typeof showSubtitle==='function')showSubtitle('Wade',
-      'The Giant is down. Aetheria breathes again.',4.5);
-    spawnBurst(boss.x,heightAt(boss.x,boss.z)+5,boss.z,90,4.5,4.5,0x39ff7a);
-    spawnDebris(boss.x,heightAt(boss.x,boss.z)+6,boss.z,26);
-    combat.shake=0.8;
+  addBossPosture(posDmg);
+  if(boss.hp<=0&&!boss.defeated){
+    boss.hp=1;
+    boss.posture=boss.maxPosture;
+    boss.state='stagger';boss.t=0;boss.deathblowReady=true;clearPeril();
+    toast('DEATHBLOW READY','Strike ATK to execute!');
+    tone(110,0.55,0.1,'sawtooth');
   }
   updateBossHUD();
 }
 function damagePlayer(amount,fromX,fromZ){
-  if(combat.iframes>0||boss.defeated)return;
-  if(combat.parryWindow>0){
-    combat.parryWindow=0;combat.hitStop=0.12;combat.shake=0.35;
-    combat.parryPose=0.45;
-    boss.poise-=55;
-    toast('PARRIED','Perfect timing');
-    tone(1560,0.25,0.08,'square');noiseBurst(0.12,3200,0.07);
-    spawnBurst(P.pos.x,P.pos.y+1.5,P.pos.z,20,2.4,2.2,0xffe97a);
-    if(boss.poise<=0&&boss.hp>0){boss.state='stagger';boss.t=0;boss.poise=100;}
+  if(boss.defeated)return;
+  /* Mikiri Counter: dodge into a perilous lunge/thrust */
+  if(boss.perilous==='thrust'&&combat.dodge>0&&!boss.mikiriDone){
+    boss.mikiriDone=true;clearPeril();
+    combat.hitStop=0.11;combat.shake=0.5;
+    combat.posture=Math.max(0,combat.posture-20);
+    toast('MIKIRI COUNTER','Thrust crushed — massive posture damage!');
+    tone(1480,0.2,0.09,'square');tone(210,0.28,0.11,'sawtooth');
+    spawnBurst(P.pos.x,P.pos.y+1.4,P.pos.z,32,3.0,2.5,0xff5a2a);
+    spawnBurst(P.pos.x,P.pos.y+1.6,P.pos.z,18,2.4,2.2,0xffd447);
+    addBossPosture(55);
     return;
   }
-  if(combat.blocking){
-    amount*=0.22;P.stamina=Math.max(0,P.stamina-18);
+  if(combat.iframes>0)return;
+  /* Perilous attacks cannot be blocked cleanly (must Jump sweep or Mikiri thrust) */
+  var canBlock=!boss.perilous;
+  if(canBlock&&combat.parryWindow>0){
+    combat.parryWindow=0;combat.hitStop=0.075;combat.shake=0.38;
+    combat.parryPose=0.45;
+    combat.posture=Math.min(combat.maxPosture-1,combat.posture+8);
+    toast('DEFLECTED','Perfect clang — posture damaged!');
+    tone(1760,0.22,0.08,'square');tone(1180,0.26,0.06,'triangle',0.02);
+    noiseBurst(0.11,4200,0.09);
+    spawnBurst(P.pos.x,P.pos.y+1.5,P.pos.z,26,2.8,2.4,0xffe46b);
+    addBossPosture(42);
+    return;
+  }
+  if(canBlock&&combat.blocking){
+    amount*=0.18;P.stamina=Math.max(0,P.stamina-16);
+    combat.posture=Math.min(combat.maxPosture,combat.posture+28);
     combat.blockHit=0.38;
     tone(420,0.15,0.06,'square');
     spawnBurst(P.pos.x,P.pos.y+1.4,P.pos.z,10,1.6,1.6,0xffd7fb);
+    if(combat.posture>=combat.maxPosture){
+      combat.posture=45;combat.hurt=0.55;combat.blocking=false;
+      toast('POSTURE BROKEN','Block shattered — dodge or deflect!');
+      tone(120,0.35,0.1,'sawtooth');
+    }
   }else{
-    combat.hurt=0.45;combat.shake=Math.min(0.7,combat.shake+0.4);
+    combat.hurt=0.45;combat.shake=Math.min(0.7,combat.shake+0.42);
     combat.hurtDir=Math.atan2(fromX-P.pos.x,fromZ-P.pos.z)-P.facing;
+    combat.posture=Math.min(combat.maxPosture,combat.posture+18);
     tone(140,0.3,0.09,'sawtooth');noiseBurst(0.18,500,0.09);
   }
   P.hp-=amount;
@@ -618,11 +689,11 @@ function damagePlayer(amount,fromX,fromZ){
     if(typeof ANIM!=='undefined')ANIM.dead=1.7;
     if(typeof animPlay==='function')animPlay('combat-death',1);
     window.__combatStats.playerDeaths++;
-    toast('YOU FELL','The giant waits. Draw your sword and try again.');
+    toast('DEATH','The giant waits. Master deflects and try again.');
   }
 }
 function respawnAfterDeath(){
-  P.hp=100;P.stamina=100;
+  P.hp=100;P.stamina=100;combat.posture=0;
   P.pos.set(ARENA.x,heightAt(ARENA.x,ARENA.z+ARENA.r-4),ARENA.z+ARENA.r-4);
   P.vel.set(0,0,0);P.vy=0;P.grounded=true;
   keys={};jumpQueued=false;
@@ -635,6 +706,8 @@ function respawnAfterDeath(){
   });pillars.length=0;
   debris.forEach(function(db){scene.remove(db.m);});debris.length=0;
   boss.hp=boss.maxHp;boss.phase=1;boss.state='sleep';boss.poise=100;
+  boss.posture=0;boss.deathblows=boss.maxDeathblows;boss.deathblowReady=false;
+  boss.perilous=null;boss.perilT=0;
   boss.x=ARENA.x;boss.z=ARENA.z-8;boss.ry=0;boss.t=0;boss.defeated=false;
   if(bossGroup){bossGroup.rotation.x=0;
     bossGroup.position.set(boss.x,heightAt(boss.x,boss.z),boss.z);}
@@ -654,6 +727,10 @@ function spawnDebris(x,y,z,n){
 }
 function startAttack(kind){
   if((!combat.drawn&&kind!=='kick')||combat.attack>0||riding||driving||skydiving)return;
+  if(boss.deathblowReady&&!boss.defeated&&bossDist()<9.5){
+    performDeathblow();
+    return;
+  }
   var cost=kind==='heavy'?26:kind==='airHeavy'?30:
     kind==='thrust'?18:kind==='uppercut'?20:kind==='kick'?12:14;
   if(P.stamina<cost){toast('Exhausted','Stamina too low');return;}
@@ -718,8 +795,16 @@ function startDodge(){
 }
 function bossAttack(kind){
   boss.state='windup';boss.t=0;boss.attackKind=kind;
-  boss.flash=0.7;
-  tone(196,0.5,0.06,'sawtooth');
+  boss.flash=0.7;boss.perilous=null;boss.mikiriDone=false;
+  if(kind==='sweep'&&(boss.phase>=2||rnd()<0.35)){
+    boss.perilous='sweep';
+    showPeril('SWEEP — JUMP',0.85);
+  }else if(kind==='lunge'){
+    boss.perilous='thrust';
+    showPeril('THRUST — DODGE / MIKIRI',0.85);
+  }else{
+    tone(196,0.5,0.06,'sawtooth');
+  }
 }
 function bossStrike(){
   var kind=boss.attackKind,d=bossDist();
@@ -731,7 +816,8 @@ function bossStrike(){
     spawnDebris(boss.x+Math.sin(boss.ry)*4.5,gy+0.6,boss.z+Math.cos(boss.ry)*4.5,9);
     var angTo=Math.atan2(P.pos.x-boss.x,P.pos.z-boss.z);
     var dAng=Math.abs(((angTo-boss.ry+Math.PI*3)%(Math.PI*2))-Math.PI);
-    if(d<(kind==='lunge'?11:9.5)&&dAng<1.25&&P.pos.y<gy+4.5)
+    var maxHitY=boss.perilous==='sweep'?gy+2.4:gy+4.5;
+    if(d<(kind==='lunge'?11:9.5)&&dAng<1.25&&P.pos.y<maxHitY)
       damagePlayer(kind==='lunge'?30:24,boss.x,boss.z);
   }else if(kind==='flame'){
     var m=new THREE.Mesh(new THREE.SphereGeometry(0.55,14,11),
@@ -765,8 +851,40 @@ function updateBossHUD(){
   if(!bar)return;
   var show=boss.state!=='sleep'&&!boss.defeated;
   bar.style.display=show?'block':'none';
-  if(show)document.getElementById('bossFill').style.width=
-    Math.max(0,boss.hp/boss.maxHp*100)+'%';
+  if(show){
+    document.getElementById('bossFill').style.width=
+      Math.max(0,boss.hp/boss.maxHp*100)+'%';
+    var bp=document.getElementById('bossPostureFill');
+    if(bp){
+      var bpPct=clamp(boss.posture/boss.maxPosture*100,0,100);
+      bp.style.width=bpPct+'%';
+      bp.classList.toggle('hot',bpPct>=75);
+    }
+    var n1=document.getElementById('bossNode1'),n2=document.getElementById('bossNode2');
+    if(n1)n1.classList.toggle('on',boss.deathblows>=1);
+    if(n2)n2.classList.toggle('on',boss.deathblows>=2);
+  }
+  var ppBar=document.getElementById('playerPostureBar');
+  var ppFill=document.getElementById('playerPostureFill');
+  if(ppBar&&ppFill){
+    var showPP=(show&&combat.posture>1)||combat.posture>5;
+    ppBar.classList.toggle('on',showPP);
+    var ppPct=clamp(combat.posture/combat.maxPosture*100,0,100);
+    ppFill.style.width=ppPct+'%';
+    ppFill.classList.toggle('hot',ppPct>=75);
+  }
+  var dbEl=document.getElementById('sekiroDeathblow');
+  if(dbEl)dbEl.classList.toggle('on',Boolean(show&&boss.deathblowReady));
+  var atkEl=document.getElementById('attackBtn');
+  if(atkEl){
+    if(show&&boss.deathblowReady){
+      if(!boss.__execLabel){boss.__execLabel=true;atkEl.textContent='EXEC';atkEl.classList.add('exec');}
+    }else if(boss.__execLabel){
+      boss.__execLabel=false;
+      atkEl.classList.remove('exec');
+      atkEl.textContent=(window.weaponMode&&window.weaponMode!=='sword')?'FIRE':'ATK';
+    }
+  }
   var blade=document.getElementById('swordHpFill');
   if(blade)blade.style.width=Math.max(0,P.hp)+'%';
   var combo=document.getElementById('comboCount');
@@ -853,6 +971,19 @@ function updateCombat(dt,t){
   combat.blockHit=Math.max(0,combat.blockHit-dt);
   combat.parryPose=Math.max(0,combat.parryPose-dt);
   combat.shake=Math.max(0,combat.shake-dt*1.9);
+  /* Sekiro HP-coupled player posture recovery (slower at low vitality) */
+  if(combat.posture>0&&combat.hurt<=0){
+    var pHpRatio=clamp(P.hp/100,0.2,1);
+    var pDecay=(combat.blocking?20:11)*pHpRatio;
+    combat.posture=Math.max(0,combat.posture-pDecay*dt);
+  }
+  if(boss.perilT>0){
+    boss.perilT-=dt;
+    if(boss.perilT<=0){
+      var perilEl=document.getElementById('sekiroPeril');
+      if(perilEl)perilEl.classList.remove('on');
+    }
+  }
   if(combat.comboTimer>0){combat.comboTimer-=dt;
     if(combat.comboTimer<=0)combat.comboCount=0;}
   if(P.grounded)combat.airDashUsed=false;
@@ -940,6 +1071,8 @@ function updateCombat(dt,t){
     bossGroup.position.y=heightAt(boss.x,boss.z)-Math.max(0,boss.t-4)*0.4;}
     if(boss.t>boss.respawn){
       boss.defeated=false;boss.hp=boss.maxHp;boss.phase=1;boss.state='sleep';
+      boss.posture=0;boss.deathblows=boss.maxDeathblows;boss.deathblowReady=false;
+      boss.perilous=null;boss.perilT=0;boss.mikiriDone=false;
       if(bossGroup){bossGroup.rotation.x=0;bossGroup.position.y=heightAt(boss.x,boss.z);}
     }
     updateBossHUD();return;
@@ -955,9 +1088,9 @@ function updateCombat(dt,t){
         return;
       }
       boss.state='chase';boss.t=0;
-      toast('EMBERFALL GIANT','Lock on with Tab · dodge the telegraphs · parry with B');
+      toast('EMBERFALL GIANT','Lock on with Tab · deflect with B · jump sweep · dodge thrust');
       if(typeof showSubtitle==='function')showSubtitle('Emberfall Giant',
-        'The green cracks open. The Giant wakes.',3.8);
+        'The green cracks open. Break his posture for a Deathblow.',3.8);
       if(window.AETHERIA_AUDIO)window.AETHERIA_AUDIO.setState('boss',
         {manual:true,holdMs:2500});
       tone(82,1.1,0.11,'sawtooth');combat.shake=0.5;
@@ -970,6 +1103,10 @@ function updateCombat(dt,t){
     /* leash: leaving the arena resets the fight cleanly instead
        of a boss bar / chase following the player across the map */
     boss.hp=boss.maxHp;boss.phase=1;boss.state='sleep';boss.t=0;
+    boss.posture=0;boss.deathblows=boss.maxDeathblows;boss.deathblowReady=false;
+    boss.perilous=null;boss.perilT=0;boss.mikiriDone=false;
+    var pEl=document.getElementById('sekiroPeril');
+    if(pEl)pEl.classList.remove('on');
     boss.x=ARENA.x;boss.z=ARENA.z-8;combat.lockOn=false;
     if(bossGroup){bossGroup.rotation.x=0;
       bossGroup.position.set(boss.x,heightAt(boss.x,boss.z),boss.z);}
@@ -977,6 +1114,12 @@ function updateCombat(dt,t){
     if(window.AETHERIA_AUDIO)window.AETHERIA_AUDIO.setState('frontier',
       {manual:true,holdMs:1200});
     return;
+  }
+  /* Sekiro HP-coupled boss posture decay (only in chase/recover when not staggered or attacking) */
+  if(boss.posture>0&&!boss.deathblowReady&&(boss.state==='chase'||boss.state==='recover')){
+    var bHpRatio=clamp(boss.hp/boss.maxHp,0,1);
+    var bDecay=bHpRatio>0.75?8.5:bHpRatio>0.5?5.2:bHpRatio>0.25?2.5:0.75;
+    boss.posture=Math.max(0,boss.posture-bDecay*dt);
   }
   var gy=heightAt(boss.x,boss.z);
   var toPlayer=Math.atan2(P.pos.x-boss.x,P.pos.z-boss.z);
@@ -1011,14 +1154,19 @@ function updateCombat(dt,t){
     if(boss.attackKind==='lunge'&&boss.t<0.32){
       boss.x+=Math.sin(boss.ry)*15*dt;boss.z+=Math.cos(boss.ry)*15*dt;
     }
-    if(boss.t>0.55){boss.state='recover';boss.t=0;}
+    if(boss.t>0.55){boss.state='recover';boss.t=0;boss.perilous=null;}
   }else if(boss.state==='recover'){
     armLX=0.55;armRX=0.55;
-    if(boss.t>(boss.phase===3?0.65:1.05)){boss.state='chase';boss.t=0;}
+    if(boss.t>(boss.phase===3?0.65:1.05)){boss.state='chase';boss.t=0;boss.perilous=null;}
   }else if(boss.state==='stagger'){
     armLX=1.15;armRX=1.15;
-    if(bossGroup)bossGroup.rotation.x=0.16;
-    if(boss.t>2.6){boss.state='chase';boss.t=0;if(bossGroup)bossGroup.rotation.x=0;}
+    if(bossGroup)bossGroup.rotation.x=boss.deathblowReady?0.24:0.16;
+    var stagDur=boss.deathblowReady?3.8:2.6;
+    if(boss.t>stagDur){
+      if(boss.deathblowReady){boss.deathblowReady=false;boss.posture=35;}
+      boss.state='chase';boss.t=0;
+      if(bossGroup)bossGroup.rotation.x=0;
+    }
   }
   /* keep boss inside arena */
   var bRad=Math.hypot(boss.x-ARENA.x,boss.z-ARENA.z);
