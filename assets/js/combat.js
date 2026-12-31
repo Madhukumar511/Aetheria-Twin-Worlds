@@ -65,9 +65,9 @@ window.__combatStats={hits:0,damage:0,lastHitAt:0,lastDamage:0,bossDeaths:0,play
       pillar.rotation.z=rr(-0.09,0.09);pillar.castShadow=true;scene.add(pillar);
     }
   }
-  var arenaLight=new THREE.PointLight(0x39ff7a,60,70,1.6);
+  var arenaLight=new THREE.PointLight(0x39ff7a,IS_DESKTOP?60:46,72,1.6);
   arenaLight.position.set(ARENA.x,gy+7,ARENA.z);
-  arenaLight.visible=IS_DESKTOP;
+  arenaLight.visible=true;
   window.__arenaLight=arenaLight;
   scene.add(arenaLight);
   /* one arena light only: every point light taxes every
@@ -744,33 +744,116 @@ function performDeathblow(){
   updateBossHUD();
   return true;
 }
+/* Shared GPU geometries/materials — zero mid-fight memory leaks! */
+var __sharedDebrisGeo=new THREE.DodecahedronGeometry(0.18,0);
+var __sharedDebrisMat=std({color:0x33262c,roughness:0.95,flatShading:true});
+var __sharedProjGeo=new THREE.SphereGeometry(0.58,14,11);
+var __sharedProjMat=new THREE.MeshBasicMaterial({color:0x39ff7a});
+var __sharedRingGeo=new THREE.RingGeometry(1.15,1.55,28);
+var __sharedPillarGeo=new THREE.ConeGeometry(1.45,6.8,14);
+var __sharedSwGeo=new THREE.RingGeometry(0.68,1.0,32);
+__sharedSwGeo.rotateX(-Math.PI/2);
+var __shockwaves=[];
+function spawnShockwave(x,y,z,color,maxR,dur){
+  if(__shockwaves.length>16){
+    var oldSw=__shockwaves.shift();scene.remove(oldSw.m);oldSw.m.material.dispose();
+  }
+  var mat=new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.9,
+    side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
+  var m=new THREE.Mesh(__sharedSwGeo,mat);
+  m.position.set(x,y+0.12,z);m.scale.setScalar(0.35);scene.add(m);
+  __shockwaves.push({m:m,t:0,dur:dur||0.38,maxR:maxR||5.0});
+}
+window.spawnShockwave=spawnShockwave;
+
+/* Pre-allocated Genshin-style floating damage number pool (zero GC!) */
+var __dmgPool=[],__dmgCursor=0,__dmgV=new THREE.Vector3();
+function _ensureDmgPool(){
+  if(__dmgPool.length)return;
+  var layer=document.getElementById('dmgLayer');
+  if(!layer){
+    layer=document.createElement('div');layer.id='dmgLayer';
+    layer.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:12;overflow:hidden;';
+    document.body.appendChild(layer);
+  }
+  for(var i=0;i<14;i++){
+    var el=document.createElement('div');
+    el.style.cssText='position:fixed;left:0;top:0;font-weight:900;font-family:system-ui,-apple-system,sans-serif;'+
+      'letter-spacing:.04em;text-shadow:0 2px 6px #000,0 0 12px rgba(0,0,0,.85);will-change:transform,opacity;'+
+      'transform:translate(-9999px,-9999px);opacity:0;pointer-events:none;white-space:nowrap;';
+    layer.appendChild(el);
+    __dmgPool.push({el:el,t:0,dur:0.85,x:0,y:0,z:0,vy:2.4,drift:0});
+  }
+}
+function spawnDamageNumber(text,x,y,z,color,scale){
+  _ensureDmgPool();
+  var d=__dmgPool[__dmgCursor];__dmgCursor=(__dmgCursor+1)%__dmgPool.length;
+  d.t=0.001;d.dur=scale>1.2?0.98:0.76;
+  d.x=x+rr(-0.7,0.7);d.y=y+rr(0.1,0.7);d.z=z+rr(-0.7,0.7);
+  d.vy=scale>1.2?3.2:2.5;d.drift=rr(-0.9,0.9);
+  d.el.textContent=text;
+  d.el.style.color=color||'#fff6e0';
+  d.el.style.fontSize=Math.round(21*(scale||1))+'px';
+  d.el.style.opacity='1';
+}
+function updateDamageNumbers(dt){
+  if(!__dmgPool.length)return;
+  var hw=innerWidth*0.5,hh=innerHeight*0.5;
+  for(var i=0;i<__dmgPool.length;i++){
+    var d=__dmgPool[i];
+    if(d.t<=0)continue;
+    d.t+=dt;
+    if(d.t>=d.dur){d.t=0;d.el.style.opacity='0';d.el.style.transform='translate(-9999px,-9999px)';continue;}
+    var u=d.t/d.dur;
+    d.y+=d.vy*(1-u*0.72)*dt;d.x+=d.drift*dt;
+    __dmgV.set(d.x,d.y,d.z).project(camera);
+    if(__dmgV.z>1){d.el.style.opacity='0';continue;}
+    var sx=(__dmgV.x+1)*hw,sy=(1-__dmgV.y)*hh;
+    var pop=u<0.14?lerp(0.55,1.25,u/0.14):lerp(1.25,0.92,clamp((u-0.14)/0.3,0,1));
+    d.el.style.opacity=String(clamp((1-u)*1.8,0,1));
+    d.el.style.transform='translate('+sx.toFixed(1)+'px,'+sy.toFixed(1)+'px) translate(-50%,-50%) scale('+pop.toFixed(2)+')';
+  }
+}
+
+/* Reusable Vector3 scratch objects for zero-GC trail/gun updates */
+var __swTipW=new THREE.Vector3(),__swBaseW=new THREE.Vector3();
+var __swDirW=new THREE.Vector3(),__swInnerW=new THREE.Vector3(),__swOuterW=new THREE.Vector3();
+var __swTmp=new THREE.Vector3();
+
 function damageBoss(amount,heavy){
   if(boss.state==='sleep'||boss.defeated)return;
   if(boss.deathblowReady){performDeathblow();return;}
-  boss.hp-=amount*combat.swordDmg;
-  var posDmg=heavy?20:10;
+  var dealt=Math.round(amount*combat.swordDmg);
+  boss.hp-=dealt;
+  var posDmg=heavy?24:12;
   if(boss.state==='recover'||boss.state==='stagger')posDmg*=1.6;
   boss.flash=1;
   window.__combatStats.hits++;
-  window.__combatStats.damage+=amount*combat.swordDmg;
-  window.__combatStats.lastDamage=amount*combat.swordDmg;
+  window.__combatStats.damage+=dealt;
+  window.__combatStats.lastDamage=dealt;
   window.__combatStats.lastHitAt=elapsed;
   var fill=document.getElementById('bossFill');
   if(fill){fill.classList.add('hit');
-    setTimeout(function(){fill.classList.remove('hit');},130);}
-  combat.hitStop=heavy?0.075:0.04;
-  combat.shake=Math.min(0.5,combat.shake+(heavy?0.3:0.15));
-  combat.comboCount++;combat.comboTimer=2.6;
-  spawnBurst(P.pos.x+Math.sin(P.facing)*1.6,P.pos.y+2.2,P.pos.z+Math.cos(P.facing)*1.6,
-    heavy?20:12,2.2,2.4,0xffd447);
-  spawnDebris(boss.x+rr(-1.5,1.5),heightAt(boss.x,boss.z)+rr(2,6),boss.z+rr(-1.5,1.5),heavy?6:3);
-  tone(heavy?180:320,0.12,0.07,'sawtooth');noiseBurst(0.09,2400,0.05);
+    clearTimeout(damageBoss._ht);
+    damageBoss._ht=setTimeout(function(){fill.classList.remove('hit');},120);}
+  combat.hitStop=heavy?0.068:0.036;
+  combat.shake=Math.min(0.52,combat.shake+(heavy?0.28:0.13));
+  combat.comboCount++;combat.comboTimer=3.0;
+  var bgy=heightAt(boss.x,boss.z);
+  var hitX=lerp(P.pos.x,boss.x,0.62),hitZ=lerp(P.pos.z,boss.z,0.62);
+  spawnBurst(hitX,bgy+3.4,hitZ,heavy?22:13,2.4,2.5,heavy?0xffd447:0x7ce8ff);
+  spawnDamageNumber(String(dealt)+(heavy?'!':''),hitX,bgy+4.6,hitZ,
+    boss.state==='stagger'?'#ffdf6b':heavy?'#ff78c8':'#ffffff',heavy?1.45:1.05);
+  spawnShockwave(hitX,bgy+0.2,hitZ,heavy?0xffd447:0x66e0ff,heavy?4.8:2.8,0.28);
+  spawnDebris(boss.x+rr(-1.5,1.5),bgy+rr(2,5.5),boss.z+rr(-1.5,1.5),heavy?5:2);
+  tone(heavy?180:320,0.11,0.075,'sawtooth');noiseBurst(0.08,2600,0.055);
   addBossPosture(posDmg);
   if(boss.hp<=0&&!boss.defeated){
     boss.hp=1;
     boss.posture=boss.maxPosture;
     boss.state='stagger';boss.t=0;boss.deathblowReady=true;clearPeril();
     toast('DEATHBLOW READY','Strike ATK to execute!');
+    spawnDamageNumber('BREAK!',boss.x,bgy+6.5,boss.z,'#ff4d3b',1.65);
     tone(110,0.55,0.1,'sawtooth');
   }
   updateBossHUD();
@@ -843,6 +926,7 @@ function respawnAfterDeath(){
     if(pil.mesh)scene.remove(pil.mesh);
   });pillars.length=0;
   debris.forEach(function(db){scene.remove(db.m);});debris.length=0;
+  __shockwaves.forEach(function(sw){scene.remove(sw.m);sw.m.material.dispose();});__shockwaves.length=0;
   boss.hp=boss.maxHp;boss.phase=1;boss.state='sleep';boss.poise=100;
   boss.posture=0;boss.deathblows=boss.maxDeathblows;boss.deathblowReady=false;
   boss.perilous=null;boss.perilT=0;
@@ -856,72 +940,98 @@ function respawnAfterDeath(){
 }
 function spawnDebris(x,y,z,n){
   for(var i=0;i<n;i++){
-    var m=new THREE.Mesh(new THREE.DodecahedronGeometry(rr(0.09,0.3),0),
-      std({color:0x33262c,roughness:0.95,flatShading:true}));
-    m.position.set(x,y,z);m.castShadow=true;scene.add(m);
-    debris.push({m:m,vx:rr(-3.4,3.4),vy:rr(2,6.5),vz:rr(-3.4,3.4),
-      rx:rr(-6,6),rz:rr(-6,6),life:rr(1.2,2.2)});
+    if(debris.length>=42){var old=debris.shift();scene.remove(old.m);}
+    var m=new THREE.Mesh(__sharedDebrisGeo,__sharedDebrisMat);
+    m.scale.setScalar(rr(0.55,1.65));
+    m.position.set(x,y,z);m.castShadow=false;scene.add(m);
+    debris.push({m:m,vx:rr(-3.8,3.8),vy:rr(2.2,6.8),vz:rr(-3.8,3.8),
+      rx:rr(-7,7),rz:rr(-7,7),life:rr(0.95,1.7)});
+  }
+}
+function _executeStrikeHit(kind){
+  if(window.AETHERIA_WATER&&P.inWater)
+    window.AETHERIA_WATER.impact({type:'sword',
+      x:P.pos.x+Math.sin(P.facing)*1.6,
+      z:P.pos.z+Math.cos(P.facing)*1.6,
+      speed:kind==='heavy'?9:6,radius:1.6,
+      strength:kind==='heavy'?0.9:0.55});
+  var gy=groundAt(P.pos.x,P.pos.z);
+  if(kind==='heavy'||kind==='airHeavy'||combat.combo===2){
+    spawnShockwave(P.pos.x,gy,P.pos.z,
+      kind==='heavy'||kind==='airHeavy'?0xffd447:0x5ce2ff,
+      kind==='airHeavy'?6.4:kind==='heavy'?5.2:4.2,0.34);
+  }
+  /* Auto-wake sleeping boss when struck inside the arena */
+  if(boss.state==='sleep'&&!boss.defeated&&bossDist()<ARENA.r+2){
+    boss.state='chase';boss.t=0;
+    if(window.AETHERIA_AUDIO)window.AETHERIA_AUDIO.setState('boss',{manual:true,holdMs:2500});
+    updateBossHUD();
+  }
+  if(boss.state==='sleep'||boss.defeated)return;
+  var d=bossDist();
+  var reach=kind==='heavy'||kind==='airHeavy'?7.2:
+    kind==='thrust'?7.6:kind==='kick'?5.0:6.2;
+  if(d<reach){
+    var base=kind==='heavy'?105:kind==='airHeavy'?140:kind==='air'?68:
+      kind==='thrust'?85:kind==='uppercut'?90:kind==='kick'?42:
+      56+combat.combo*12;
+    if(boss.state==='stagger')base*=1.6;
+    damageBoss(base,kind==='heavy'||kind==='airHeavy'||combat.combo===3);
   }
 }
 function startAttack(kind){
-  if(combat.attack>0||riding||driving||skydiving)return;
+  if(riding||driving||skydiving)return;
+  /* Genshin-style input buffering: pressing ATK during the back half
+     of a swing queues the next combo hit seamlessly — zero dropped inputs! */
+  if(combat.attack>0){
+    var durNow=Math.max(0.05,combat.attackDur||0.42);
+    if(combat.attack<durNow*0.58)combat.bufferedAttack=kind;
+    return;
+  }
   if(!combat.drawn&&kind!=='kick'){
     if(window.weaponMode==='sword'){combat.drawn=true;combat.lastUseT=elapsed;}
     else return;
   }
   combat.lastUseT=elapsed;
-  if(boss.deathblowReady&&!boss.defeated&&bossDist()<9.5){
+  combat.bufferedAttack=null;
+  if(boss.deathblowReady&&!boss.defeated&&bossDist()<10.5){
     performDeathblow();
     return;
   }
-  var cost=kind==='heavy'?26:kind==='airHeavy'?30:
-    kind==='thrust'?18:kind==='uppercut'?20:kind==='kick'?12:14;
+  var cost=kind==='heavy'?24:kind==='airHeavy'?28:
+    kind==='thrust'?16:kind==='uppercut'?18:kind==='kick'?10:12;
   if(P.stamina<cost){toast('Exhausted','Stamina too low');return;}
   P.stamina-=cost;
   combat.attackKind=kind;
-  combat.attack=kind==='heavy'||kind==='airHeavy'?0.62:
-    kind==='thrust'?0.5:kind==='uppercut'?0.55:kind==='kick'?0.45:0.42;
+  combat.attack=kind==='heavy'||kind==='airHeavy'?0.54:
+    kind==='thrust'?0.44:kind==='uppercut'?0.48:kind==='kick'?0.38:0.36;
   combat.attackDur=combat.attack;
   if(kind==='light'){
-    if(combat.comboInit){combat.combo=3;combat.comboInit=false;}
-    combat.combo=(combat.combo+1)%4; /* slash, slash, spin, thrust */
+    if(combat.comboTimer<=0||combat.comboInit){combat.combo=3;combat.comboInit=false;}
+    combat.combo=(combat.combo+1)%4; /* forehand, backhand, 360 spin, lunge thrust */
+    combat.comboTimer=1.8;
   }
-  /* lunge toward lock-on target / facing */
-  var la=combat.lockOn?Math.atan2(boss.x-P.pos.x,boss.z-P.pos.z):P.facing;
+  /* Soft auto-target facing magnet toward the boss within 18 m */
+  var bdNow=bossDist();
+  var la=(combat.lockOn||(!boss.defeated&&bdNow<18&&boss.state!=='sleep'))
+    ?Math.atan2(boss.x-P.pos.x,boss.z-P.pos.z):P.facing;
   P.facing=la;
-  var lunge=P.grounded?(kind==='heavy'?5.2:kind==='thrust'?6.4:
-    kind==='kick'?3.4:4.2):2.6;
-  if(kind==='uppercut'&&P.grounded){P.vy=3.6;P.grounded=false;
+  var lunge=P.grounded?(kind==='heavy'?6.0:kind==='thrust'?7.6:
+    kind==='kick'?3.8:(combat.combo===3?7.2:4.8)):3.0;
+  if(kind==='uppercut'&&P.grounded){P.vy=3.8;P.grounded=false;
     if(typeof LOCO!=='undefined')LOCO.airT=0.02;}
-  P.vel.x+=Math.sin(la)*lunge;P.vel.z+=Math.cos(la)*lunge;
-  if(kind==='airHeavy'){P.vy=-13;P.grounded=false;}
-  tone(kind==='heavy'?520:760,0.14,0.035,'sine');
-  /* hit check at strike moment */
-  setTimeout(function(){
-    if(window.AETHERIA_WATER&&P.inWater)
-      window.AETHERIA_WATER.impact({type:'sword',
-        x:P.pos.x+Math.sin(P.facing)*1.5,
-        z:P.pos.z+Math.cos(P.facing)*1.5,
-        speed:kind==='heavy'?9:6,radius:1.5,
-        strength:kind==='heavy'?0.9:0.55});
-    if(boss.state==='sleep'||boss.defeated)return;
-    var d=bossDist();
-    var reach=kind==='heavy'||kind==='airHeavy'?6.4:
-      kind==='thrust'?7.0:kind==='kick'?4.6:5.6;
-    if(d<reach){
-      var base=kind==='heavy'?95:kind==='airHeavy'?130:kind==='air'?62:
-        kind==='thrust'?78:kind==='uppercut'?84:kind==='kick'?38:
-        52+combat.combo*9;
-      if(boss.state==='stagger')base*=1.6;
-      damageBoss(base,kind==='heavy'||kind==='airHeavy');
-    }
-  },kind==='heavy'?230:kind==='thrust'?190:150);
+  P.vel.x=Math.sin(la)*lunge;P.vel.z=Math.cos(la)*lunge;
+  if(kind==='airHeavy'){P.vy=-14;P.grounded=false;}
+  tone(kind==='heavy'?520:760+combat.combo*65,0.12,0.038,'sine');
+  /* Frame-synced strike trigger (replaces fragile setTimeout!) */
+  combat.hitPending=true;
+  combat.hitAt=kind==='heavy'?0.42:kind==='thrust'?0.40:0.36;
 }
 function startDodge(){
   if(combat.dodge>0||riding||driving)return;
   if(P.stamina<18)return;
   P.stamina-=18;
-  combat.dodge=0.42;combat.iframes=0.34;
+  combat.dodge=0.42;combat.iframes=0.34;combat.attack=0;combat.hitPending=false;combat.bufferedAttack=null;
   var da=P.facing;
   if(combat.lockOn){
     var strafe=(keys.KeyA?1:0)-(keys.KeyD?1:0);
@@ -930,21 +1040,29 @@ function startDodge(){
   }
   combat.dodgeDirRel=da-P.facing;
   combat.dodgeAir=!P.grounded;
-  var spd=P.grounded?11.5:13.5; /* ground roll / air dash */
+  var spd=P.grounded?12.2:14.0; /* crisp dodge dash / air dash */
   P.vel.x=Math.sin(da)*spd;P.vel.z=Math.cos(da)*spd;
-  if(!P.grounded){P.vy=Math.max(P.vy,1.5);combat.airDashUsed=true;}
-  spawnBurst(P.pos.x,P.pos.y+0.15,P.pos.z,9,1,0.8,0xd8c49a);
-  noiseBurst(0.14,900,0.045);
+  if(!P.grounded){P.vy=Math.max(P.vy,1.8);combat.airDashUsed=true;}
+  spawnBurst(P.pos.x,P.pos.y+0.15,P.pos.z,10,1,0.8,0xd8c49a);
+  noiseBurst(0.12,920,0.045);
 }
 function bossAttack(kind){
   boss.state='windup';boss.t=0;boss.attackKind=kind;
   boss.flash=0.7;boss.perilous=null;boss.mikiriDone=false;
-  if(kind==='sweep'&&(boss.phase>=2||rnd()<0.35)){
-    boss.perilous='sweep';
-    showPeril('SWEEP — JUMP',0.85);
+  var bgy=heightAt(boss.x,boss.z);
+  if(kind==='sweep'){
+    if(boss.phase>=2||rnd()<0.4){
+      boss.perilous='sweep';
+      showPeril('SWEEP — JUMP',0.85);
+    }
+    spawnShockwave(boss.x,bgy+0.15,boss.z,boss.perilous?0xff3b30:0x39ff7a,9.5,0.68);
   }else if(kind==='lunge'){
     boss.perilous='thrust';
     showPeril('THRUST — DODGE / MIKIRI',0.85);
+    spawnShockwave(boss.x+Math.sin(boss.ry)*3.8,bgy+0.15,boss.z+Math.cos(boss.ry)*3.8,0xff3b30,5.2,0.62);
+  }else if(kind==='eruption'||kind==='pillars'){
+    spawnShockwave(boss.x,bgy+0.15,boss.z,0x39ff7a,11.0,0.78);
+    tone(145,0.55,0.08,'sawtooth');
   }else{
     tone(196,0.5,0.06,'sawtooth');
   }
@@ -952,34 +1070,40 @@ function bossAttack(kind){
 function bossStrike(){
   var kind=boss.attackKind,d=bossDist();
   var gy=heightAt(boss.x,boss.z);
-  combat.shake=Math.min(0.65,combat.shake+0.3);
+  combat.shake=Math.min(0.68,combat.shake+0.34);
   if(kind==='sweep'||kind==='lunge'){
     noiseBurst(0.35,260,0.13);
-    spawnBurst(boss.x+Math.sin(boss.ry)*4,gy+1.2,boss.z+Math.cos(boss.ry)*4,26,3,2.4,0x39ff7a);
-    spawnDebris(boss.x+Math.sin(boss.ry)*4.5,gy+0.6,boss.z+Math.cos(boss.ry)*4.5,9);
+    var ix=boss.x+Math.sin(boss.ry)*4.4,iz=boss.z+Math.cos(boss.ry)*4.4;
+    spawnBurst(ix,gy+1.2,iz,26,3,2.4,0x39ff7a);
+    spawnShockwave(ix,gy+0.15,iz,kind==='lunge'?0xff4d3b:0x39ff7a,kind==='lunge'?7.5:9.2,0.42);
+    spawnDebris(ix,gy+0.6,iz,8);
     var angTo=Math.atan2(P.pos.x-boss.x,P.pos.z-boss.z);
     var dAng=Math.abs(((angTo-boss.ry+Math.PI*3)%(Math.PI*2))-Math.PI);
     var maxHitY=boss.perilous==='sweep'?gy+2.4:gy+4.5;
-    if(d<(kind==='lunge'?11:9.5)&&dAng<1.25&&P.pos.y<maxHitY)
+    if(d<(kind==='lunge'?11:9.5)&&dAng<1.3&&P.pos.y<maxHitY)
       damagePlayer(kind==='lunge'?30:24,boss.x,boss.z);
   }else if(kind==='flame'){
-    var m=new THREE.Mesh(new THREE.SphereGeometry(0.55,14,11),
-      new THREE.MeshBasicMaterial({color:0x39ff7a}));
-    m.position.set(boss.x,gy+8.2,boss.z);
-    /* no per-projectile light: adding/removing lights recompiles
-       every shader mid-fight */
-    scene.add(m);
-    var tx=P.pos.x,tz=P.pos.z,ty=P.pos.y+1.2;
-    var dx=tx-m.position.x,dy=ty-m.position.y,dz=tz-m.position.z;
-    var dl=Math.hypot(dx,dy,dz)||1,spd=17+boss.phase*2.5;
-    projectiles.push({m:m,vx:dx/dl*spd,vy:dy/dl*spd,vz:dz/dl*spd,life:4});
+    var volley=boss.phase>=2?3:1;
+    for(var vi=0;vi<volley;vi++){
+      var m=new THREE.Mesh(__sharedProjGeo,__sharedProjMat);
+      m.position.set(boss.x,gy+8.2,boss.z);
+      scene.add(m);
+      var tx=P.pos.x,tz=P.pos.z,ty=P.pos.y+1.2;
+      var dx=tx-m.position.x,dy=ty-m.position.y,dz=tz-m.position.z;
+      var dl=Math.hypot(dx,dy,dz)||1,spd=17+boss.phase*2.5;
+      var spreadA=(vi-(volley-1)*0.5)*0.22;
+      var cs=Math.cos(spreadA),sn=Math.sin(spreadA);
+      var vx0=dx/dl*spd,vz0=dz/dl*spd;
+      projectiles.push({m:m,vx:vx0*cs-vz0*sn,vy:dy/dl*spd,vz:vx0*sn+vz0*cs,life:4});
+    }
     noiseBurst(0.4,700,0.1);
   }else if(kind==='pillars'||kind==='eruption'){
+    spawnShockwave(boss.x,gy+0.15,boss.z,0x39ff7a,14.0,0.52);
     var n=kind==='eruption'?9:5;
     for(var i=0;i<n;i++){
       var px=i===0?P.pos.x:P.pos.x+rr(-9,9);
       var pz=i===0?P.pos.z:P.pos.z+rr(-9,9);
-      var ring=new THREE.Mesh(new THREE.RingGeometry(1.25,1.55,26),
+      var ring=new THREE.Mesh(__sharedRingGeo,
         new THREE.MeshBasicMaterial({color:0x39ff7a,transparent:true,opacity:0.9,
           side:THREE.DoubleSide,depthWrite:false}));
       ring.rotation.x=-Math.PI/2;
@@ -1137,7 +1261,20 @@ function updateCombat(dt,t){
     }
   }
   if(combat.hitStop>0){combat.hitStop-=dt;dt*=0.12;}
+  var prevAtk=combat.attack;
   combat.attack=Math.max(0,combat.attack-dt);
+  if(combat.hitPending&&combat.attack>0){
+    var uAtk=1-combat.attack/Math.max(0.05,combat.attackDur||0.42);
+    if(uAtk>=(combat.hitAt||0.38)){
+      combat.hitPending=false;
+      _executeStrikeHit(combat.attackKind||'light');
+    }
+  }
+  if(prevAtk>0&&combat.attack<=0&&combat.bufferedAttack){
+    var nextAtk=combat.bufferedAttack;
+    combat.bufferedAttack=null;
+    startAttack(nextAtk);
+  }
   combat.dodge=Math.max(0,combat.dodge-dt);
   combat.iframes=Math.max(0,combat.iframes-dt);
   combat.parryWindow=Math.max(0,combat.parryWindow-dt);
@@ -1145,6 +1282,15 @@ function updateCombat(dt,t){
   combat.blockHit=Math.max(0,combat.blockHit-dt);
   combat.parryPose=Math.max(0,combat.parryPose-dt);
   combat.shake=Math.max(0,combat.shake-dt*1.9);
+  /* Animate shockwaves + floating damage numbers */
+  for(var swi=__shockwaves.length-1;swi>=0;swi--){
+    var sw=__shockwaves[swi];sw.t+=dt;
+    if(sw.t>=sw.dur){scene.remove(sw.m);sw.m.material.dispose();__shockwaves.splice(swi,1);continue;}
+    var swU=sw.t/sw.dur,swEase=1-Math.pow(1-swU,3);
+    sw.m.scale.setScalar(lerp(0.35,sw.maxR,swEase));
+    sw.m.material.opacity=Math.max(0,(1-swU)*0.9);
+  }
+  updateDamageNumbers(dt);
   /* Sekiro HP-coupled player posture recovery (slower at low vitality) */
   if(combat.posture>0&&combat.hurt<=0){
     var pHpRatio=clamp(P.hp/100,0.2,1);
@@ -1161,54 +1307,51 @@ function updateCombat(dt,t){
   if(combat.comboTimer>0){combat.comboTimer-=dt;
     if(combat.comboTimer<=0)combat.comboCount=0;}
   if(P.grounded)combat.airDashUsed=false;
-  /* Genshin-style 32-segment vertex-colored crescent slash trail + sparks */
-  var trailActive=swordGroup&&swordGroup.visible&&combat.attack>0.05;
+  /* Genshin-style 32-segment vertex-colored crescent slash trail (zero-GC!) */
+  var trailActive=swordGroup&&swordGroup.visible&&combat.attack>0.04;
   trailMesh.visible=trailActive;
   if(trailActive){
     var TN=trailMesh.userData.n||32;
-    var tipW=new THREE.Vector3(),baseW=new THREE.Vector3();
-    swordTip.getWorldPosition(tipW);
-    swordGroup.getWorldPosition(baseW);
-    var dirW=new THREE.Vector3().subVectors(tipW,baseW);
-    /* Sleek crescent band: inner edge starts 28% up the blade, outer edge at 108% */
-    var innerW=baseW.clone().addScaledVector(dirW,0.28);
-    var outerW=baseW.clone().addScaledVector(dirW,combat.attackKind==='heavy'?1.18:1.06);
+    swordTip.getWorldPosition(__swTipW);
+    swordGroup.getWorldPosition(__swBaseW);
+    __swDirW.subVectors(__swTipW,__swBaseW);
+    __swInnerW.copy(__swBaseW).addScaledVector(__swDirW,0.26);
+    __swOuterW.copy(__swBaseW).addScaledVector(__swDirW,combat.attackKind==='heavy'?1.24:1.10);
     if(trailPts.length>0){
-      /* Insert 1 midpoint between last sample and current sample for a silky curve */
       var prevPt=trailPts[0];
-      if(prevPt.tip.distanceTo(outerW)>0.16){
-        var midBase=prevPt.base.clone().lerp(innerW,0.5);
-        var midTip=prevPt.tip.clone().lerp(outerW,0.5);
-        trailPts.unshift({tip:midTip,base:midBase});
+      if(prevPt.tip.distanceTo(__swOuterW)>0.15){
+        trailPts.unshift({
+          tip:prevPt.tip.clone().lerp(__swOuterW,0.5),
+          base:prevPt.base.clone().lerp(__swInnerW,0.5)
+        });
       }
     }
-    trailPts.unshift({tip:outerW,base:innerW});
+    trailPts.unshift({tip:__swOuterW.clone(),base:__swInnerW.clone()});
     while(trailPts.length>TN)trailPts.pop();
     var pos=trailMesh.geometry.attributes.position;
     var col=trailMesh.geometry.attributes.color;
-    var isHeavy=(combat.attackKind==='heavy'||combat.attackKind==='airHeavy');
-    var cHot=isHeavy?[1.0,0.88,0.42]:[0.52,0.92,1.0];
-    var cTail=isHeavy?[0.92,0.34,0.04]:[0.10,0.42,0.96];
+    var isHeavy=(combat.attackKind==='heavy'||combat.attackKind==='airHeavy'||combat.combo===3);
+    var cHot=isHeavy?[1.0,0.88,0.40]:[0.52,0.94,1.0];
+    var cTail=isHeavy?[0.96,0.30,0.06]:[0.14,0.45,1.0];
     var validN=trailPts.length;
     for(var i=0;i<TN;i++){
-      var pt=trailPts[Math.min(i,validN-1)]||{tip:outerW,base:innerW};
+      var pt=trailPts[Math.min(i,validN-1)];
       var uT=i/Math.max(1,TN-1);
-      var fade=i<validN?Math.pow(1-uT,1.85):0;
-      /* Taper outer ribbon tip cleanly to hilt at the tail */
-      var taperBase=pt.base.clone().lerp(pt.tip,uT*0.42);
-      pos.setXYZ(i*2,taperBase.x,taperBase.y,taperBase.z);
+      var fade=i<validN?Math.pow(1-uT,1.75):0;
+      __swTmp.copy(pt.base).lerp(pt.tip,uT*0.42);
+      pos.setXYZ(i*2,__swTmp.x,__swTmp.y,__swTmp.z);
       pos.setXYZ(i*2+1,pt.tip.x,pt.tip.y,pt.tip.z);
       if(col){
-        col.setXYZ(i*2,cTail[0]*fade*0.22,cTail[1]*fade*0.22,cTail[2]*fade*0.32);
-        col.setXYZ(i*2+1,lerp(cTail[0],cHot[0],fade)*fade*0.85,lerp(cTail[1],cHot[1],fade)*fade*0.85,lerp(cTail[2],cHot[2],fade)*fade*0.85);
+        col.setXYZ(i*2,cTail[0]*fade*0.28,cTail[1]*fade*0.28,cTail[2]*fade*0.35);
+        col.setXYZ(i*2+1,lerp(cTail[0],cHot[0],fade)*fade*0.95,lerp(cTail[1],cHot[1],fade)*fade*0.95,lerp(cTail[2],cHot[2],fade)*fade*0.95);
       }
     }
     pos.needsUpdate=true;
     if(col)col.needsUpdate=true;
-    trailMesh.material.opacity=isHeavy?0.78:0.70;
-    if(Math.random()<dt*34)spawnBurst(outerW.x,outerW.y,outerW.z,1,0.65,0.75,isHeavy?0xffd447:0x66dcff);
+    trailMesh.material.opacity=isHeavy?0.88:0.78;
+    if(Math.random()<dt*36)spawnBurst(__swOuterW.x,__swOuterW.y,__swOuterW.z,1,0.65,0.75,isHeavy?0xffd447:0x66dcff);
   }else trailPts.length=0;
-  /* debris physics (runtime rigid-body principles) */
+  /* debris physics (runtime rigid-body principles, shared geometry) */
   for(var di=debris.length-1;di>=0;di--){
     var db=debris[di];db.life-=dt;
     db.vy-=16*dt;
@@ -1223,7 +1366,7 @@ function updateCombat(dt,t){
     var pr=projectiles[pj];pr.life-=dt;
     pr.m.position.x+=pr.vx*dt;pr.m.position.y+=pr.vy*dt;pr.m.position.z+=pr.vz*dt;
     if(Math.random()<dt*40)spawnBurst(pr.m.position.x,pr.m.position.y,pr.m.position.z,2,0.5,0.6,0x39ff7a);
-    var hitP=Math.hypot(pr.m.position.x-P.pos.x,pr.m.position.z-P.pos.z)<1.15&&
+    var hitP=Math.hypot(pr.m.position.x-P.pos.x,pr.m.position.z-P.pos.z)<1.2&&
       Math.abs(pr.m.position.y-(P.pos.y+1.2))<1.5;
     if(hitP){damagePlayer(22,boss.x,boss.z);pr.life=0;}
     if(pr.m.position.y<heightAt(pr.m.position.x,pr.m.position.z)+0.3){
@@ -1231,32 +1374,35 @@ function updateCombat(dt,t){
         window.AETHERIA_WATER.impact({type:'projectile',
           x:pr.m.position.x,z:pr.m.position.z,speed:14,radius:2.4,strength:1});
       spawnBurst(pr.m.position.x,pr.m.position.y,pr.m.position.z,18,2,2.2,0x39ff7a);
+      spawnShockwave(pr.m.position.x,pr.m.position.y,pr.m.position.z,0x39ff7a,4.0,0.32);
       pr.life=0;
     }
     if(pr.life<=0){scene.remove(pr.m);projectiles.splice(pj,1);}
   }
-  /* flame pillars: telegraph ring, then erupt */
+  /* flame pillars: telegraph ring, then erupt (shared geo + mat dispose) */
   for(var pl=pillars.length-1;pl>=0;pl--){
     var pil=pillars[pl];pil.t+=dt;
     if(pil.t>0&&!pil.done){
       pil.ring.material.opacity=0.45+0.45*Math.sin(t*22);
       if(pil.t>0.75){
-        pil.done=true;scene.remove(pil.ring);
-        var cone=new THREE.Mesh(new THREE.ConeGeometry(1.45,6.5,12),
-          new THREE.MeshBasicMaterial({color:0x2fe86a,transparent:true,opacity:0.82,
+        pil.done=true;scene.remove(pil.ring);pil.ring.material.dispose();
+        var cone=new THREE.Mesh(__sharedPillarGeo,
+          new THREE.MeshBasicMaterial({color:0x2fe86a,transparent:true,opacity:0.84,
             blending:THREE.AdditiveBlending,depthWrite:false}));
-        cone.position.set(pil.x,heightAt(pil.x,pil.z)+3.1,pil.z);
+        var pgy=heightAt(pil.x,pil.z);
+        cone.position.set(pil.x,pgy+3.2,pil.z);
         scene.add(cone);pil.mesh=cone;
-        spawnBurst(pil.x,heightAt(pil.x,pil.z)+0.5,pil.z,22,1.8,3.4,0x39ff7a);
-        spawnDebris(pil.x,heightAt(pil.x,pil.z)+0.5,pil.z,6);
+        spawnBurst(pil.x,pgy+0.5,pil.z,22,1.8,3.4,0x39ff7a);
+        spawnShockwave(pil.x,pgy+0.15,pil.z,0x39ff7a,4.2,0.34);
+        spawnDebris(pil.x,pgy+0.5,pil.z,5);
         noiseBurst(0.3,420,0.1);
-        if(Math.hypot(P.pos.x-pil.x,P.pos.z-pil.z)<1.8&&P.pos.y<heightAt(pil.x,pil.z)+3.4)
+        if(Math.hypot(P.pos.x-pil.x,P.pos.z-pil.z)<1.9&&P.pos.y<pgy+3.4)
           damagePlayer(26,pil.x,pil.z);
       }
     }else if(pil.done&&pil.mesh){
       pil.mesh.scale.y=Math.max(0.05,pil.mesh.scale.y-dt*2.6);
       pil.mesh.material.opacity-=dt*1.7;
-      if(pil.mesh.material.opacity<=0){scene.remove(pil.mesh);pillars.splice(pl,1);}
+      if(pil.mesh.material.opacity<=0){scene.remove(pil.mesh);pil.mesh.material.dispose();pillars.splice(pl,1);}
     }
   }
   /* --- boss AI state machine --- */
@@ -1283,17 +1429,10 @@ function updateCombat(dt,t){
   if(boss.state==='sleep'){
     if(bossGroup)bossGroup.position.y=heightAt(boss.x,boss.z)+Math.sin(t*0.8)*0.08;
     if(bd<ARENA.r-2&&combat.drawn){
-      if(!window.__realBoss){
-        if(!boss.__waitToast||elapsed-boss.__waitToast>6){
-          boss.__waitToast=elapsed;
-          toast('EMBERFALL ARENA','The Giant is still taking shape — one moment');
-        }
-        return;
-      }
       boss.state='chase';boss.t=0;
-      toast('EMBERFALL GIANT','Lock on with Tab · deflect with B · jump sweep · dodge thrust');
+      toast('EMBERFALL GIANT','Lock on (Z / LOCK) · Deflect (B) · Jump sweep · Dodge thrust');
       if(typeof showSubtitle==='function')showSubtitle('Emberfall Giant',
-        'The green cracks open. Break his posture for a Deathblow.',3.8);
+        'The emerald cracks awaken. Break his posture for a Deathblow.',3.8);
       if(window.AETHERIA_AUDIO)window.AETHERIA_AUDIO.setState('boss',
         {manual:true,holdMs:2500});
       tone(82,1.1,0.11,'sawtooth');combat.shake=0.5;
@@ -1412,13 +1551,14 @@ function updateCombat(dt,t){
    stays dark. Flame sprites + arena lights stay. --- */
 (async function loadBossModel(){
   if(!THREE.GLTFLoader||typeof loadGLB!=='function')return;
-  /* 2.8 MB boss must not compete with Wade/Play: load after the
-     player starts and either heads toward the arena or 25 s pass */
+  /* Start streaming the HD 53.5k-vert boss right after modules finish
+     so Emberfall Giant is ready before the player reaches the arena. */
   var waitStart=Date.now();
   for(;;){
+    var modReady=!!window.__modulesReady;
     var startedNow=(typeof started!=='undefined'&&started);
-    if(startedNow||Date.now()-waitStart>2500)break;
-    await new Promise(function(r){setTimeout(r,250);});
+    if(modReady||startedNow||Date.now()-waitStart>1200)break;
+    await new Promise(function(r){setTimeout(r,180);});
   }
   var glb=null;
   for(var attempt=0;attempt<8&&!glb;attempt++){
@@ -1427,31 +1567,39 @@ function updateCombat(dt,t){
       :await loadGLB((MAP_ARENA.boss&&MAP_ARENA.boss.model)||'assets/models/boss.glb',1);
     if(glb&&typeof validateHeroGLB==='function'&&!validateHeroGLB(glb,20000))glb=null;
     if(!glb&&attempt<7)
-      await new Promise(function(r){setTimeout(r,4000);});
+      await new Promise(function(r){setTimeout(r,3000);});
   }
   if(!glb){
     if(typeof showError==='function')
       showError('The Giant could not load — reload to retry.');
-    return; /* boss stays hidden; no procedural stand-in */
+    return;
   }
-  var bu=makeUniforms(['uArmL','uArmR','uElbL','uElbR','uLegL','uLegR',
-    'uTwist','uLean','uHeadYaw','uHeadPitch','uBreath','uCrouch']);
-  var wrapped=wrapRealModel(glb,{kind:'boss',uniforms:bu,scale:8.8,
-    rotY:-Math.PI/2,yOff:4.4,env:0.32});
+  var bu=makeUniforms(['uArmL','uArmR','uArmXL','uArmXR','uElbL','uElbR',
+    'uLegL','uLegR','uKneeL','uKneeR','uTwist','uLean','uHeadYaw','uHeadPitch',
+    'uBreath','uCrouch','uRoar','uCrackPulse','uHitFlash']);
+  bu.uCrackPulse.value=1.0;
+  var wrapped=wrapRealModel(glb,{kind:'boss',uniforms:bu,scale:9.2,
+    rotY:-Math.PI/2,yOff:4.6,env:0.42});
   if(!wrapped)return;
   var mat=wrapped.mesh.material;
-  if(mat&&mat.map){
-    mat.emissive=new THREE.Color(0x2fe86a);
-    mat.emissiveMap=mat.map;
-    mat.emissiveIntensity=0.85;
+  if(mat){
+    /* Keep dark basalt rock realistic and high-contrast: our deform.js
+       fragment shader isolates ONLY emerald magma fissures for glow. */
+    mat.emissive=new THREE.Color(0x000000);
+    mat.emissiveMap=null;
+    mat.emissiveIntensity=0;
+    mat.roughness=0.82;
+    mat.metalness=0.14;
+    if(mat.normalScale)mat.normalScale.set(1.45,1.45);
+    mat.needsUpdate=true;
   }
   bossGroup.children.slice().forEach(function(ch){
     if(!ch.isSprite)bossGroup.remove(ch);
   });
-  /* flame sprites re-seated around the real model's shoulders/head */
+  /* flame sprites re-seated around the HD model's shoulders/head */
   bossFlames.forEach(function(fs,i){
     var fa=i/bossFlames.length*6.283;
-    fs.position.set(Math.cos(fa)*rr(2.2,3.6),rr(6.2,9.0),Math.sin(fa)*rr(1.8,3.0));
+    fs.position.set(Math.cos(fa)*rr(2.3,3.8),rr(6.4,9.4),Math.sin(fa)*rr(1.9,3.2));
   });
   bossGroup.add(wrapped.bob);
   function dummyArm(){
@@ -1460,11 +1608,11 @@ function updateCombat(dt,t){
   }
   bossArmL=dummyArm();bossArmR=dummyArm();
   bossHead=new THREE.Group();
-  var glow=new THREE.PointLight(0x39ff7a,30,34,1.7);
-  glow.visible=IS_DESKTOP;
+  var glow=new THREE.PointLight(0x39ff7a,IS_DESKTOP?34:28,38,1.65);
+  glow.visible=true;
   scene.add(glow);wrapped.glowLight=glow;
-  var aoDisc=new THREE.Mesh(new THREE.CircleGeometry(3.4,28),
-    new THREE.MeshBasicMaterial({color:0x050403,transparent:true,opacity:0.42,depthWrite:false}));
+  var aoDisc=new THREE.Mesh(new THREE.CircleGeometry(3.8,28),
+    new THREE.MeshBasicMaterial({color:0x050403,transparent:true,opacity:0.5,depthWrite:false}));
   aoDisc.rotation.x=-Math.PI/2;aoDisc.renderOrder=2;scene.add(aoDisc);
   wrapped.aoDisc=aoDisc;
   deformRigs.boss=wrapped;

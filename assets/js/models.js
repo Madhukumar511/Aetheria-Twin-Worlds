@@ -547,7 +547,7 @@ function releaseHeroGate(){
           var tint=new THREE.Color(tints[idx%tints.length]);
           clone.traverse(function(o){
             if(o.isMesh){
-              o.castShadow=IS_DESKTOP;
+              o.castShadow=!SOFTWARE_GL;
               if(o.material){
                 o.material=o.material.clone();
                 if(o.material.color)o.material.color.multiply(tint);
@@ -658,12 +658,17 @@ function releaseHeroGate(){
       if(!window.__realWade&&!window.__heroRigged&&THREE.GLTFLoader){
         try{
           var rUrl='assets/models/wade-rigged.glb'+(window.AETHERIA_ASSET_V||'');
-          var rGltf=await new Promise(function(res,rej){
-            new THREE.GLTFLoader().load(rUrl,res,function(ev){
-              if(ev&&ev.total&&window.__loadProgress)
-                window.__loadProgress(84+(ev.loaded/ev.total)*14,'Loading rigged Wade');
-            },rej);
-          });
+          var rGltf=await Promise.race([
+            new Promise(function(res,rej){
+              new THREE.GLTFLoader().load(rUrl,res,function(ev){
+                if(ev&&ev.total&&window.__loadProgress)
+                  window.__loadProgress(84+(ev.loaded/ev.total)*14,'Loading rigged Wade');
+              },rej);
+            }),
+            new Promise(function(_,rej){
+              setTimeout(function(){rej(new Error('wade-rigged timeout'));},20000);
+            })
+          ]);
           if(rGltf&&rGltf.scene&&rGltf.animations&&rGltf.animations.length){
             var hs=rGltf.scene;
             hs.traverse(function(o){
@@ -931,8 +936,8 @@ function releaseHeroGate(){
     var placements={};species.forEach(function(s){placements[s]=[];});
     var litterList=[];
     var treeTries=0;
-    var treeMaxTries=SOFTWARE_GL?400:(IS_DESKTOP?18000:1400);
-    var treeTarget=SOFTWARE_GL?24:(IS_DESKTOP?430:28);
+    var treeMaxTries=SOFTWARE_GL?400:(IS_DESKTOP?18000:5200);
+    var treeTarget=SOFTWARE_GL?24:(IS_DESKTOP?430:120);
     while(modelStats.trees<treeTarget&&treeTries++<treeMaxTries){
       var ta=rr(0,6.283),trad=22+Math.pow(rnd(),0.62)*260;
       var tx=Math.cos(ta)*trad,tz=Math.sin(ta)*trad;
@@ -1078,7 +1083,7 @@ function releaseHeroGate(){
                 clamp(spec.tint[2]*b-pl.hueJit*0.6,0.2,1.35));
               im.setColorAt(i,col);
             });
-            im.castShadow=IS_DESKTOP;im.receiveShadow=true;
+            im.castShadow=!SOFTWARE_GL;im.receiveShadow=true;
             if(mat&&mat.alphaTest>0&&mat.map){
               var depth=new THREE.MeshDepthMaterial({
                 depthPacking:THREE.RGBADepthPacking,
@@ -1090,7 +1095,7 @@ function releaseHeroGate(){
             if(typeof registerChunk==='function')
               registerChunk(im,im.boundingSphere.center.x,
                 im.boundingSphere.center.z,im.boundingSphere.radius,
-                {maxDist:IS_DESKTOP?340:230,castDist:100});
+                {maxDist:IS_DESKTOP?340:230,castDist:IS_DESKTOP?100:64});
             scene.add(im);
           });
         });
@@ -1262,6 +1267,137 @@ function releaseHeroGate(){
       else (window.__pendingStreamables=window.__pendingStreamables||[]).push(p);
       colliders.push({x:sp.x,z:sp.z,r:sp.model==='prop-boulder'?0.9:0.45});
     });
+    /* --- Reuse ALL 7 sculpted tree GLBs & 6 prop GLBs across the world
+       via InstancedMesh: zero extra storage, low draw calls, crisp shadows! --- */
+    if(!SOFTWARE_GL){
+      var glbTreeNames=['tree-oak','tree-pine','tree-cherry','tree-maple','tree-birch','tree-willow','tree-dead'];
+      var glbTreeSet=await loadSet(glbTreeNames);
+      await nextFrame();
+      var glbTreePlacements={};
+      glbTreeNames.forEach(function(n){glbTreePlacements[n]=[];});
+      var arenaX=(typeof ARENA!=='undefined'?ARENA.x:-132),arenaZ=(typeof ARENA!=='undefined'?ARENA.z:-2),arenaR=(typeof ARENA!=='undefined'?ARENA.r:34);
+      /* Haunting dead trees ringing the Emberfall Boss Arena */
+      for(var ati=0;ati<(IS_DESKTOP?18:12);ati++){
+        var aa=(ati/(IS_DESKTOP?18:12))*6.283+rr(-0.1,0.1);
+        var ax=arenaX+Math.cos(aa)*(arenaR+rr(5,11)),az=arenaZ+Math.sin(aa)*(arenaR+rr(5,11));
+        glbTreePlacements['tree-dead'].push({x:ax,y:heightAt(ax,az)-0.25,z:az,ry:rr(0,6.283),s:rr(0.95,1.45)});
+      }
+      /* Curated cherry, oak, maple, birch, pine & willow groves near spawn, Dustfall, roads & lake */
+      var groveAnchors=[
+        [18,46,'tree-cherry',4],[ -16,42,'tree-maple',4],[26,18,'tree-oak',5],
+        [-28,22,'tree-birch',5],[-48,-4,'tree-cherry',4],[-32,-28,'tree-maple',5],
+        [14,-22,'tree-pine',6],[-58,28,'tree-oak',5],[-42,96,'tree-willow',5],
+        [34,42,'tree-willow',4],[62,-18,'tree-pine',6],[-86,-12,'tree-dead',4],
+        [96,-48,'tree-maple',5],[-145,-62,'tree-pine',6],[84,-168,'tree-cherry',4],
+        [-176,84,'tree-cherry',5],[-64,178,'tree-oak',5],[182,-48,'tree-birch',5]
+      ];
+      for(var gai=0;gai<groveAnchors.length;gai++){
+        var ga=groveAnchors[gai],gx0=ga[0],gz0=ga[1],gn=ga[2],gcnt=IS_DESKTOP?ga[3]:Math.max(2,Math.ceil(ga[3]*0.65));
+        for(var gi=0;gi<gcnt;gi++){
+          var gr=rr(3,15),gang=rr(0,6.283);
+          var gtx=gx0+Math.cos(gang)*gr,gtz=gz0+Math.sin(gang)*gr;
+          var gh=heightAt(gtx,gtz);
+          if(gh<0.4||pathDist(gtx,gtz)<4.8||Math.abs(gtx-riverX(gtz))<7.5)continue;
+          glbTreePlacements[gn].push({x:gtx,y:gh-0.25,z:gtz,ry:rr(0,6.283),s:rr(0.88,1.32)});
+        }
+      }
+      var _idDummy=new THREE.Object3D();
+      for(var gti=0;gti<glbTreeNames.length;gti++){
+        var tn=glbTreeNames[gti],tplT=glbTreeSet[tn],listT=glbTreePlacements[tn];
+        if(!tplT||!listT.length)continue;
+        prepModel(tplT,0.28);
+        tplT.updateMatrixWorld(true);
+        var tMeshes=[];
+        tplT.traverse(function(o){if(o.isMesh)tMeshes.push(o);});
+        tMeshes.forEach(function(src){
+          var mat=Array.isArray(src.material)?src.material[0]:src.material;
+          if(mat){
+            if(mat.alphaTest>0||/leaf|leaves|canopy|blossom|needle/i.test(mat.name||'')){
+              mat.alphaTest=Math.max(mat.alphaTest||0,0.35);
+              mat.side=THREE.DoubleSide;
+              if(typeof patchLeafWind==='function')patchLeafWind(mat,0.12,9);
+            }
+            mat.roughness=Math.max(mat.roughness||0.9,0.88);
+            mat.envMapIntensity=0.18;
+          }
+          var gClone=src.geometry.clone();
+          gClone.applyMatrix4(src.matrixWorld);
+          var imT=new THREE.InstancedMesh(gClone,mat,listT.length);
+          for(var ii=0;ii<listT.length;ii++){
+            var it=listT[ii];
+            _idDummy.position.set(it.x,it.y,it.z);
+            _idDummy.rotation.set(0,it.ry,0);
+            _idDummy.scale.setScalar(it.s);
+            _idDummy.updateMatrix();
+            imT.setMatrixAt(ii,_idDummy.matrix);
+          }
+          imT.castShadow=!SOFTWARE_GL;
+          imT.receiveShadow=true;
+          imT.computeBoundingSphere();
+          imT.name='glb-'+tn;
+          scene.add(imT);
+          if(typeof registerChunk==='function')
+            registerChunk(imT,imT.boundingSphere.center.x,
+              imT.boundingSphere.center.z,imT.boundingSphere.radius,
+              {maxDist:IS_DESKTOP?420:300,castDist:IS_DESKTOP?120:72});
+        });
+        await nextFrame();
+      }
+      /* Scatter rich reusable prop clusters (barrels/crates/lanterns/boulders)
+         at spawn, Dustfall, bridge ends, lake dock, and all 9 hamlets */
+      var propDefs=['prop-barrel','prop-crate','prop-lantern','prop-boulder'];
+      var propLists={'prop-barrel':[],'prop-crate':[],'prop-lantern':[],'prop-boulder':[]};
+      var propHubs=[[0,58],[-40,-14],[riverX(0)-18,0],[riverX(0)+18,0],[-36,102],
+        [-155,-72],[84,-178],[-188,88],[-72,188],[192,-58],[98,198]];
+      propHubs.forEach(function(hb){
+        var bx=hb[0],bz=hb[1];
+        for(var k=0;k<3;k++){
+          var a1=rr(0,6.283),r1=rr(4,15);
+          var px1=bx+Math.cos(a1)*r1,pz1=bz+Math.sin(a1)*r1;
+          var ph1=heightAt(px1,pz1);
+          if(ph1<0.35||pathDist(px1,pz1)<2.5)continue;
+          var pk=k===0?'prop-barrel':k===1?'prop-crate':'prop-lantern';
+          propLists[pk].push({x:px1,y:ph1,z:pz1,ry:rr(0,6.283),s:rr(0.92,1.16)});
+        }
+        for(var b=0;b<2;b++){
+          var ab=rr(0,6.283),rb=rr(8,24);
+          var pxb=bx+Math.cos(ab)*rb,pzb=bz+Math.sin(ab)*rb;
+          var phb=heightAt(pxb,pzb);
+          if(phb<0.35||pathDist(pxb,pzb)<3.2)continue;
+          propLists['prop-boulder'].push({x:pxb,y:phb-0.18,z:pzb,ry:rr(0,6.283),s:rr(0.85,1.85)});
+        }
+      });
+      propDefs.forEach(function(pn){
+        var tplP=M[pn],listP=propLists[pn];
+        if(!tplP||!listP.length)return;
+        var mergedP=mergeTemplate(tplP.clone(true));
+        prepModel(mergedP,0.45);
+        mergedP.updateMatrixWorld(true);
+        mergedP.traverse(function(o){
+          if(!o.isMesh)return;
+          var pg=o.geometry.clone();pg.applyMatrix4(o.matrixWorld);
+          var imP=new THREE.InstancedMesh(pg,o.material,listP.length);
+          for(var pi=0;pi<listP.length;pi++){
+            var itp=listP[pi];
+            _idDummy.position.set(itp.x,itp.y,itp.z);
+            _idDummy.rotation.set(0,itp.ry,0);
+            _idDummy.scale.setScalar(itp.s);
+            _idDummy.updateMatrix();
+            imP.setMatrixAt(pi,_idDummy.matrix);
+          }
+          imP.castShadow=pn==='prop-boulder';
+          imP.receiveShadow=true;
+          imP.computeBoundingSphere();
+          imP.name='inst-'+pn;
+          scene.add(imP);
+          if(typeof registerChunk==='function')
+            registerChunk(imP,imP.boundingSphere.center.x,
+              imP.boundingSphere.center.z,imP.boundingSphere.radius,
+              {maxDist:200,castDist:60});
+        });
+      });
+      window.__glbTreesPlaced=glbTreeNames.reduce(function(acc,n){return acc+glbTreePlacements[n].length;},0);
+    }
     window.__modelStats=modelStats;
     if(IS_DESKTOP)await warmupShaders();
     /* placement audit is QA, not gameplay: idle-time only, so its

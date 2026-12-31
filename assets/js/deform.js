@@ -443,37 +443,48 @@ var DEFORM_HORSE=[
  ' return p;}'
 ].join('\n');
 
-/* Boss: local +X forward, Y -0.5..0.5, Z width, long arms. */
+/* Boss: local +X forward, Y -0.5..0.5, Z width, long arms.
+   Upgraded with shoulder abduction (uArmXL/uArmXR) for wide horizontal
+   cleaves, knee bend (uKneeL/uKneeR) for heavy stomps, chest roar
+   expansion (uRoar), and crouching slam squash. */
 var DEFORM_BOSS=[
- 'uniform float uArmL,uArmR,uElbL,uElbR,uLegL,uLegR;',
- 'uniform float uTwist,uLean,uHeadYaw,uHeadPitch,uBreath,uCrouch;',
+ 'uniform float uArmL,uArmR,uArmXL,uArmXR,uElbL,uElbR,uLegL,uLegR,uKneeL,uKneeR;',
+ 'uniform float uTwist,uLean,uHeadYaw,uHeadPitch,uBreath,uCrouch,uRoar;',
+ 'uniform float uCrackPulse,uHitFlash;',
  'vec3 deformPos(vec3 p,inout vec3 n){',
  ' vec3 p0=p;',
  ' float side=p0.z>=0.0?1.0:-1.0;',
  ' float az=abs(p0.z);',
  ' float wLeg=dSR(0.0,-0.18,p0.y)*dSS(0.02,0.09,az)*(1.0-dSS(0.19,0.26,az));',
  ' float legPhi=side>0.0?uLegL:uLegR;',
+ ' float kneePhi=side>0.0?uKneeL:uKneeR;',
+ ' float wKnee=wLeg*dSR(-0.18,-0.32,p0.y);',
+ ' vec3 kneeP=vec3(0.0,-0.25,side*0.12);',
+ ' p=kneeP+dRotZ(p-kneeP,-kneePhi*wKnee); n=dRotZ(n,-kneePhi*wKnee);',
  ' vec3 hipP=vec3(0.0,-0.06,side*0.115);',
  ' p=hipP+dRotZ(p-hipP,legPhi*wLeg); n=dRotZ(n,legPhi*wLeg);',
- ' float wArm=dSS(0.165,0.245,az)*dSR(0.40,0.29,p0.y)*(1.0-wLeg);',
+ ' float wArm=dSS(0.165,0.245,az)*dSR(0.42,0.29,p0.y)*(1.0-wLeg);',
  ' float armPhi=side>0.0?uArmL:uArmR;',
+ ' float armX=side>0.0?uArmXL:uArmXR;',
  ' float elbPhi=side>0.0?uElbL:uElbR;',
  ' vec3 elbP=vec3(0.0,-0.01,side*0.255);',
  ' float wElb=wArm*dSR(0.10,-0.07,p0.y);',
  ' p=elbP+dRotZ(p-elbP,elbPhi*wElb); n=dRotZ(n,elbPhi*wElb);',
  ' vec3 shP=vec3(0.0,0.26,side*0.20);',
  ' p=shP+dRotZ(p-shP,armPhi*wArm); n=dRotZ(n,armPhi*wArm);',
+ ' p=shP+dRotX(p-shP,side*armX*wArm); n=dRotX(n,side*armX*wArm);',
  ' float wTorso=dSS(-0.10,0.26,p0.y)*(1.0-wLeg*0.85);',
  ' p=dRotY(p,uTwist*wTorso); n=dRotY(n,uTwist*wTorso);',
  ' vec3 waistP=vec3(0.0,-0.08,0.0);',
  ' p=waistP+dRotZ(p-waistP,-uLean*wTorso); n=dRotZ(n,-uLean*wTorso);',
- ' p.y-=uCrouch*dSS(-0.30,0.10,p.y);',
+ ' p.y-=uCrouch*dSS(-0.30,0.12,p.y);',
  ' float chest=exp(-pow((p.y-0.14)/0.18,2.0));',
- ' p.x*=1.0+uBreath*chest; p.z*=1.0+uBreath*0.7*chest;',
+ ' float cExp=uBreath+uRoar*0.045;',
+ ' p.x*=1.0+cExp*chest; p.z*=1.0+cExp*0.75*chest;',
  ' float wHead=dSS(0.30,0.37,p.y);',
  ' vec3 neckP=vec3(0.0,0.335,0.0);',
  ' p=neckP+dRotY(p-neckP,uHeadYaw*wHead); n=dRotY(n,uHeadYaw*wHead);',
- ' p=neckP+dRotZ(p-neckP,-uHeadPitch*wHead); n=dRotZ(n,-uHeadPitch*wHead);',
+ ' p=neckP+dRotZ(p-neckP,-(uHeadPitch-uRoar*0.38)*wHead); n=dRotZ(n,-(uHeadPitch-uRoar*0.38)*wHead);',
  ' return p;}'
 ].join('\n');
 
@@ -486,18 +497,44 @@ function attachDeform(mesh,kind,uniforms){
       vs=vs.replace('#include <beginnormal_vertex>',
         '#include <beginnormal_vertex>\nvec3 deformedPos=deformPos(position,objectNormal);')
         .replace('#include <begin_vertex>','vec3 transformed=deformedPos;');
+      if(kind==='boss'){
+        vs='varying vec3 vBossWorldPos;\nvarying vec3 vBossWorldN;\n'+vs.replace(
+          '#include <worldpos_vertex>',
+          '#include <worldpos_vertex>\nvBossWorldPos=(modelMatrix*vec4(transformed,1.0)).xyz;\nvBossWorldN=normalize(mat3(modelMatrix)*objectNormal);'
+        );
+      }
     }else{
       vs=vs.replace('#include <begin_vertex>',
         'vec3 _defN=vec3(0.0,1.0,0.0);\nvec3 transformed=deformPos(position,_defN);');
     }
     shader.vertexShader=DEFORM_COMMON+'\n'+body+'\n'+vs;
+    /* Boss fragment shader: isolate ONLY the emerald magma fissures as
+       bright pulsing emissive while keeping the dark basalt rock crisp
+       and dramatic with a Genshin-style rim highlight + white hit flash. */
+    if(!isDepth&&kind==='boss'){
+      shader.fragmentShader=
+        'uniform float uCrackPulse;\nuniform float uHitFlash;\n'+
+        'varying vec3 vBossWorldPos;\nvarying vec3 vBossWorldN;\n'+
+        shader.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\n'+
+          'vec3 _bc = diffuseColor.rgb;\n'+
+          'float _greenLead = _bc.g - max(_bc.r, _bc.b) * 0.86;\n'+
+          'float _crackMask = smoothstep(0.025, 0.16, _greenLead) * smoothstep(0.08, 0.35, _bc.g);\n'+
+          'vec3 _bView = normalize(cameraPosition - vBossWorldPos);\n'+
+          'float _bRim = pow(1.0 - max(dot(normalize(vBossWorldN), _bView), 0.0), 2.8);\n'+
+          'totalEmissiveRadiance = vec3(0.18, 1.0, 0.42) * _crackMask * (1.25 + 1.85 * uCrackPulse);\n'+
+          'totalEmissiveRadiance += vec3(0.08, 0.42, 0.18) * _bRim * (0.45 + 0.55 * uCrackPulse);\n'+
+          'totalEmissiveRadiance += vec3(1.0, 0.92, 0.78) * uHitFlash * 1.15;\n'
+        );
+    }
   }
   mesh.material.onBeforeCompile=function(sh){inject(sh,false);};
-  mesh.material.customProgramCacheKey=function(){return 'deform-'+kind;};
+  mesh.material.customProgramCacheKey=function(){return 'deform2-'+kind;};
   /* shadow depth pass deforms identically — shadows stay glued */
   var depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
   depth.onBeforeCompile=function(sh){inject(sh,true);};
-  depth.customProgramCacheKey=function(){return 'deform-depth-'+kind;};
+  depth.customProgramCacheKey=function(){return 'deform2-depth-'+kind;};
   mesh.customDepthMaterial=depth;
   mesh.frustumCulled=false;
 }
@@ -790,64 +827,106 @@ function updateDeform(dt){
     h.bob.rotation.z=damp(h.bob.rotation.z,
       deformState.horseTilt.z*0.7,10,dt);
   }
-  /* --- Emberfall Giant --- */
+  /* --- Emberfall Giant (choreographed multi-attack animations + crack pulse) --- */
   if(deformRigs.boss&&typeof boss!=='undefined'){
     var b=deformRigs.boss,bu=b.uniforms;
     bu.uTime.value=t;
     var bdx=boss.x-deformState.bossPrevX,bdz=boss.z-deformState.bossPrevZ;
     deformState.bossPrevX=boss.x;deformState.bossPrevZ=boss.z;
     var bSpeed=dt>0?Math.hypot(bdx,bdz)/dt:0;
-    deformState.bossPhase+=dt*clamp(bSpeed,0,5)*0.85;
-    var legSwing=boss.state==='chase'?clamp(bSpeed/3.4,0,1)*0.42:0;
-    var windup=boss.state==='windup'?clamp(boss.t/0.72,0,1):0;
-    var strike=boss.state==='strike'?clamp(boss.t/0.4,0,1):0;
+    deformState.bossPhase+=dt*clamp(bSpeed,0,5)*0.9;
+    var legSwing=boss.state==='chase'?clamp(bSpeed/3.2,0,1)*0.52:0;
+    var windDur=boss.attackKind==='flame'?0.85:boss.attackKind==='eruption'?0.95:0.72;
+    var windup=boss.state==='windup'?clamp(boss.t/windDur,0,1):0;
+    var strike=boss.state==='strike'?clamp(boss.t/0.35,0,1):0;
     var toPlayerYaw=0;
     if(boss.state!=='sleep'&&!boss.defeated){
       var want=Math.atan2(P.pos.x-boss.x,P.pos.z-boss.z);
-      toPlayerYaw=clamp(((want-boss.ry+Math.PI*3)%(Math.PI*2))-Math.PI,-0.65,0.65);
+      toPlayerYaw=clamp(((want-boss.ry+Math.PI*3)%(Math.PI*2))-Math.PI,-0.75,0.75);
     }
-    jointU(bu,'uArmL',bossArmL?-bossArmL.rotation.x:0,
-      -1.1,2.6,14,7,dt);
-    jointU(bu,'uArmR',bossArmR?-bossArmR.rotation.x:0,
-      -1.1,2.6,14,7,dt);
-    jointU(bu,'uElbL',
-      bossArmL&&bossArmL.userData.el?-bossArmL.userData.el.rotation.x:0,
-      -0.15,2.0,14,8,dt);
-    jointU(bu,'uElbR',
-      bossArmR&&bossArmR.userData.el?-bossArmR.userData.el.rotation.x:0,
-      -0.15,2.0,14,8,dt);
-    jointU(bu,'uLegL',Math.sin(deformState.bossPhase)*legSwing,
-      -0.55,0.55,16,6,dt);
-    jointU(bu,'uLegR',Math.sin(deformState.bossPhase+Math.PI)*legSwing,
-      -0.55,0.55,16,6,dt);
-    jointU(bu,'uTwist',
-      (boss.state==='windup'?-0.34*windup:boss.state==='strike'?0.3*strike:0)+
-        Math.sin(deformState.bossPhase)*0.08*legSwing,-0.5,0.5,14,5,dt);
-    jointU(bu,'uLean',boss.state==='stagger'?0.3:windup*-0.16+strike*0.34+
-        (boss.state==='chase'?0.1:0.03),-0.3,0.5,14,5,dt);
-    jointU(bu,'uHeadYaw',toPlayerYaw+(bossHead?bossHead.rotation.y*0.4:0),
-      -0.85,0.85,14,5,dt);
-    jointU(bu,'uHeadPitch',boss.state==='sleep'?0.34:0.12,
-      -0.4,0.6,14,4,dt);
-    bu.uBreath.value=Math.sin(t*(boss.phase===3?1.9:1.15))*0.014;
-    jointU(bu,'uCrouch',windup*0.045+(boss.state==='stagger'?0.05:0),
-      0,0.09,14,3,dt);
-    /* green emissive pulse: baked glow colour drives emissiveMap */
-    if(b.mesh.material&&b.mesh.material.emissive){
-      var pulse=0.72+0.28*Math.sin(t*(boss.phase===3?5.2:2.6));
-      b.mesh.material.emissiveIntensity=
-        (boss.defeated?0.12:0.85*pulse*(boss.phase===3?1.5:boss.phase===2?1.2:1))+
-        boss.flash*1.6;
+    var aL=bossArmL?-bossArmL.rotation.x:0,aR=bossArmR?-bossArmR.rotation.x:0;
+    var axL=0,axR=0,elL=0.25,elR=0.25,twistT=0,leanT=0.04,crouchT=0,roarT=0;
+    if(boss.state==='windup'){
+      if(boss.attackKind==='sweep'){
+        aR=lerp(0.2,1.15,windup); axR=lerp(0.05,1.25,windup); elR=0.45;
+        aL=-0.35*windup; axL=0.45*windup; elL=0.6;
+        twistT=-0.52*windup; leanT=-0.10*windup; crouchT=0.03*windup;
+      }else if(boss.attackKind==='lunge'){
+        aL=lerp(0.2,1.35,windup); aR=lerp(0.2,1.35,windup);
+        axL=0.12*windup; axR=0.12*windup; elL=1.15*windup; elR=1.15*windup;
+        twistT=0; leanT=-0.22*windup; crouchT=0.07*windup; roarT=0.5*windup;
+      }else if(boss.attackKind==='flame'){
+        aL=lerp(0.2,1.65,windup); aR=lerp(0.2,1.65,windup);
+        axL=0.85*windup; axR=0.85*windup; elL=0.35; elR=0.35;
+        leanT=-0.24*windup; crouchT=0.02*windup; roarT=1.0*windup;
+      }else{
+        /* pillars / eruption: towering overhead slam windup */
+        aL=lerp(0.2,2.45,windup); aR=lerp(0.2,2.45,windup);
+        axL=0.35*windup; axR=0.35*windup; elL=0.28; elR=0.28;
+        leanT=-0.20*windup; crouchT=0.03*windup; roarT=boss.attackKind==='eruption'?1.0*windup:0.35*windup;
+      }
+    }else if(boss.state==='strike'){
+      if(boss.attackKind==='sweep'){
+        aR=lerp(1.15,-0.55,strike); axR=lerp(1.25,-0.35,strike); elR=0.2;
+        aL=-0.25; axL=0.55; elL=0.55;
+        twistT=lerp(-0.52,0.52,strike); leanT=0.22*strike; crouchT=0.04;
+      }else if(boss.attackKind==='lunge'){
+        aL=lerp(1.35,-0.4,strike); aR=lerp(1.35,-0.4,strike);
+        elL=0.1; elR=0.1;
+        leanT=0.42*strike; crouchT=0.06; roarT=0.6*(1-strike);
+      }else if(boss.attackKind==='flame'){
+        aL=1.2; aR=1.2; axL=0.15; axR=0.15; elL=0.1; elR=0.1;
+        leanT=0.24; roarT=0.85*(1-strike*0.6);
+      }else{
+        /* seismic slam impact crouch */
+        aL=lerp(2.45,-0.65,strike); aR=lerp(2.45,-0.65,strike);
+        axL=0.2; axR=0.2; elL=0.22; elR=0.22;
+        leanT=0.38*strike; crouchT=0.08*strike;
+      }
+    }else if(boss.state==='chase'){
+      axL=0.16; axR=0.16; elL=0.42; elR=0.42;
+      twistT=Math.sin(deformState.bossPhase)*0.11*legSwing;
+      leanT=0.12;
+      crouchT=Math.abs(Math.sin(deformState.bossPhase))*0.018*legSwing;
+    }else if(boss.state==='stagger'){
+      aL=-0.35; aR=-0.35; axL=0.35; axR=0.35; elL=0.85; elR=0.85;
+      leanT=0.34; crouchT=0.075;
+    }else if(boss.state==='recover'){
+      aL=0.15; aR=0.15; axL=0.22; axR=0.22; elL=0.6; elR=0.6;
+      leanT=0.14; crouchT=0.03;
     }
+    var slamRate=boss.state==='strike'?18:10;
+    jointU(bu,'uArmL',aL,-1.1,2.6,18,slamRate,dt);
+    jointU(bu,'uArmR',aR,-1.1,2.6,18,slamRate,dt);
+    if(bu.uArmXL)jointU(bu,'uArmXL',axL,-0.5,1.45,18,slamRate,dt);
+    if(bu.uArmXR)jointU(bu,'uArmXR',axR,-0.5,1.45,18,slamRate,dt);
+    jointU(bu,'uElbL',elL,-0.15,2.0,16,10,dt);
+    jointU(bu,'uElbR',elR,-0.15,2.0,16,10,dt);
+    jointU(bu,'uLegL',Math.sin(deformState.bossPhase)*legSwing,-0.6,0.6,16,7,dt);
+    jointU(bu,'uLegR',Math.sin(deformState.bossPhase+Math.PI)*legSwing,-0.6,0.6,16,7,dt);
+    if(bu.uKneeL)jointU(bu,'uKneeL',Math.max(0,Math.sin(deformState.bossPhase-0.6))*legSwing*0.85,0,0.8,16,8,dt);
+    if(bu.uKneeR)jointU(bu,'uKneeR',Math.max(0,Math.sin(deformState.bossPhase+Math.PI-0.6))*legSwing*0.85,0,0.8,16,8,dt);
+    jointU(bu,'uTwist',twistT,-0.6,0.6,16,8,dt);
+    jointU(bu,'uLean',leanT,-0.35,0.52,16,7,dt);
+    jointU(bu,'uHeadYaw',toPlayerYaw+(bossHead?bossHead.rotation.y*0.4:0),-0.85,0.85,14,5,dt);
+    jointU(bu,'uHeadPitch',boss.state==='sleep'?0.34:0.10,-0.45,0.6,14,4,dt);
+    if(bu.uRoar)jointU(bu,'uRoar',roarT,0,1.2,12,6,dt);
+    bu.uBreath.value=Math.sin(t*(boss.phase>=2?2.1:1.15))*0.018;
+    jointU(bu,'uCrouch',crouchT,0,0.10,16,4,dt);
+    /* Pulsing magma cracks ONLY (via shader mask) + crisp hit flash */
+    var pulse=0.55+0.45*Math.sin(t*(boss.phase>=2?4.8:2.5));
+    var crackVal=boss.defeated?0.05:(pulse*(boss.phase>=2?1.35:0.95)+windup*0.65);
+    if(bu.uCrackPulse)bu.uCrackPulse.value=crackVal;
+    if(bu.uHitFlash)bu.uHitFlash.value=clamp(boss.flash||0,0,1);
     var _bdLight=Math.hypot(boss.x-P.pos.x,boss.z-P.pos.z);
     if(b.glowLight){
       b.glowLight.position.set(boss.x,heightAt(boss.x,boss.z)+5.2,boss.z);
       b.glowLight.intensity=boss.defeated?4:
-        26+14*Math.sin(t*3.1)+boss.flash*60+(boss.phase===3?22:0);
-      b.glowLight.visible=(_bdLight<(IS_DESKTOP?140:65))&&b.glowLight.intensity>0.5;
+        30+16*Math.sin(t*3.1)+boss.flash*65+(boss.phase>=2?24:0);
+      b.glowLight.visible=(_bdLight<(IS_DESKTOP?140:80))&&b.glowLight.intensity>0.5;
     }
     if(window.__arenaLight){
-      window.__arenaLight.visible=_bdLight<(IS_DESKTOP?160:72);
+      window.__arenaLight.visible=_bdLight<(IS_DESKTOP?160:90);
     }
     if(b.aoDisc)b.aoDisc.position.set(boss.x,heightAt(boss.x,boss.z)+0.07,boss.z);
     /* footstep dust + thud while chasing */

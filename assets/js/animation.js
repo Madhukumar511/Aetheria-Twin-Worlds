@@ -1022,8 +1022,7 @@ function frame(ts){
      shadows at 20-30 Hz. Chunk culling + cast-distance streaming
      (updateStreaming) keep the per-frame shadow pass small. */
   if(!SOFTWARE_GL){
-    if(IS_DESKTOP)renderer.shadowMap.needsUpdate=started||frameCount%20===0;
-    else renderer.shadowMap.needsUpdate=(started?frameCount%2===0:frameCount%24===0);
+    renderer.shadowMap.needsUpdate=started||frameCount%20===0;
   }
   else if(frameCount%14===0)renderer.shadowMap.needsUpdate=true;
   if(!started||frameCount%10===0)updateStreaming(); /* title: cull every frame until Play */
@@ -1220,7 +1219,10 @@ function frame(ts){
           walk(o.children[ci],v);
       })(scene,true);
       __perf.visibleObjects=vis;
-      collectFarSprites(); /* streamed glows join the cull list */
+      if(!__perf.farSpritesAt||ts-__perf.farSpritesAt>10000){
+        __perf.farSpritesAt=ts;
+        collectFarSprites();
+      }
       /* attribution: visible renderables per top-level scene
          child, largest first — names the draw flood's owner */
       var byTop=scene.children.map(function(child,idx){
@@ -1751,15 +1753,15 @@ function registerStreamable(child){
   window.__streamablesPending=queue.length;
   var t0=performance.now();
   (function slice(){
-    var budgetEnd=performance.now()+(started?20:36);
+    var budgetEnd=performance.now()+(started?5:24);
     var processed=0;
     while(queue.length){
       registerStreamable(queue.shift());
       processed++;
-      if(processed>=8&&performance.now()>budgetEnd)break;
+      if(processed>=(started?2:6)&&performance.now()>budgetEnd)break;
     }
     window.__streamablesPending=queue.length;
-    if(queue.length){setTimeout(slice,0);return;}
+    if(queue.length){setTimeout(slice,started?16:0);return;}
     window.__streamablesMs=Math.round(performance.now()-t0);
     updateStreaming();
     batchStaticScene(exempt);
@@ -1825,7 +1827,7 @@ function batchStaticScene(exempt){
   scene.add(batchGroup);
   var idx=0;
   (function slice(){
-    var budgetEnd=performance.now()+(started?8:16);
+    var budgetEnd=performance.now()+(started?4:12);
     while(idx<order.length){
       var entry=cells.get(order[idx++]);
       if(entry.items.length>=2){
@@ -1890,7 +1892,7 @@ function batchStaticScene(exempt){
     }
     window.__batchedMeshes=batched;
     window.__batchPending=order.length-idx;
-    if(idx<order.length){setTimeout(slice,0);return;}
+    if(idx<order.length){setTimeout(slice,started?16:0);return;}
     window.__batchDraws=batchGroup.children.length;
     collectFarSprites();
   })();

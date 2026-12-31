@@ -405,6 +405,11 @@ window.addEventListener('keydown',function(e){
   if(e.code==='KeyB'&&!e.repeat&&combat.drawn){
     combat.blocking=true;combat.parryWindow=0.24;
   }
+  if(e.code==='KeyZ'&&!e.repeat){
+    combat.lockOn=!combat.lockOn&&!boss.defeated;
+    var lbtn=$('lockBtn');if(lbtn)lbtn.classList.toggle('on',combat.lockOn);
+    toast(combat.lockOn?'LOCKED ON':'LOCK RELEASED',combat.lockOn?'Camera tracking Emberfall Giant':'');
+  }
   if(e.code==='Tab'){e.preventDefault();
     if(!e.repeat){
       if(typeof window.toggleWeaponWheel==='function')window.toggleWeaponWheel();
@@ -548,6 +553,17 @@ holdButton('blockBtn',function(){
 holdButton('emoteBtn',function(){
   if(typeof animEmote==='function')animEmote(1);
 });
+holdButton('lockBtn',function(){
+  if(typeof boss==='undefined'||boss.defeated)return;
+  combat.lockOn=!combat.lockOn;
+  var lb=$('lockBtn');if(lb)lb.classList.toggle('on',combat.lockOn);
+  toast(combat.lockOn?'LOCKED ON':'LOCK RELEASED','');
+});
+holdButton('heavyBtn',function(){
+  if(riding||driving||skydiving)return;
+  if(!combat.drawn&&typeof window.setWeaponMode==='function')window.setWeaponMode('sword');
+  startAttack(P.grounded?'heavy':'airHeavy');
+});
 if($('summonCarBtn'))$('summonCarBtn').addEventListener('click',function(){
   if(!started)startGame();
   var sel=$('vehicleSelect');
@@ -643,34 +659,34 @@ if(__hudBtn)__hudBtn.addEventListener('click',toggleMinimalHUD);
 /* Dynamic resolution starts at a scale the tier can hold and
    climbs only with measured headroom (animation.js). Starting
    at 2x supersampling was a guaranteed slow first minute. */
-var qualityMaxScale=SOFTWARE_GL?0.5:(IS_DESKTOP?1.75:1.75),
-    qualityFloor=SOFTWARE_GL?0.5:(IS_DESKTOP?1.0:1.15),
-    renderScale=SOFTWARE_GL?0.5:Math.min(devicePixelRatio||1,IS_DESKTOP?1.5:1.5);
+var qualityMaxScale=SOFTWARE_GL?0.5:(IS_DESKTOP?1.75:1.5),
+    qualityFloor=SOFTWARE_GL?0.5:(IS_DESKTOP?0.85:0.72),
+    renderScale=SOFTWARE_GL?0.5:Math.min(devicePixelRatio||1,IS_DESKTOP?1.5:1.15);
 function applyQuality(q){
-  /* Crisp high-definition presets with dense off-road grass */
+  /* Crisp high-definition presets with visible shadows, god-rays & smooth dynamic scale */
   if(q==='ultra'){renderTier.shadowScale=0.85;renderTier.mist=true;renderTier.ao=true;
-    qualityMaxScale=IS_DESKTOP?2.25:2.0;
-    qualityFloor=IS_DESKTOP?1.5:1.35;
-    renderScale=IS_DESKTOP?2.25:Math.min(devicePixelRatio||1,2.0);
-    setShadow(IS_DESKTOP?2048:1536);setGrass(1.0);useBloom=IS_DESKTOP;motionBlurOn=IS_DESKTOP;}
+    qualityMaxScale=IS_DESKTOP?2.25:1.75;
+    qualityFloor=IS_DESKTOP?1.25:0.95;
+    renderScale=IS_DESKTOP?2.0:Math.min(devicePixelRatio||1,1.5);
+    setShadow(2048);setGrass(1.0);useBloom=IS_DESKTOP;motionBlurOn=IS_DESKTOP;}
   if(q==='high'){renderTier.shadowScale=IS_DESKTOP?0.95:0.85;renderTier.mist=true;renderTier.ao=true;
-    qualityMaxScale=IS_DESKTOP?1.75:1.75;
-    qualityFloor=IS_DESKTOP?1.0:1.25;
-    renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.5:1.65);
-    setShadow(IS_DESKTOP?2048:1536);setGrass(IS_DESKTOP?1:0.85);
+    qualityMaxScale=IS_DESKTOP?1.75:1.5;
+    qualityFloor=IS_DESKTOP?0.95:0.8;
+    renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.5:1.35);
+    setShadow(IS_DESKTOP?2048:1536);setGrass(IS_DESKTOP?1:0.82);
     useBloom=IS_DESKTOP;motionBlurOn=false;}
-  if(q==='med'){renderTier.shadowScale=IS_DESKTOP?1.1:0.9;renderTier.mist=true;renderTier.ao=true;
-    qualityMaxScale=IS_DESKTOP?1.35:1.25;qualityFloor=IS_DESKTOP?0.95:0.95;
-    renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.25:1.15);
+  if(q==='med'){renderTier.shadowScale=IS_DESKTOP?1.0:0.9;renderTier.mist=true;renderTier.ao=true;
+    qualityMaxScale=IS_DESKTOP?1.35:1.25;qualityFloor=IS_DESKTOP?0.85:0.72;
+    renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.25:1.0);
     setShadow(IS_DESKTOP?1536:1024);setGrass(0.55);useBloom=IS_DESKTOP;motionBlurOn=false;}
-  if(q==='low'){renderTier.shadowScale=IS_DESKTOP?1.35:1.0;renderTier.mist=false;renderTier.ao=false;
-    qualityMaxScale=1.0;qualityFloor=0.75;renderScale=IS_DESKTOP?1:0.85;
+  if(q==='low'){renderTier.shadowScale=IS_DESKTOP?1.25:1.0;renderTier.mist=false;renderTier.ao=false;
+    qualityMaxScale=1.0;qualityFloor=0.65;renderScale=IS_DESKTOP?0.95:0.75;
     setShadow(512);setGrass(0.32);useBloom=false;motionBlurOn=false;}
-  if(q==='auto'){renderTier.shadowScale=IS_DESKTOP?0.95:0.85;renderTier.mist=IS_DESKTOP;renderTier.ao=true;
-    qualityMaxScale=IS_DESKTOP?1.75:1.75;
-    qualityFloor=IS_DESKTOP?1.0:1.15;
-    renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.5:1.5);
-    setShadow(IS_DESKTOP?2048:1024);setGrass(IS_DESKTOP?1:0.72);
+  if(q==='auto'){renderTier.shadowScale=IS_DESKTOP?0.95:0.85;renderTier.mist=true;renderTier.ao=true;
+    qualityMaxScale=IS_DESKTOP?1.75:1.5;
+    qualityFloor=IS_DESKTOP?0.85:0.72;
+    renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.5:1.15);
+    setShadow(IS_DESKTOP?2048:1536);setGrass(IS_DESKTOP?1:0.75);
     useBloom=IS_DESKTOP;motionBlurOn=false;}
   if(SOFTWARE_GL){renderScale=0.5;qualityMaxScale=0.5;qualityFloor=0.5;useBloom=false;}
   renderer.setPixelRatio(renderScale);

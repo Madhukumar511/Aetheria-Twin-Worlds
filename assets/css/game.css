@@ -363,13 +363,15 @@
   }
   #emoteBtn{grid-column:1;grid-row:1}
   #swordBtn{grid-column:2;grid-row:1}
-  #resetBtn{grid-column:3;grid-row:1}
-  #blockBtn{grid-column:1;grid-row:2}
-  #dodgeBtn{grid-column:2;grid-row:2}
-  #jumpBtn{grid-column:3;grid-row:2}
+  #lockBtn{grid-column:3;grid-row:1}
+  #resetBtn{grid-column:4;grid-row:1}
+  #heavyBtn{grid-column:1;grid-row:2;background:radial-gradient(circle at 35% 30%,rgba(170,58,200,.72),rgba(72,18,96,.85));border-color:#ff9ef0}
+  #blockBtn{grid-column:2;grid-row:2}
+  #dodgeBtn{grid-column:3;grid-row:2}
+  #jumpBtn{grid-column:4;grid-row:2}
   #runBtn{grid-column:1;grid-row:3}
   #actBtn{grid-column:2;grid-row:3}
-  #attackBtn{grid-column:3;grid-row:3;justify-self:end;align-self:end}
+  #attackBtn{grid-column:3/span 2;grid-row:3;justify-self:end;align-self:end}
 
   /* Landscape phone (Free Fire / COD Mobile dimensions: 640-960 x 320-540) */
   @media (max-height:540px) and (orientation:landscape){
@@ -391,10 +393,10 @@
     #toolbar .btn,#toolbar select{min-height:30px;font-size:11px;padding:4px 7px}
     #joy{left:calc(20px + env(safe-area-inset-left,0px));bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:124px;height:124px}
     #joyKnob{width:50px;height:50px}
-    #controls{right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,50px);gap:8px}
+    #controls{right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));grid-template-columns:repeat(4,48px);grid-template-rows:repeat(3,48px);gap:7px}
     #controls .ctrl-sm{width:42px;height:42px;font-size:8.5px}
-    #controls .ctrl-md{width:46px;height:46px;font-size:9px}
-    #controls .ctrl-lg{width:54px;height:54px;font-size:11px;letter-spacing:.08em}
+    #controls .ctrl-md{width:46px;height:46px;font-size:8.5px}
+    #controls .ctrl-lg{width:56px;height:56px;font-size:11px;letter-spacing:.08em}
     #meters{bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(210px,32vw)}
     #meters .lab{font-size:8.5px}
     #timeWrap{display:none}

@@ -16,7 +16,7 @@
   /* Asset version: defeats stale browser cache (an old cached
      module/model set is how a player can end up staring at the
      old procedural hero after an update). Bump on model changes. */
-  var V = '?v=20261231j';
+  var V = '?v=20261231k';
   window.AETHERIA_ASSET_V = V;
   /* Device class before first paint: laptop (fine pointer + hover)
      gets keyboard/mouse HUD only — no phone joystick/buttons.
@@ -427,20 +427,6 @@
       wadeCtl.abort();
     }, 35000);
     var wadeUrl = 'assets/models/wade.glb' + V;
-    function wadeCacheMatch() {
-      if (!window.caches) {
-        window.__wadeProfile.cache = 'unavailable';
-        return Promise.resolve(null);
-      }
-      return Promise.race([
-        caches.open('aetheria-assets-v1').then(function (c) {
-          return c.match(wadeUrl);
-        }),
-        new Promise(function (res) {
-          setTimeout(function () { res(null); }, 1200);
-        })
-      ]).catch(function () { return null; });
-    }
     function validGLB(buf) {
       if (!buf || buf.byteLength < 20) return false;
       var v = new DataView(buf);
@@ -455,6 +441,15 @@
       }).catch(function () {});
     }
     window.__purgeWadeCache = purgeWadeCache;
+    /* Primary hero is wade-rigged.glb (loaded by models.js with 58 real
+       Mixamo/coat bones). Skip eager wade.glb download + worker spawn so
+       boot does not double-load 2.15 MB of unused geometry and textures. */
+    window.__wadeProfile.cache = 'skipped-rigged';
+    window.__wadeBytes = Promise.resolve(null);
+    window.__wadeExtract = Promise.resolve(null);
+    window.__wadeParse = null;
+    if (false) {
+    function wadeCacheMatch() { return Promise.resolve(null); }
     window.__wadeBytes = wadeCacheMatch().then(function (hit) {
       if (hit) {
         return hit.arrayBuffer().then(function (b) {
@@ -463,12 +458,7 @@
             window.__wadeFrac = 1;
             return b;
           }
-          /* corrupt/truncated cached Wade: purge and fetch fresh
-             instead of failing the same way every retry */
           window.__wadeProfile.cache = 'corrupt-purged';
-          window.__recordLoadError('wade-cache', wadeUrl,
-            new Error('cached GLB invalid (' + b.byteLength +
-              ' bytes), purged'));
           purgeWadeCache();
           return fetchWadeFresh();
         });
@@ -575,6 +565,7 @@
         worker.postMessage(buf);
       });
     }).catch(function () { return null; });
+    }
     function wadeTexture(img, srgb) {
       var blob = new Blob([img.buf], { type: img.mime });
       function wrap(bitmap) {

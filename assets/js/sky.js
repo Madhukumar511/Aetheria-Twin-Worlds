@@ -43,21 +43,19 @@ function updateSun(){
      grey-blue fog closing in (reference driving-game grade) */
   var overcast=(typeof gameMode!=='undefined'&&gameMode==='car')?1:0;
   if(isDay){
-    sun.intensity=2.65*sstep(-0.04,0.24,sunDir.y)*(1-overcast*0.35);
+    sun.intensity=3.1*sstep(-0.04,0.24,sunDir.y)*(1-overcast*0.35);
     sun.color.copy(tmpC.copy(cSunWarm).lerp(cSunNoon,sstep(0.02,0.55,sunDir.y)));
     if(overcast)sun.color.lerp(tmpC2.set(0xe8e2d4),0.55);
   }else{
-    sun.intensity=0.42;
+    sun.intensity=0.52;
     sun.color.copy(cMoon);
   }
-  hemi.intensity=(0.06+0.52*dayFactor)*(1+overcast*0.5);
-  /* daylight fill is desaturated and the ground bounce is warm
-     earth, so shadowed land stays neutral brown-green. The old
-     saturated blue sky fill (0x7fa8c8 at 0.68) turned every
-     shadow into a blue blob. Sky itself stays blue; land doesn't. */
-  hemi.color.copy(tmpC.set(0x2c2c30).lerp(tmpC2.set(0xc9c9ba),dayFactor)); /* neutral-warm sky fill: shadowed slopes stay earth, not blue */
-  hemi.groundColor.copy(tmpC.set(0x201c16).lerp(tmpC2.set(0x7d6540),dayFactor));
-  amb.intensity=0.006+0.02*dayFactor+overcast*0.012;
+  hemi.intensity=(0.08+0.48*dayFactor)*(1+overcast*0.45);
+  /* Subtle sky/ground contrast so sunlit faces pop warmly against soft
+     neutral shadows — never muddy grey or washed-out blue blobs */
+  hemi.color.copy(tmpC.set(0x282d3a).lerp(tmpC2.set(0xc9d1d6),dayFactor));
+  hemi.groundColor.copy(tmpC.set(0x1f1b16).lerp(tmpC2.set(0x7c643f),dayFactor));
+  amb.intensity=0.008+0.022*dayFactor+overcast*0.012;
   scene.fog.color.copy(cNight).lerp(cDay,dayFactor).lerp(cDusk,dusk*0.55);
   if(overcast)scene.fog.color.lerp(tmpC.set(0xa8a894),0.5*dayFactor);
   if(!sky)scene.background=scene.fog.color;
@@ -382,23 +380,13 @@ function updateWeather(dt){
       }
     }
   }
-  /* Hardware-composited cinematic color grading (works at 0ms GPU cost
-     on Android WebView where HDR EffectComposer is bypassed) */
-  if(renderer&&renderer.domElement){
-    var wa=weatherState.active;
-    var gKey=wa+'_'+(goldenFactor>0.35?'g':dayFactor<0.25?'n':'d');
-    if(weatherState._lastGrade!==gKey){
-      weatherState._lastGrade=gKey;
-      var gf='contrast(1.06) saturate(1.08)';
-      if(wa==='storm')gf='contrast(1.14) saturate(0.76) brightness(0.92)';
-      else if(wa==='rain')gf='contrast(1.09) saturate(0.84) brightness(0.96)';
-      else if(wa==='fog')gf='contrast(0.95) saturate(0.82) brightness(1.04)';
-      else if(wa==='snow')gf='contrast(1.05) saturate(0.90) brightness(1.06)';
-      else if(wa==='cloudy')gf='contrast(1.04) saturate(0.94)';
-      else if(goldenFactor>0.35)gf='contrast(1.08) saturate(1.18) sepia(0.14)';
-      else if(dayFactor<0.25)gf='contrast(1.10) saturate(0.92) brightness(0.94)';
-      renderer.domElement.style.filter=IS_DESKTOP?'none':gf;
-    }
+  /* Full-screen CSS filter on a WebGL canvas forces an extra GPU/compositor
+     pass on Android WebView and caused severe frame drops/freezes. Keep
+     it 'none' everywhere — ACES tone mapping + sun/fog grading handle look
+     at 0 ms extra cost. */
+  if(renderer&&renderer.domElement&&weatherState._lastGrade!=='none'){
+    weatherState._lastGrade='none';
+    renderer.domElement.style.filter='none';
   }
   if(typeof updateSun._ct==='string'){
     var phEl=$('phase');
