@@ -286,7 +286,7 @@
               ' diffuseColor.rgb*=uMoodTint;\n' +
               ' vec3 fViewD=normalize(vFWorldPos-cameraPosition);\n' +
               ' float fBack=pow(clamp(dot(fViewD,normalize(uSunDir)),0.0,1.0),3.5);\n' +
-              ' diffuseColor.rgb+=diffuseColor.rgb*vec3(0.42,0.52,0.16)*fBack*0.65;\n');
+              ' diffuseColor.rgb+=diffuseColor.rgb*vec3(0.48,0.58,0.18)*fBack*0.95;\n');
       }
     };
     var prevKey = mat.customProgramCacheKey;
@@ -447,7 +447,7 @@
   var discGeo = new THREE.CircleGeometry(1, 12);
   discGeo.rotateX(-Math.PI / 2);
   var canopyMat = new THREE.MeshBasicMaterial({ map: discTex,
-    transparent: true, opacity: 0.36, depthWrite: false });
+    transparent: true, opacity: 0.48, depthWrite: false });
 
   Object.keys(tiles).forEach(function (k) {
     var list = tiles[k];
@@ -466,7 +466,7 @@
         im.setMatrixAt(i, dummy.matrix);
         im.setColorAt(i, tmpC.setRGB(rec.tint[0], rec.tint[1], rec.tint[2]));
       });
-      im.castShadow = IS_DESKTOP;
+      im.castShadow = !SOFTWARE_GL;
       im.receiveShadow = true;
       im.customDepthMaterial = nearDepth;
       im.computeBoundingSphere();
@@ -1350,10 +1350,10 @@
 
     /* update sun-angle light shafts in nearby groves (throttled to ~11 Hz) */
     if (shaftMesh && typeof sunDir !== 'undefined') {
-      var lowSun = clamp(1 - Math.abs(sunDir.y - 0.30) / 0.46, 0, 1);
-      var shaftOp = dayK * lowSun * 0.15 * U.uShaftBoost.value;
+      var lowSun = clamp(1 - Math.abs(sunDir.y - 0.34) / 0.72, 0.28, 1);
+      var shaftOp = dayK * lowSun * 0.24 * U.uShaftBoost.value;
       shaftMat.opacity = shaftOp;
-      shaftMesh.visible = shaftOp > 0.012 && sunDir.y > 0.05;
+      shaftMesh.visible = shaftOp > 0.015 && sunDir.y > 0.05;
       if (shaftMesh.visible && nowMs - lastShaftUpdate >= 90) {
         lastShaftUpdate = nowMs;
         _shaftDir.copy(sunDir).normalize();

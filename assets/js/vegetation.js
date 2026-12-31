@@ -448,8 +448,17 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
   var vineGeo=new THREE.CylinderGeometry(0.016,0.03,1.5,5);vineGeo.translate(0,-0.75,0);
   instanced(vineGeo,MAT.leaf,vines,false);
   /* ferns + undergrowth clustered at tree bases */
-  var fernMat=new THREE.MeshStandardMaterial({map:texGrassBlade,alphaTest:0.4,
-    side:THREE.DoubleSide,roughness:0.95,color:0xa9c48e});
+  var fernMat=new THREE.MeshStandardMaterial({map:texGrassBlade,alphaTest:0.36,
+    side:THREE.DoubleSide,roughness:0.86,color:0xb5d694,
+    emissive:new THREE.Color(0x132206),emissiveIntensity:0.22});
+  fernMat.envMapIntensity=0.34;
+  fernMat.onBeforeCompile=function(sh){
+    sh.fragmentShader=sh.fragmentShader
+      .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;','float faceDirection = 1.0;')
+      .replace('normal *= faceDirection;','normal = normalize(normal);')
+      .replace('normal = normal * faceDirection;','normal = normalize(normal);');
+  };
+  fernMat.customProgramCacheKey=function(){return 'fernSunlit1';};
   var fernGeo=new THREE.PlaneGeometry(1.5,1.05);fernGeo.translate(0,0.48,0);
   var ferns=[];
   for(var fi2=0;fi2<720*QF*DENS;fi2++){
@@ -565,38 +574,84 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
      entire 2.56 km world, 1 draw call!). */
   var grassUniform={value:0};
   var grassPlayerXZ={value:new THREE.Vector2(0,0)};
-  var grassFadeIn=SOFTWARE_GL?16:(IS_DESKTOP?26:22);
-  var grassFadeOut=SOFTWARE_GL?24:(IS_DESKTOP?40:34);
+  var grassInteractorXZ={value:new THREE.Vector2(0,0)};
+  var grassInteractorR={value:1.8};
+  var grassSunDir={value:new THREE.Vector3(0.45,0.75,0.35)};
+  var grassFadeIn=SOFTWARE_GL?16:(IS_DESKTOP?28:24);
+  var grassFadeOut=SOFTWARE_GL?24:(IS_DESKTOP?44:38);
+  var grassTuftTex=texGrassBlade;
+  if(THREE.TextureLoader){
+    grassTuftTex=new THREE.TextureLoader().load('assets/textures/grass_tuft.png'+(window.AETHERIA_ASSET_V||''),function(tx){
+      tx.colorSpace=THREE.SRGBColorSpace;
+      tx.wrapS=tx.wrapT=THREE.ClampToEdgeWrapping;
+      tx.anisotropy=MAX_ANISO;
+      grassMat.map=tx;
+      grassMat.needsUpdate=true;
+      if(window.__toolboxTuftMat){window.__toolboxTuftMat.map=tx;window.__toolboxTuftMat.needsUpdate=true;}
+    });
+    grassTuftTex.colorSpace=THREE.SRGBColorSpace;
+    grassTuftTex.wrapS=grassTuftTex.wrapT=THREE.ClampToEdgeWrapping;
+    grassTuftTex.anisotropy=MAX_ANISO;
+  }
+  window.__grassTuftTex=grassTuftTex;
   var grassMat=new THREE.MeshStandardMaterial({
-    map:texGrassBlade,alphaTest:0.36,side:THREE.DoubleSide,roughness:0.84,
-    emissive:new THREE.Color(0x162408),emissiveIntensity:0.28});
-  grassMat.envMapIntensity=0.36;
+    map:grassTuftTex,alphaTest:0.34,side:THREE.DoubleSide,roughness:0.82,
+    emissive:new THREE.Color(0x132206),emissiveIntensity:0.20});
+  grassMat.envMapIntensity=0.38;
   grassMat.onBeforeCompile=function(sh){
     sh.uniforms.uTime=grassUniform;
     sh.uniforms.uPlayerXZ=grassPlayerXZ;
+    sh.uniforms.uInteractorXZ=grassInteractorXZ;
+    sh.uniforms.uInteractorR=grassInteractorR;
+    sh.uniforms.uSunDir=grassSunDir;
     sh.uniforms.uFadeIn={value:grassFadeIn};
     sh.uniforms.uFadeOut={value:grassFadeOut};
-    sh.vertexShader='uniform float uTime;\nuniform vec2 uPlayerXZ;\nuniform float uFadeIn;\nuniform float uFadeOut;\n'+
+    sh.vertexShader='uniform float uTime;\nuniform vec2 uPlayerXZ;\nuniform vec2 uInteractorXZ;\nuniform float uInteractorR;\nuniform float uFadeIn;\nuniform float uFadeOut;\nvarying float vGrassH;\nvarying vec3 vGrassWP;\n'+
       sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n'+
       'vec3 gCenter=vec3(instanceMatrix[3][0],instanceMatrix[3][1],instanceMatrix[3][2]);\n'+
       'float gDist=length(gCenter.xz-uPlayerXZ);\n'+
       'float gGrow=1.0-smoothstep(uFadeIn,uFadeOut,gDist);\n'+
       'transformed*=gGrow;\n'+
-      'float swayPh=gCenter.x*0.32+gCenter.z*0.26;\n'+
-      'float bend=pow(max(position.y,0.0),1.8);\n'+
-      'transformed.x+=sin(uTime*2.1+swayPh)*bend*0.18;\n'+
-      'transformed.z+=cos(uTime*1.55+swayPh*1.3)*bend*0.11;');
-    /* DoubleSide flips normal downward (0,-1,0) on back faces -> pitch black!
-       Keep fragment normal pointed strictly upward on BOTH sides. */
-    sh.fragmentShader=sh.fragmentShader
-      .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;','float faceDirection = 1.0;')
-      .replace('normal *= faceDirection;','normal = normalize(normal);')
-      .replace('normal = normal * faceDirection;','normal = normalize(normal);');
+      'float bend=pow(clamp(uv.y,0.0,1.0),1.65);\n'+
+      'vGrassH=clamp(uv.y,0.0,1.0);\n'+
+      /* ONLY grass near us moves in the wind! Distant grass stays calm. */
+      'float nearWind=1.0-smoothstep(9.0,22.0,gDist);\n'+
+      'float swayPh=gCenter.x*0.36+gCenter.z*0.29;\n'+
+      'transformed.x+=sin(uTime*2.3+swayPh)*bend*0.18*nearWind;\n'+
+      'transformed.z+=cos(uTime*1.7+swayPh*1.25)*bend*0.12*nearWind;\n'+
+      /* Interactive parting/flattening when Wade or the car moves over grass! */
+      'vec2 toBlade=gCenter.xz-uInteractorXZ;\n'+
+      'float iDist=length(toBlade);\n'+
+      'float push=1.0-smoothstep(0.0,uInteractorR,iDist);\n'+
+      'if(push>0.001){\n'+
+      '  vec2 pDir=iDist>0.01?toBlade/iDist:vec2(1.0,0.0);\n'+
+      '  float pAmt=push*push*0.85*bend;\n'+
+      '  transformed.x+=pDir.x*pAmt;\n'+
+      '  transformed.z+=pDir.y*pAmt;\n'+
+      '  transformed.y-=push*0.42*bend;\n'+
+      '}\n'+
+      'vGrassWP=(instanceMatrix*vec4(transformed,1.0)).xyz;');
+    /* Keep upward normal on BOTH faces (no black backfaces) + root AO + sunlit backlit translucency */
+    sh.fragmentShader='uniform vec3 uSunDir;\nvarying float vGrassH;\nvarying vec3 vGrassWP;\n'+
+      sh.fragmentShader
+        .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;','float faceDirection = 1.0;')
+        .replace('normal *= faceDirection;','normal = normalize(normal);')
+        .replace('normal = normal * faceDirection;','normal = normalize(normal);')
+        .replace('#include <map_fragment>',
+          '#include <map_fragment>\n'+
+          'float rootAO=mix(0.60,1.12,smoothstep(0.0,0.82,vGrassH));\n'+
+          'diffuseColor.rgb*=rootAO;\n'+
+          'vec3 gView=normalize(vGrassWP-cameraPosition);\n'+
+          'float gBack=pow(clamp(dot(gView,normalize(uSunDir)),0.0,1.0),2.8);\n'+
+          'diffuseColor.rgb+=diffuseColor.rgb*vec3(0.55,0.68,0.18)*gBack*vGrassH*0.58;');
   };
-  grassMat.customProgramCacheKey=function(){return 'grassStarCarpet2';};
+  grassMat.customProgramCacheKey=function(){return 'grassImgInteractive1';};
   grassMat.userData.uniform=grassUniform;
   window.__grassUniform=grassUniform;
+  window.__grassInteractorXZ=grassInteractorXZ;
+  window.__grassInteractorR=grassInteractorR;
+  window.__grassSunDir=grassSunDir;
 
   /* Build one 3-plane crossed star-tuft geometry (6 tris, upward normals) */
   function makeStarTuftGeo(w,h){

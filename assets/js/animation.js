@@ -540,6 +540,16 @@ function animateWorld(dt){
   updateVolumetricMist(dt,t);
   updateCombat(dt,t);
   if(window.__updateGrassCarpet)window.__updateGrassCarpet(P.pos.x,P.pos.z);
+  if(window.__grassInteractorXZ){
+    if(driving&&typeof carState!=='undefined'){
+      window.__grassInteractorXZ.value.set(carState.x,carState.z);
+      if(window.__grassInteractorR)window.__grassInteractorR.value=3.45;
+    }else{
+      window.__grassInteractorXZ.value.set(P.pos.x,P.pos.z);
+      if(window.__grassInteractorR)window.__grassInteractorR.value=1.85;
+    }
+  }
+  if(window.__grassSunDir&&typeof sunDir!=='undefined')window.__grassSunDir.value.copy(sunDir);
   updateDeform(dt);
   if(window.__heroMixer&&window.__heroActions){
     var hActs=window.__heroActions;

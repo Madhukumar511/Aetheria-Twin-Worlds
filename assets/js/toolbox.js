@@ -601,9 +601,10 @@
       g.setIndex(idxA);
       return g;
     })();
-    var tuftMat = std({ map: texGrassBlade, alphaTest: 0.40, side: THREE.DoubleSide,
-      roughness: 0.86, metalness: 0, emissive: 0x1a2d0a, emissiveIntensity: 0.28 });
-    tuftMat.envMapIntensity = 0.34;
+    var tuftMat = std({ map: (window.__grassTuftTex||texGrassBlade), alphaTest: 0.34, side: THREE.DoubleSide,
+      roughness: 0.84, metalness: 0, emissive: 0x132206, emissiveIntensity: 0.22 });
+    tuftMat.envMapIntensity = 0.36;
+    window.__toolboxTuftMat = tuftMat;
     if (typeof patchLeafWind === 'function') patchLeafWind(tuftMat, 0.05, 0.62);
     var _prevTCompile = tuftMat.onBeforeCompile;
     tuftMat.onBeforeCompile = function (sh) {
@@ -613,7 +614,7 @@
         .replace('normal *= faceDirection;', 'normal = normalize(normal);')
         .replace('normal = normal * faceDirection;', 'normal = normalize(normal);');
     };
-    tuftMat.customProgramCacheKey = function () { return 'toolboxTuftSunlit1'; };
+    tuftMat.customProgramCacheKey = function () { return 'toolboxTuftImgSunlit2'; };
     var tuftCount = Math.round(2400 * TIER);
     var flowerCount = Math.round(650 * TIER);
     var pebbleCount = Math.round(480 * TIER);
