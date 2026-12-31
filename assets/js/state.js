@@ -10,7 +10,7 @@ var P={
   stamina:100,hp:100,gold:0,found:0,inWater:false
 };
 var camYaw=0,camPitch=0.29,camDist=6.4,firstPerson=false;
-var started=false,autoWalk=false,runToggle=false,timeHours=10.4; /* balanced daylight start: land first; golden hour is on the TIME slider / T key */
+var started=false,autoWalk=false,runToggle=false,timeHours=17.55; /* RDR2 golden-hour default: low amber sun, long crisp opposite shadows, misty shafts */
 var keys={},joyVec={x:0,y:0},jumpQueued=false;
 var gpVec={x:0,y:0},gpButtons={},gpShift=false;
 function pollGamepad(){
@@ -122,7 +122,7 @@ function resetGame(full){
   P.pos.set(0,heightAt(0,58),58);P.vel.set(0,0,0);P.vy=0;
   P.facing=Math.PI;camYaw=0;camPitch=0.29;camDist=6.4;P.stamina=100;P.hp=100;
   if(full){
-    P.gold=0;P.found=0;timeHours=10.4;
+    P.gold=0;P.found=0;timeHours=17.55;
     nuggets.forEach(function(n){n.taken=false;n.g.visible=true;});
     landmarks.forEach(function(l){l.found=false;});
     $('win').style.display='none';
@@ -673,7 +673,7 @@ function applyQuality(q){
     qualityMaxScale=IS_DESKTOP?1.75:1.5;
     qualityFloor=IS_DESKTOP?0.95:0.8;
     renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.5:1.35);
-    setShadow(IS_DESKTOP?2048:1536);setGrass(IS_DESKTOP?1:0.82);
+    setShadow(2048);setGrass(IS_DESKTOP?1:0.82);
     useBloom=IS_DESKTOP;motionBlurOn=false;}
   if(q==='med'){renderTier.shadowScale=IS_DESKTOP?1.0:0.9;renderTier.mist=true;renderTier.ao=true;
     qualityMaxScale=IS_DESKTOP?1.35:1.25;qualityFloor=IS_DESKTOP?0.85:0.72;
@@ -686,7 +686,7 @@ function applyQuality(q){
     qualityMaxScale=IS_DESKTOP?1.75:1.5;
     qualityFloor=IS_DESKTOP?0.85:0.72;
     renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.5:1.15);
-    setShadow(IS_DESKTOP?2048:1536);setGrass(IS_DESKTOP?1:0.75);
+    setShadow(2048);setGrass(IS_DESKTOP?1:0.75);
     useBloom=IS_DESKTOP;motionBlurOn=false;}
   if(SOFTWARE_GL){renderScale=0.5;qualityMaxScale=0.5;qualityFloor=0.5;useBloom=false;}
   renderer.setPixelRatio(renderScale);

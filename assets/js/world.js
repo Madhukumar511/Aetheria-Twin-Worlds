@@ -502,19 +502,19 @@ var waterMat=new THREE.ShaderMaterial({
     /* sky fallback reflection (also tints the planar sample) */
     ' vec3 rdir=reflect(-viewDir,n);',
     ' vec3 sky=mix(uSkyHorizon,uSkyZenith,pow(clamp(rdir.y,0.0,1.0),0.55));',
-    ' sky+=uSunColor*pow(max(dot(rdir,uSunDir),0.0),90.0)*1.4*uDay;',
-    ' refl=mix(sky,refl*1.06,uReflectOn);',
+    ' sky+=uSunColor*pow(max(dot(rdir,uSunDir),0.0),64.0)*2.4*uDay;',
+    ' refl=mix(sky,refl*1.08,uReflectOn);',
     /* depth-tinted body colour */
     ' float deepF=1.0-exp(-max(depth,0.0)*0.5);',
     ' vec3 body=mix(uShallowColor,uDeepColor,deepF);',
     ' body*=0.25+0.75*uDay;',
     ' vec3 col=mix(body,refl,reflAmt);',
-    /* sun glint sparkle on ripple crests */
+    /* sun glint sparkle path on ripple crests */
     ' vec3 hv=normalize(viewDir+uSunDir);',
-    ' col+=uSunColor*(pow(max(dot(n,hv),0.0),260.0)*2.6+',
-    '   pow(max(dot(n,hv),0.0),36.0)*0.16)*uDay;',
+    ' col+=uSunColor*(pow(max(dot(n,hv),0.0),220.0)*4.6+',
+    '   pow(max(dot(n,hv),0.0),32.0)*0.48)*uDay;',
     /* shoreline foam: animated lace where depth is thin */
-    ' float foamBand=smoothstep(0.55,0.06,depth);',
+    ' float foamBand=1.0-smoothstep(0.06,0.55,depth);',
     ' float lace=0.5+0.5*sin(depth*26.0-t*1.7+wfbm(p*1.3)*7.0);',
     ' float foam=(foamBand*smoothstep(0.35,0.85,lace)*0.55+'
     +' smoothstep(0.035,0.12,abs(ripH))*0.38)*uDay*uFoamStrength;',

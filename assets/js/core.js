@@ -223,23 +223,23 @@ try{
 var sky=null;
 if(THREE.Sky&&!SOFTWARE_GL){
   sky=new THREE.Sky();sky.scale.setScalar(3400);
-  sky.material.uniforms.turbidity.value=1.8;
-  sky.material.uniforms.rayleigh.value=1.15;
-  sky.material.uniforms.mieCoefficient.value=0.0022;
-  sky.material.uniforms.mieDirectionalG.value=0.76;
+  sky.material.uniforms.turbidity.value=3.8;
+  sky.material.uniforms.rayleigh.value=2.25;
+  sky.material.uniforms.mieCoefficient.value=0.0082;
+  sky.material.uniforms.mieDirectionalG.value=0.88;
   scene.add(sky);
 }
-var sun=new THREE.DirectionalLight(0xffe8c2,3.1);
+var sun=new THREE.DirectionalLight(0xffcb78,3.6);
 sun.castShadow=true;
-var __shadowSize=SOFTWARE_GL?512:(IS_DESKTOP?2048:1536);
+var __shadowSize=SOFTWARE_GL?512:2048;
 sun.shadow.mapSize.set(__shadowSize,__shadowSize);
-sun.shadow.camera.left=-36;sun.shadow.camera.right=36;
-sun.shadow.camera.top=36;sun.shadow.camera.bottom=-36;
+sun.shadow.camera.left=-38;sun.shadow.camera.right=38;
+sun.shadow.camera.top=38;sun.shadow.camera.bottom=-38;
 sun.shadow.camera.near=10;sun.shadow.camera.far=320;
-sun.shadow.bias=-0.00045;sun.shadow.normalBias=0.038;sun.shadow.radius=IS_DESKTOP?2.6:1.8;
+sun.shadow.bias=-0.00038;sun.shadow.normalBias=0.032;sun.shadow.radius=IS_DESKTOP?2.4:1.9;
 scene.add(sun);scene.add(sun.target);
-var hemi=new THREE.HemisphereLight(0xd9e1ec,0x7d6540,0.62);scene.add(hemi);
-var amb=new THREE.AmbientLight(0xfff0d8,0.045);scene.add(amb);
+var hemi=new THREE.HemisphereLight(0xd4b68c,0x42301a,0.42);scene.add(hemi);
+var amb=new THREE.AmbientLight(0xffd496,0.025);scene.add(amb);
 
 /* stars + moon */
 var starGeo=new THREE.BufferGeometry();var sp=[];

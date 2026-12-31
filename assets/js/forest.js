@@ -289,13 +289,17 @@
               '#include <map_fragment>\n' +
               ' diffuseColor.rgb*=uMoodTint;\n' +
               ' vec3 fViewD=normalize(vFWorldPos-cameraPosition);\n' +
-              ' float fBack=pow(clamp(dot(fViewD,normalize(uSunDir)),0.0,1.0),3.5);\n' +
-              ' diffuseColor.rgb+=diffuseColor.rgb*vec3(0.48,0.58,0.18)*fBack*0.95;\n');
+              ' vec3 fSunN=normalize(uSunDir);\n' +
+              ' float fLow=(1.0-smoothstep(0.06,0.58,fSunN.y))*smoothstep(-0.08,0.08,fSunN.y);\n' +
+              ' float fBack=pow(clamp(dot(fViewD,fSunN),0.0,1.0),3.2);\n' +
+              ' vec3 fRimCol=mix(vec3(0.48,0.62,0.22),vec3(1.12,0.78,0.28),fLow);\n' +
+              ' diffuseColor.rgb+=diffuseColor.rgb*fRimCol*fBack*(1.05+0.85*fLow);\n' +
+              ' diffuseColor.rgb+=fRimCol*fBack*fLow*0.18;\n');
       }
     };
     var prevKey = mat.customProgramCacheKey;
     mat.customProgramCacheKey = function () {
-      return 'forestNear2' + (isDepth ? 'Depth' : '') +
+      return 'forestNear3' + (isDepth ? 'Depth' : '') +
         (prevKey ? prevKey.call(mat) : '');
     };
     mat.needsUpdate = true;
@@ -771,13 +775,16 @@
         ' vec3 fWorldN=normalize(vRight*fN.x+vec3(0.0,1.0,0.0)*fN.y' +
         '+vFacing*max(fN.z,0.0));\n' +
         ' vec3 fSunN=normalize(uSunDir);\n' +
-        ' float fSun=0.58+0.62*max(dot(fWorldN,fSunN),0.0);\n' +
-        ' float fBack=pow(clamp(dot(normalize(vImpWorldPos-cameraPosition),fSunN),0.0,1.0),3.2);\n' +
+        ' float fLow=(1.0-smoothstep(0.06,0.58,fSunN.y))*smoothstep(-0.08,0.08,fSunN.y);\n' +
+        ' float fSun=mix(0.42,0.58,1.0-fLow)+mix(0.76,0.62,1.0-fLow)*max(dot(fWorldN,fSunN),0.0);\n' +
+        ' float fBack=pow(clamp(dot(normalize(vImpWorldPos-cameraPosition),fSunN),0.0,1.0),3.0);\n' +
+        ' vec3 fRimCol=mix(vec3(0.36,0.46,0.16),vec3(1.08,0.74,0.26),fLow);\n' +
         ' diffuseColor*=fTex;\n' +
         ' diffuseColor.rgb*=fSun*uMoodTint;\n' +
-        ' diffuseColor.rgb+=diffuseColor.rgb*vec3(0.36,0.44,0.14)*fBack*0.55;\n');
+        ' diffuseColor.rgb+=diffuseColor.rgb*fRimCol*fBack*(0.68+0.72*fLow);\n' +
+        ' diffuseColor.rgb+=fRimCol*fBack*fLow*0.14;\n');
   };
-  impMat.customProgramCacheKey = function () { return 'forestImpostor2'; };
+  impMat.customProgramCacheKey = function () { return 'forestImpostor3'; };
 
   /* impostors + far points split into 4 quadrants for frustum
      culling; shader band tests do the rest */
@@ -1198,8 +1205,9 @@
   })();
   var groundMistGeo = new THREE.PlaneGeometry(1, 1);
   groundMistGeo.rotateX(-Math.PI / 2);
+  var _mistWarm = new THREE.Color(0xffdfa0);
   var groundMistMat = new THREE.MeshBasicMaterial({ map: mistTex,
-    transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide });
+    transparent: true, opacity: 0.30, depthWrite: false, side: THREE.DoubleSide });
   var groundMistMesh = mistSpots.length ?
     new THREE.InstancedMesh(groundMistGeo, groundMistMat, mistSpots.length) : null;
   if (groundMistMesh) {
@@ -1237,9 +1245,9 @@
     { geo: new THREE.PlaneGeometry(1, 1), color: 0xffffff, m: m4(0, 0.5, 0, Math.PI / 2) }
   ]);
   var shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex,
-    transparent: true, opacity: 0.14, depthWrite: false,
+    transparent: true, opacity: 0.22, depthWrite: false,
     blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  var shaftPoolN = SOFTWARE_GL ? 0 : Math.min(14, shaftAnchors.length);
+  var shaftPoolN = SOFTWARE_GL ? 0 : Math.min(IS_DESKTOP ? 28 : 18, shaftAnchors.length);
   var shaftMesh = shaftPoolN ?
     new THREE.InstancedMesh(shaftGeo, shaftMat, shaftPoolN) : null;
   if (shaftMesh) {
@@ -1376,16 +1384,19 @@
       } else {
         U.uShadowDir.value.set(0, 0);
       }
-      U.uShadowLen.value = clamp(hLen / Math.max(0.32, lDir.y), 0.0, 2.2);
+      U.uShadowLen.value = clamp(hLen / Math.max(0.22, lDir.y), 0.2, 3.2);
       var wOver = (typeof weatherState !== 'undefined' && (weatherState.active === 'storm' || weatherState.active === 'rain')) ? 0.55 :
         ((typeof weatherState !== 'undefined' && weatherState.active === 'cloudy') ? 0.72 : 1.0);
-      canopyMat.opacity = (sunDir.y > -0.04 ? lerp(0.14, 0.50, dayK) : 0.14) * wOver;
+      canopyMat.opacity = (sunDir.y > -0.04 ? lerp(0.18, 0.68, dayK) : 0.16) * wOver;
     }
 
     /* animate drifting low-lying forest ground mist (throttled to ~18 Hz) */
     if (groundMistMesh) {
-      var mistOp = clamp((0.08 + duskK * 0.16 + (1 - dayK) * 0.05) * U.uMistBoost.value, 0, 0.34);
+      var mistOp = clamp((0.12 + duskK * 0.26 + (1 - dayK) * 0.05) * U.uMistBoost.value, 0, 0.42);
       groundMistMat.opacity = mistOp;
+      if (scene.fog) {
+        groundMistMat.color.copy(scene.fog.color).lerp(_mistWarm, duskK * 0.45);
+      }
       groundMistMesh.visible = mistOp > 0.015;
       if (groundMistMesh.visible && nowMs - lastMistUpdate >= 55) {
         lastMistUpdate = nowMs;
@@ -1406,11 +1417,11 @@
 
     /* update sun-angle light shafts in nearby groves (throttled to ~11 Hz) */
     if (shaftMesh && typeof sunDir !== 'undefined') {
-      var lowSun = clamp(1 - Math.abs(sunDir.y - 0.34) / 0.72, 0.28, 1);
-      var shaftOp = dayK * lowSun * 0.28 * U.uShaftBoost.value;
+      var lowSun = clamp(1 - Math.abs(sunDir.y - 0.22) / 0.68, 0.34, 1);
+      var shaftOp = dayK * lowSun * 0.42 * U.uShaftBoost.value;
       shaftMat.opacity = shaftOp;
       if (typeof sun !== 'undefined') shaftMat.color.copy(sun.color);
-      shaftMesh.visible = shaftOp > 0.015 && sunDir.y > 0.05;
+      shaftMesh.visible = shaftOp > 0.015 && sunDir.y > 0.04;
       if (shaftMesh.visible && nowMs - lastShaftUpdate >= 90) {
         lastShaftUpdate = nowMs;
         _shaftDir.copy(sunDir).normalize();
@@ -1427,7 +1438,7 @@
           var driftZ = Math.cos(tSec * 0.55 + si * 2.1) * 0.7;
           dummy.position.set(sa.x + driftX, sa.y, sa.z + driftZ);
           dummy.quaternion.copy(_shaftQ);
-          dummy.scale.set(2.8 * shimmer, Math.max(12, sa.h * 1.45), 1);
+          dummy.scale.set(3.6 * shimmer, Math.max(14, sa.h * 1.65), 1);
           dummy.updateMatrix();
           shaftMesh.setMatrixAt(picked++, dummy.matrix);
         }

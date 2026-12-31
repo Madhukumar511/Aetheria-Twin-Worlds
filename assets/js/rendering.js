@@ -29,60 +29,60 @@ var renderTier={shadowScale:1,mist:true,ao:true};
 var exposureState=0.96;
 var mistSprites=[],godRaySprites=[];
 (function volumetricMist(){
-  var mistN=IS_DESKTOP?38:20;
+  var mistN=IS_DESKTOP?48:28;
   for(var i=0;i<mistN;i++){
-    var m=new THREE.Sprite(new THREE.SpriteMaterial({map:texPuff,color:0xc9cfc6,
+    var m=new THREE.Sprite(new THREE.SpriteMaterial({map:texPuff,color:0xe8c996,
       transparent:true,opacity:0,depthWrite:false}));
     var mz=rr(-210,210);
-    var mx=i%2?riverX(mz)+rr(-26,26):rr(-190,190);
-    m.position.set(mx,heightAt(mx,mz)+rr(2.5,7),mz);
-    var ms=rr(38,86);m.scale.set(ms,ms*rr(0.16,0.26),1);
-    m.userData={baseOp:rr(0.022,0.06),drift:rr(0.4,1.3),ph:rr(0,9)};
+    var mx=i%2?riverX(mz)+rr(-28,28):rr(-190,190);
+    m.position.set(mx,heightAt(mx,mz)+rr(2.2,8.5),mz);
+    var ms=rr(42,96);m.scale.set(ms,ms*rr(0.18,0.32),1);
+    m.userData={baseOp:rr(0.038,0.095),drift:rr(0.4,1.3),ph:rr(0,9)};
     scene.add(m);mistSprites.push(m);
   }
-  /* Volumetric sun shafts (fake god-rays): soft additive beams angled
-     toward the sun, placed along horizon ridges & forest canopy edges */
+  /* Volumetric sun shafts (RDR2-style diagonal misty god rays slicing through trees) */
   if(!SOFTWARE_GL){
     var rayTex=canvasTex(96,256,function(g,w,h){
       var gr=g.createLinearGradient(0,0,0,h);
-      gr.addColorStop(0,'rgba(255,248,220,0)');
-      gr.addColorStop(0.2,'rgba(255,242,196,0.58)');
-      gr.addColorStop(0.65,'rgba(255,232,175,0.28)');
-      gr.addColorStop(1,'rgba(255,220,150,0)');
+      gr.addColorStop(0,'rgba(255,244,198,0)');
+      gr.addColorStop(0.18,'rgba(255,228,154,0.72)');
+      gr.addColorStop(0.62,'rgba(255,204,116,0.36)');
+      gr.addColorStop(1,'rgba(245,180,92,0)');
       g.fillStyle=gr;g.fillRect(0,0,w,h);
       /* Multi-streak canopy gaps so rays look like light slicing through leaves */
       g.globalCompositeOperation='destination-in';
       var gx=g.createLinearGradient(0,0,w,0);
       gx.addColorStop(0,'rgba(0,0,0,0)');
-      gx.addColorStop(0.18,'rgba(0,0,0,0.85)');
-      gx.addColorStop(0.32,'rgba(0,0,0,0.22)');
-      gx.addColorStop(0.50,'rgba(0,0,0,1)');
-      gx.addColorStop(0.68,'rgba(0,0,0,0.28)');
-      gx.addColorStop(0.84,'rgba(0,0,0,0.78)');
+      gx.addColorStop(0.14,'rgba(0,0,0,0.88)');
+      gx.addColorStop(0.28,'rgba(0,0,0,0.18)');
+      gx.addColorStop(0.48,'rgba(0,0,0,1)');
+      gx.addColorStop(0.66,'rgba(0,0,0,0.20)');
+      gx.addColorStop(0.84,'rgba(0,0,0,0.84)');
       gx.addColorStop(1,'rgba(0,0,0,0)');
       g.fillStyle=gx;g.fillRect(0,0,w,h);
     });
-    var rayN=IS_DESKTOP?8:4;
-    var rayGeo=new THREE.PlaneGeometry(24,84);
+    var rayN=IS_DESKTOP?14:8;
+    var rayGeo=new THREE.PlaneGeometry(30,96);
     for(var ri=0;ri<rayN;ri++){
-      var rm=new THREE.MeshBasicMaterial({map:rayTex,color:0xffe9b5,transparent:true,
+      var rm=new THREE.MeshBasicMaterial({map:rayTex,color:0xffd888,transparent:true,
         opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false});
       var rMesh=new THREE.Mesh(rayGeo,rm);
-      rMesh.userData={offA:rr(-0.52,0.52),dist:rr(72,160),yOff:rr(18,34),baseOp:rr(0.055,0.095),shimmer:rr(0.28,0.62)};
+      rMesh.userData={offA:rr(-0.62,0.62),dist:rr(42,145),yOff:rr(14,32),baseOp:rr(0.085,0.155),shimmer:rr(0.28,0.62)};
       scene.add(rMesh);godRaySprites.push(rMesh);
     }
   }
 })();
 var _rayRight=new THREE.Vector3(),_rayCamUp=new THREE.Vector3(0,1,0);
 function updateVolumetricMist(dt,t){
-  var dawnDusk=sstep(0.5,0.08,Math.abs(sunDir.y))*(sunDir.y>-0.3?1:0.35);
+  var dawnDusk=sstep(0.55,0.06,Math.abs(sunDir.y-0.04))*(sunDir.y>-0.3?1:0.35);
   var wAct=(typeof weatherState!=='undefined')?weatherState.active:'clear';
   var wBoost=(wAct==='fog'?2.35:wAct==='rain'?1.45:wAct==='storm'?1.65:wAct==='snow'?1.35:1.0);
-  var density=renderTier.mist?(0.26+dawnDusk*0.95+(1-dayFactor)*0.45)*wBoost:0;
+  var density=renderTier.mist?(0.36+dawnDusk*1.25+(1-dayFactor)*0.45)*wBoost:0;
   for(var mi=0;mi<mistSprites.length;mi++){
     var m=mistSprites[mi],mud=m.userData;
-    var mop=Math.min(0.24,mud.baseOp*density);
+    var mop=Math.min(0.32,mud.baseOp*density);
     m.material.opacity=mop;
+    m.material.color.copy(scene.fog.color).lerp(tmpC.set(0xffe0a0),dawnDusk*0.42);
     var mvis=mop>0.008;
     m.visible=mvis;
     if(mvis){
@@ -92,24 +92,24 @@ function updateVolumetricMist(dt,t){
     }
   }
   if(godRaySprites.length){
-    var rayShow=renderTier.mist&&dayFactor>0.12&&sunDir.y>0.04&&(wAct==='clear'||wAct==='fog'||wAct==='cloudy');
-    var rayStrength=rayShow?(0.48+dawnDusk*0.92)*(wAct==='fog'?1.2:wAct==='cloudy'?0.45:1.0)*dayFactor:0;
+    var rayShow=renderTier.mist&&dayFactor>0.1&&sunDir.y>0.03&&(wAct==='clear'||wAct==='fog'||wAct==='cloudy');
+    var rayStrength=rayShow?(0.55+dawnDusk*1.35)*(wAct==='fog'?1.3:wAct==='cloudy'?0.5:1.0)*dayFactor:0;
     if(rayStrength<=0.02){
       for(var hi=0;hi<godRaySprites.length;hi++)godRaySprites[hi].visible=false;
     }else{
       var sunAng=Math.atan2(sunDir.x,sunDir.z);
       camera.matrixWorld.extractBasis(_rayRight,_rayCamUp,tmpC2v);
       /* Project sun direction onto camera right axis so shafts fan correctly away from sun */
-      var tilt=clamp(sunDir.dot(_rayRight)*0.65,-0.62,0.62);
+      var tilt=clamp(sunDir.dot(_rayRight)*0.72,-0.68,0.68);
       for(var gi=0;gi<godRaySprites.length;gi++){
         var gm=godRaySprites[gi],ud=gm.userData;
         gm.visible=true;
         var a=sunAng+ud.offA+Math.sin(t*0.12+gi)*0.025;
         gm.position.set(P.pos.x+Math.sin(a)*ud.dist,P.pos.y+ud.yOff,P.pos.z+Math.cos(a)*ud.dist);
         gm.lookAt(camera.position);
-        gm.rotation.z=tilt+ud.offA*0.25;
+        gm.rotation.z=tilt+ud.offA*0.28;
         gm.material.color.copy(sun.color);
-        gm.material.opacity=ud.baseOp*rayStrength*(0.76+0.24*Math.sin(t*ud.shimmer+gi*1.7));
+        gm.material.opacity=Math.min(0.42,ud.baseOp*rayStrength*(0.76+0.24*Math.sin(t*ud.shimmer+gi*1.7)));
       }
     }
   }
