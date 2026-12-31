@@ -241,7 +241,7 @@ var sunCore=new THREE.Sprite(new THREE.SpriteMaterial({map:texPuff,color:0xfffff
   transparent:true,opacity:0,depthWrite:false,depthTest:true,fog:false,
   blending:THREE.AdditiveBlending}));
 sunCore.scale.set(34,34,1);scene.add(sunCore);
-var __occluders=null;
+var __occluders=null,__sunOccAt=0,__sunOccCur=0,__sunOccTarget=0;
 function sunOcclusion(){
   if(!__occluders){
     __occluders=[];
@@ -255,20 +255,28 @@ function sunOcclusion(){
     __occluders.push({x:-30,y:heightAt(-30,30)+12,z:30,r:7.2});
     __occluders.push({x:-22,y:heightAt(-22,-16)+8.5,z:-16,r:2.6});
   }
-  var occ=0,cx=camera.position.x,cy=camera.position.y,cz=camera.position.z;
-  for(var i=0;i<__occluders.length;i++){
-    var o=__occluders[i];
-    var rx=o.x-cx,ry=o.y-cy,rz=o.z-cz;
-    var t=rx*sunDir.x+ry*sunDir.y+rz*sunDir.z;
-    if(t<2.5||t>200)continue;
-    var d2=rx*rx+ry*ry+rz*rz-t*t;
-    if(d2<o.r*o.r){
-      var f=(1-Math.sqrt(Math.max(d2,0))/o.r)*clamp(1.15-t/200,0.25,1);
-      if(f>occ)occ=f;
-      if(occ>0.96)break;
+  var now=performance.now();
+  if(now-__sunOccAt>=95){
+    __sunOccAt=now;
+    var occ=0,cx=camera.position.x,cy=camera.position.y,cz=camera.position.z;
+    var sx=sunDir.x,sy=sunDir.y,sz=sunDir.z;
+    for(var i=0;i<__occluders.length;i++){
+      var o=__occluders[i];
+      var rx=o.x-cx,ry=o.y-cy,rz=o.z-cz;
+      var t=rx*sx+ry*sy+rz*sz;
+      if(t<2.5||t>200)continue;
+      var d2=rx*rx+ry*ry+rz*rz-t*t;
+      var r2=o.r*o.r;
+      if(d2<r2){
+        var f=(1-Math.sqrt(Math.max(d2,0))/o.r)*clamp(1.15-t/200,0.25,1);
+        if(f>occ)occ=f;
+        if(occ>0.96)break;
+      }
     }
+    __sunOccTarget=clamp(occ,0,1);
   }
-  return clamp(occ,0,1);
+  __sunOccCur=lerp(__sunOccCur,__sunOccTarget,0.22);
+  return __sunOccCur;
 }
 
 function std(o){var m=new THREE.MeshStandardMaterial(o);m.envMapIntensity=0.18;return m;}

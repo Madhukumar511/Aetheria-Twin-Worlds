@@ -217,9 +217,15 @@ function makeCloth(cols,rows,spacing,material,pinnedTest){
       this.sync();
     }};
 }
+var _windOut=new THREE.Vector3(),_capeWind=new THREE.Vector3();
+var _capePinPos={},_capeSpheres=[
+  {c:new THREE.Vector3(),r:0.35},
+  {c:new THREE.Vector3(),r:0.21},
+  {c:new THREE.Vector3(),r:0.27}
+];
 function windNow(t){
   var gust=0.65+0.5*Math.sin(t*0.37)+0.3*Math.sin(t*1.13+2);
-  return new THREE.Vector3(2.5*gust,0.25*Math.sin(t*0.8),1.15*gust);
+  return _windOut.set(2.5*gust,0.25*Math.sin(t*0.8),1.15*gust);
 }
 /* player's cape */
 var texCape=canvasTex(256,384,function(g,w,h){
@@ -275,33 +281,36 @@ makeFlag(92.5,-49.5,4.8);
 makeFlag(riverX(0)-18.6,-3.4,4.6);
 function updateCloths(dt){
   var wind=windNow(elapsed);
-  /* cape pins follow the shoulders */
+  /* cape pins follow the shoulders (zero per-frame allocations) */
   var sinF=Math.sin(P.facing),cosF=Math.cos(P.facing);
   var bobY=player.body.position.y;
-  var pinPos={};
+  var rideY=riding?riderLift:0;
   for(var c=0;c<capeCloth.cols;c++){
     var lx=(c-4)*0.0435;
-    pinPos[c]={
-      x:P.pos.x+lx*cosF-0.19*sinF,
-      y:P.pos.y+(riding?riderLift+1.6:1.6)+bobY-Math.abs(c-4)*0.006,
-      z:P.pos.z-lx*sinF-0.19*cosF};
+    var pp=_capePinPos[c]||(_capePinPos[c]={x:0,y:0,z:0});
+    pp.x=P.pos.x+lx*cosF-0.19*sinF;
+    pp.y=P.pos.y+(riding?riderLift+1.6:1.6)+bobY-Math.abs(c-4)*0.006;
+    pp.z=P.pos.z-lx*sinF-0.19*cosF;
   }
-  var capeWind=wind.clone();
-  capeWind.x-=P.vel.x*2.6;capeWind.z-=P.vel.z*2.6;
-  capeWind.y+=Math.max(0,-P.vy)*0.55;
-  var rideY=riding?riderLift:0;
-  var spheres=[
-    {c:new THREE.Vector3(P.pos.x,P.pos.y+1.18+rideY,P.pos.z),r:0.35},
-    {c:new THREE.Vector3(P.pos.x,P.pos.y+1.82+rideY,P.pos.z),r:0.21},
-    {c:new THREE.Vector3(P.pos.x,P.pos.y+0.58+rideY,P.pos.z),r:0.27}
-  ];
-  capeCloth.step(dt,capeWind,pinPos,spheres,true);
-  flags.forEach(function(f){
-    var fp={};
-    for(var r=0;r<f.cloth.rows;r++)
-      fp[r*f.cloth.cols]={x:f.x+0.05,y:f.topY-r*0.092,z:f.z};
-    f.cloth.step(dt,wind,fp,null,false);
-  });
+  _capeWind.copy(wind);
+  _capeWind.x-=P.vel.x*2.6;_capeWind.z-=P.vel.z*2.6;
+  _capeWind.y+=Math.max(0,-P.vy)*0.55;
+  _capeSpheres[0].c.set(P.pos.x,P.pos.y+1.18+rideY,P.pos.z);
+  _capeSpheres[1].c.set(P.pos.x,P.pos.y+1.82+rideY,P.pos.z);
+  _capeSpheres[2].c.set(P.pos.x,P.pos.y+0.58+rideY,P.pos.z);
+  capeCloth.step(dt,_capeWind,_capePinPos,_capeSpheres,true);
+  var cx=camera.position.x,cz=camera.position.z;
+  for(var fi=0;fi<flags.length;fi++){
+    var f=flags[fi];
+    var dx=f.x-cx,dz=f.z-cz;
+    if(dx*dx+dz*dz>7225)continue; /* skip distant flag physics (>85 m) */
+    if(!f.fp){
+      f.fp={};
+      for(var r=0;r<f.cloth.rows;r++)
+        f.fp[r*f.cloth.cols]={x:f.x+0.05,y:f.topY-r*0.092,z:f.z};
+    }
+    f.cloth.step(dt,wind,f.fp,null,false);
+  }
 }
 
 
@@ -349,11 +358,12 @@ var tireSmoke=(function(){
     var s=new THREE.Sprite(m);s.visible=false;scene.add(s);
     pool.push({s:s,life:0,vx:0,vy:0,vz:0,rot:0,grow:1});
   }
-  return{pool:pool,next:0,acc:0};
+  return{pool:pool,next:0,acc:0,active:0};
 })();
 function spawnTireSmoke(x,y,z,vx,vz,strength){
   var p=tireSmoke.pool[tireSmoke.next];
   tireSmoke.next=(tireSmoke.next+1)%tireSmoke.pool.length;
+  if(p.life<=0)tireSmoke.active++;
   p.life=1;p.s.visible=true;
   p.s.position.set(x+rr(-0.2,0.2),y+rr(0,0.15),z+rr(-0.2,0.2));
   p.vx=vx*0.25+rr(-0.5,0.5);p.vz=vz*0.25+rr(-0.5,0.5);p.vy=rr(0.7,1.6);
@@ -363,51 +373,69 @@ function spawnTireSmoke(x,y,z,vx,vz,strength){
   p.s.material.opacity=0.34*strength;
 }
 function updateLivingWorld(dt,t){
-  /* falling leaves swirl down around the player */
+  var dayVis=dayFactor>0.12;
+  /* falling leaves swirl down around the player — skip completely at night
+     and cache ground height per respawn instead of 180 groundAt() calls/frame */
   var lp=leafPool;
-  for(var i=0;i<lp.items.length;i++){
-    var L=lp.items[i];
-    L.y-=L.fall*dt;
-    L.x+=Math.sin(t*1.7+L.ph)*dt*1.1+dt*0.55;
-    L.z+=Math.cos(t*1.3+L.ph)*dt*0.9;
-    if(L.y<0||Math.abs(L.x)>46||Math.abs(L.z)>46){
-      L.x=rr(-42,42);L.z=rr(-42,42);L.y=rr(5,10);
+  lp.im.visible=dayVis;
+  if(dayVis){
+    var px=P.pos.x,pz=P.pos.z,py=P.pos.y;
+    for(var i=0;i<lp.items.length;i++){
+      var L=lp.items[i];
+      L.y-=L.fall*dt;
+      L.x+=Math.sin(t*1.7+L.ph)*dt*1.1+dt*0.55;
+      L.z+=Math.cos(t*1.3+L.ph)*dt*0.9;
+      if(L.gy===undefined||L.y<0||Math.abs(L.x)>46||Math.abs(L.z)>46){
+        L.x=rr(-42,42);L.z=rr(-42,42);L.y=rr(5,10);
+        L.gy=groundAt(px+L.x,pz+L.z)+0.25;
+      }
+      var lpy=L.gy+L.y;
+      if(lpy<py-6)lpy=py+L.y*0.5;
+      lp.dummy.position.set(px+L.x,lpy,pz+L.z);
+      lp.dummy.rotation.set(t*L.spin+L.ph,L.ph+t*0.7,t*L.spin*0.6);
+      lp.dummy.updateMatrix();
+      lp.im.setMatrixAt(i,lp.dummy.matrix);
     }
-    lp.dummy.position.set(P.pos.x+L.x,
-      groundAt(P.pos.x+L.x,P.pos.z+L.z)+0.25+L.y,P.pos.z+L.z);
-    lp.dummy.rotation.set(t*L.spin+L.ph,L.ph+t*0.7,t*L.spin*0.6);
-    lp.dummy.updateMatrix();
-    lp.im.setMatrixAt(i,lp.dummy.matrix);
+    lp.im.instanceMatrix.needsUpdate=true;
   }
-  lp.im.instanceMatrix.needsUpdate=true;
-  lp.im.visible=dayFactor>0.12;
   /* pollen / dust motes drifting in the light */
   var pp=pollenPool;
   if(pp.items.length){
-    for(var j=0;j<pp.items.length;j++){
-      var M=pp.items[j];
-      M.x+=dt*(0.4+Math.sin(t*0.6+M.ph)*0.35);
-      M.y+=Math.sin(t*0.9+M.ph*2)*dt*0.22;
-      if(M.x>36)M.x=-36;
-      pp.pos[j*3]=P.pos.x+M.x;
-      pp.pos[j*3+1]=P.pos.y+M.y;
-      pp.pos[j*3+2]=P.pos.z+M.z;
+    pp.pts.visible=dayVis;
+    if(dayVis){
+      var ppx=P.pos.x,ppy=P.pos.y,ppz=P.pos.z;
+      for(var j=0;j<pp.items.length;j++){
+        var M=pp.items[j];
+        M.x+=dt*(0.4+Math.sin(t*0.6+M.ph)*0.35);
+        M.y+=Math.sin(t*0.9+M.ph*2)*dt*0.22;
+        if(M.x>36)M.x=-36;
+        pp.pos[j*3]=ppx+M.x;
+        pp.pos[j*3+1]=ppy+M.y;
+        pp.pos[j*3+2]=ppz+M.z;
+      }
+      pp.pts.geometry.attributes.position.needsUpdate=true;
+      pp.pts.material.opacity=0.22*dayFactor;
     }
-    pp.pts.geometry.attributes.position.needsUpdate=true;
-    pp.pts.material.opacity=0.22*dayFactor;
   }
-  /* tire smoke lifecycle */
-  tireSmoke.pool.forEach(function(p){
-    if(p.life<=0)return;
-    p.life-=dt*0.85;
-    if(p.life<=0){p.s.visible=false;p.s.material.opacity=0;return;}
-    p.s.position.x+=p.vx*dt;p.s.position.y+=p.vy*dt;p.s.position.z+=p.vz*dt;
-    p.vy*=Math.pow(0.4,dt);p.vx*=Math.pow(0.5,dt);p.vz*=Math.pow(0.5,dt);
-    var sc=p.s.scale.x+p.grow*dt;
-    p.s.scale.set(sc,sc*0.72,1);
-    p.s.material.rotation+=p.rot*dt;
-    p.s.material.opacity=0.34*Math.min(1,p.life*1.6)*Math.min(1,(1-p.life)*6+0.25);
-  });
+  /* tire smoke lifecycle (zero work when idle, no closure allocation) */
+  if(tireSmoke.active>0){
+    var aliveS=0,dragY=Math.pow(0.4,dt),dragXZ=Math.pow(0.5,dt);
+    var spPool=tireSmoke.pool;
+    for(var si=0;si<spPool.length;si++){
+      var p=spPool[si];
+      if(p.life<=0)continue;
+      p.life-=dt*0.85;
+      if(p.life<=0){p.s.visible=false;p.s.material.opacity=0;continue;}
+      aliveS++;
+      p.s.position.x+=p.vx*dt;p.s.position.y+=p.vy*dt;p.s.position.z+=p.vz*dt;
+      p.vy*=dragY;p.vx*=dragXZ;p.vz*=dragXZ;
+      var sc=p.s.scale.x+p.grow*dt;
+      p.s.scale.set(sc,sc*0.72,1);
+      p.s.material.rotation+=p.rot*dt;
+      p.s.material.opacity=0.34*Math.min(1,p.life*1.6)*Math.min(1,(1-p.life)*6+0.25);
+    }
+    tireSmoke.active=aliveS;
+  }
   /* emit from rear wheels while drifting / burning out */
   if(driving&&typeof carDyn!=='undefined'){
     var slip=carDyn.slip||0;
@@ -416,14 +444,17 @@ function updateLivingWorld(dt,t){
     if((carDyn.drift||burnout)&&P.grounded){
       tireSmoke.acc+=dt*(14+slip*7);
       var sinF=Math.sin(P.facing),cosF=Math.cos(P.facing);
+      var str=clamp(0.55+slip*0.14,0.55,1.25);
       while(tireSmoke.acc>1){
         tireSmoke.acc-=1;
-        [-0.82,0.82].forEach(function(side){
-          spawnTireSmoke(
-            P.pos.x-sinF*1.55+cosF*side,P.pos.y+0.22,
-            P.pos.z-cosF*1.55-sinF*side,
-            P.vel.x,P.vel.z,clamp(0.55+slip*0.14,0.55,1.25));
-        });
+        spawnTireSmoke(
+          P.pos.x-sinF*1.55-cosF*0.82,P.pos.y+0.22,
+          P.pos.z-cosF*1.55+sinF*0.82,
+          P.vel.x,P.vel.z,str);
+        spawnTireSmoke(
+          P.pos.x-sinF*1.55+cosF*0.82,P.pos.y+0.22,
+          P.pos.z-cosF*1.55-sinF*0.82,
+          P.vel.x,P.vel.z,str);
       }
     }
   }

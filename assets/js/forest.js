@@ -251,7 +251,11 @@
     uFogNear: { value: 340 }, uFogFar: { value: 1550 },
     uMoodTint: { value: new THREE.Color(1, 1, 1) },
     uMistBoost: { value: 1.0 },
-    uShaftBoost: { value: 1.0 }
+    uShaftBoost: { value: 1.0 },
+    uShadowDir: { value: new THREE.Vector2(-0.7, -0.7) },
+    uShadowLen: { value: 0.75 },
+    uShadowAlpha: { value: 0.48 },
+    uGoldenBoost: { value: 0.0 }
   };
   var HASH_GLSL =
     'float fHash(){return fract(sin(dot(gl_FragCoord.xy,' +
@@ -448,6 +452,37 @@
   discGeo.rotateX(-Math.PI / 2);
   var canopyMat = new THREE.MeshBasicMaterial({ map: discTex,
     transparent: true, opacity: 0.48, depthWrite: false });
+  canopyMat.onBeforeCompile = function (sh) {
+    sh.uniforms.uShadowDir = U.uShadowDir;
+    sh.uniforms.uShadowLen = U.uShadowLen;
+    sh.uniforms.uWindTime = U.uWindTime;
+    sh.vertexShader =
+      'uniform vec2 uShadowDir;\nuniform float uShadowLen;\n' +
+      'uniform float uWindTime;\n' +
+      sh.vertexShader.replace(
+        '#include <project_vertex>',
+        'vec4 mvPosition = vec4( transformed, 1.0 );\n' +
+        '#ifdef USE_INSTANCING\n' +
+        '  vec3 cBase = vec3(instanceMatrix[3].xyz);\n' +
+        '  float cRad = max(length(instanceMatrix[0].xyz), 2.0);\n' +
+        '  vec4 cWorld = instanceMatrix * mvPosition;\n' +
+        /* Shift dappled shadow opposite the sun direction proportionally to crown height */
+        '  float cOff = cRad * 1.15 * uShadowLen;\n' +
+        '  vec2 cRel = cWorld.xz - cBase.xz;\n' +
+        /* Elongate shadow ellipse along the anti-sun axis at low sun elevation */
+        '  float cAlong = dot(cRel, uShadowDir);\n' +
+        '  cWorld.xz += uShadowDir * (cAlong * uShadowLen * 0.48 + cOff);\n' +
+        /* Subtle wind-driven sway so canopy shadow dances across the forest floor */
+        '  cWorld.x += sin(uWindTime * 1.45 + cBase.x * 0.23 + cBase.z * 0.17) * 0.28;\n' +
+        '  cWorld.z += cos(uWindTime * 1.15 + cBase.z * 0.21 + cBase.x * 0.13) * 0.22;\n' +
+        '  mvPosition = viewMatrix * cWorld;\n' +
+        '#else\n' +
+        '  mvPosition = modelViewMatrix * mvPosition;\n' +
+        '#endif\n' +
+        'gl_Position = projectionMatrix * mvPosition;\n'
+      );
+  };
+  canopyMat.customProgramCacheKey = function () { return 'forestCanopySun1'; };
 
   Object.keys(tiles).forEach(function (k) {
     var list = tiles[k];
@@ -1176,22 +1211,25 @@
 
   /* 4) GroveScape-style dappled sunlight shafts between trees (1 draw call!) */
   var shaftTex = (function () {
-    var cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
+    var cv = document.createElement('canvas'); cv.width = 96; cv.height = 192;
     var g = cv.getContext('2d');
-    var lg = g.createLinearGradient(0, 0, 0, 128);
-    lg.addColorStop(0, 'rgba(255,244,205,0)');
-    lg.addColorStop(0.22, 'rgba(255,242,198,0.38)');
-    lg.addColorStop(0.75, 'rgba(255,236,184,0.16)');
-    lg.addColorStop(1, 'rgba(255,232,175,0)');
-    g.fillStyle = lg; g.fillRect(0, 0, 64, 128);
-    /* soft feathered vertical shaft edges */
+    var lg = g.createLinearGradient(0, 0, 0, 192);
+    lg.addColorStop(0, 'rgba(255,246,214,0)');
+    lg.addColorStop(0.22, 'rgba(255,244,202,0.44)');
+    lg.addColorStop(0.72, 'rgba(255,236,184,0.20)');
+    lg.addColorStop(1, 'rgba(255,230,170,0)');
+    g.fillStyle = lg; g.fillRect(0, 0, 96, 192);
+    /* dappled leaf-gap streaks so rays feel like sunlight filtering through branches */
     g.globalCompositeOperation = 'destination-in';
-    var hg = g.createLinearGradient(0, 0, 64, 0);
+    var hg = g.createLinearGradient(0, 0, 96, 0);
     hg.addColorStop(0, 'rgba(0,0,0,0)');
-    hg.addColorStop(0.35, 'rgba(0,0,0,1)');
-    hg.addColorStop(0.65, 'rgba(0,0,0,1)');
+    hg.addColorStop(0.18, 'rgba(0,0,0,0.88)');
+    hg.addColorStop(0.32, 'rgba(0,0,0,0.22)');
+    hg.addColorStop(0.50, 'rgba(0,0,0,1)');
+    hg.addColorStop(0.68, 'rgba(0,0,0,0.26)');
+    hg.addColorStop(0.82, 'rgba(0,0,0,0.84)');
     hg.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = hg; g.fillRect(0, 0, 64, 128);
+    g.fillStyle = hg; g.fillRect(0, 0, 96, 192);
     return new THREE.CanvasTexture(cv);
   })();
   var shaftGeo = mergeParts([
@@ -1308,6 +1346,7 @@
   window.__warmForestShaders = warmForestShaders;
   setTimeout(warmForestShaders, 250);
 
+  var lastMistUpdate = -999;
   window.updateForest = function (nowMs) {
     if (!forestWarmed && typeof started !== 'undefined' && started) warmForestShaders();
     /* projected-size uniform from the real drawing buffer */
@@ -1326,13 +1365,30 @@
     var tSec = (nowMs || 0) * 0.001;
     var dayK = typeof dayFactor !== 'undefined' ? dayFactor : 1;
     var duskK = typeof goldenFactor !== 'undefined' ? goldenFactor : 0;
+    U.uGoldenBoost.value = duskK;
 
-    /* animate drifting low-lying forest ground mist */
+    /* Update GPU sun-opposite dappled canopy shadow projection (0 CPU rebuild cost) */
+    if (typeof sunDir !== 'undefined') {
+      var lDir = (sunDir.y > -0.04 || typeof moonDir === 'undefined') ? sunDir : moonDir;
+      var hLen = Math.hypot(lDir.x, lDir.z);
+      if (hLen > 0.001) {
+        U.uShadowDir.value.set(-lDir.x / hLen, -lDir.z / hLen);
+      } else {
+        U.uShadowDir.value.set(0, 0);
+      }
+      U.uShadowLen.value = clamp(hLen / Math.max(0.32, lDir.y), 0.0, 2.2);
+      var wOver = (typeof weatherState !== 'undefined' && (weatherState.active === 'storm' || weatherState.active === 'rain')) ? 0.55 :
+        ((typeof weatherState !== 'undefined' && weatherState.active === 'cloudy') ? 0.72 : 1.0);
+      canopyMat.opacity = (sunDir.y > -0.04 ? lerp(0.14, 0.50, dayK) : 0.14) * wOver;
+    }
+
+    /* animate drifting low-lying forest ground mist (throttled to ~18 Hz) */
     if (groundMistMesh) {
       var mistOp = clamp((0.08 + duskK * 0.16 + (1 - dayK) * 0.05) * U.uMistBoost.value, 0, 0.34);
       groundMistMat.opacity = mistOp;
       groundMistMesh.visible = mistOp > 0.015;
-      if (groundMistMesh.visible) {
+      if (groundMistMesh.visible && nowMs - lastMistUpdate >= 55) {
+        lastMistUpdate = nowMs;
         for (var mi = 0; mi < mistSpots.length; mi++) {
           var ms = mistSpots[mi];
           dummy.position.set(
@@ -1351,8 +1407,9 @@
     /* update sun-angle light shafts in nearby groves (throttled to ~11 Hz) */
     if (shaftMesh && typeof sunDir !== 'undefined') {
       var lowSun = clamp(1 - Math.abs(sunDir.y - 0.34) / 0.72, 0.28, 1);
-      var shaftOp = dayK * lowSun * 0.24 * U.uShaftBoost.value;
+      var shaftOp = dayK * lowSun * 0.28 * U.uShaftBoost.value;
       shaftMat.opacity = shaftOp;
+      if (typeof sun !== 'undefined') shaftMat.color.copy(sun.color);
       shaftMesh.visible = shaftOp > 0.015 && sunDir.y > 0.05;
       if (shaftMesh.visible && nowMs - lastShaftUpdate >= 90) {
         lastShaftUpdate = nowMs;
@@ -1365,10 +1422,12 @@
           var sa = shaftAnchors[si];
           var sd = Math.hypot(sa.x - cxS, sa.z - czS);
           if (sd > 140) continue;
-          var shimmer = 0.85 + 0.15 * Math.sin(tSec * 0.7 + si * 1.9);
-          dummy.position.set(sa.x, sa.y, sa.z);
+          var shimmer = 0.82 + 0.18 * Math.sin(tSec * 0.85 + si * 1.9);
+          var driftX = Math.sin(tSec * 0.65 + si * 1.3) * 0.9;
+          var driftZ = Math.cos(tSec * 0.55 + si * 2.1) * 0.7;
+          dummy.position.set(sa.x + driftX, sa.y, sa.z + driftZ);
           dummy.quaternion.copy(_shaftQ);
-          dummy.scale.set(2.4 * shimmer, Math.max(12, sa.h * 1.35), 1);
+          dummy.scale.set(2.8 * shimmer, Math.max(12, sa.h * 1.45), 1);
           dummy.updateMatrix();
           shaftMesh.setMatrixAt(picked++, dummy.matrix);
         }

@@ -1919,6 +1919,9 @@ function updateStreaming(){
       .forEach(registerStreamable);
   }
   var cx=camera.position.x,cz=camera.position.z;
+  /* Budget shadow-caster toggles per tick so entering a dense town or
+     forest never causes a single-frame freeze spike */
+  var castBudget=started?4:16;
   for(var i=0;i<__streamables.length;i++){
     var child=__streamables[i];
     var c=child.userData.streamCenter;
@@ -1934,11 +1937,12 @@ function updateStreaming(){
        on the boundary cannot flicker in/out every check */
     var edge=limit+Math.min(child.userData.streamRadius,30);
     child.visible=child.visible?d<edge+14:d<edge;
-    /* shadow pass budget: casters only within 95 m of camera */
+    /* shadow pass budget: casters only within 55*__drawScale m of camera */
     var casters=child.userData.casters;
     if(casters&&casters.length){
       var cast=child.visible&&d-child.userData.streamRadius<55*__drawScale;
-      if(child.userData.casting!==cast){
+      if(child.userData.casting!==cast&&castBudget>0){
+        castBudget--;
         child.userData.casting=cast;
         for(var ci=0;ci<casters.length;ci++)
           casters[ci].castShadow=cast;
@@ -1975,10 +1979,10 @@ function updateStreaming(){
         if(m.visible!==vis)m.visible=vis;
         if(!vis)continue;
       }
-      if(ch.shadow){
+      if(ch.shadow&&castBudget>0){
         var dp=Math.hypot(px-ch.x,pz-ch.z)-ch.r;
         var cast=dp<ch.castDist*__drawScale;
-        if(m.castShadow!==cast)m.castShadow=cast;
+        if(m.castShadow!==cast){castBudget--;m.castShadow=cast;}
       }
     }
   }

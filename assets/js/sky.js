@@ -33,8 +33,12 @@ function updateSun(){
   }
   var isDay=sunDir.y>-0.04;
   var lightDir=isDay?sunDir:moonDir;
-  sun.position.copy(P.pos).addScaledVector(lightDir,195);
+  /* Snap shadow target FIRST, then lock sun.position relative to the
+     snapped target so shadow edges never swim as the camera moves. */
   sun.target.position.copy(P.pos);
+  updateShadowCascade();
+  sun.position.copy(sun.target.position).addScaledVector(lightDir,195);
+  sun.target.updateMatrixWorld();
   /* Car Mode: soft overcast — weaker sun, stronger sky ambient,
      grey-blue fog closing in (reference driving-game grade) */
   var overcast=(typeof gameMode!=='undefined'&&gameMode==='car')?1:0;
@@ -63,13 +67,13 @@ function updateSun(){
   scene.fog.near=SOFTWARE_GL?120:lerp(lerp(lerp(70,340,dayFactor),190,dusk),140,overcast);
   scene.fog.far=SOFTWARE_GL?540:lerp(lerp(lerp(560,1550,dayFactor),980,dusk),760,overcast);
   /* auto exposure: eye adaptation by time of day + looking into sun */
-  var camFwd0=camera.getWorldDirection(tmpC2v);
-  var sunFacing=Math.max(0,camFwd0.dot(sunDir));
+  var camFwd=camera.getWorldDirection(tmpC2v);
+  var facing=camFwd.dot(sunDir);
+  var sunFacing=Math.max(0,facing);
   var exposureTarget=0.62+0.4*dayFactor+dusk*0.04-sunFacing*sunFacing*0.06*dayFactor
     +(1-dayFactor)*0.08;
   exposureState=lerp(exposureState,exposureTarget,0.035);
   renderer.toneMappingExposure=exposureState;
-  updateShadowCascade();
   starMat.opacity=(1-dayFactor)*0.95;
   moon.material.opacity=(1-dayFactor)*0.95;
   moon.position.copy(P.pos).addScaledVector(moonDir,1500);
@@ -78,8 +82,6 @@ function updateSun(){
   moon.lookAt(camera.position);
   /* sun glare: strongest at golden hour, faded when a tree or
      house stands between the camera and the sun */
-  var camFwd=camera.getWorldDirection(tmpC2v);
-  var facing=camFwd.dot(sunDir);
   var lowBoost=sstep(0.55,0.06,sunDir.y);
   var glareAmt=dayFactor*sstep(0.35,0.92,facing)*(0.3+0.7*lowBoost);
   if(glareAmt>0.01)glareAmt*=1-sunOcclusion()*0.94;
@@ -92,12 +94,22 @@ function updateSun(){
   sunGlare.material.color.copy(tmpC.copy(cSunWarm).lerp(tmpC2.set(0xfff6dd),
     sstep(0.03,0.5,sunDir.y)));
   /* lanterns come on during golden hour, warm pools against the
-     cool shadow side — the reference look's main light contrast */
+     cool shadow side — dirty-checked to avoid per-frame uniform churn */
   var lampOn=1-sstep(0.1,0.42,sunDir.y);
-  lanternLights.forEach(function(l){l.intensity=46*lampOn;l.visible=lampOn>0.02;});
-  MAT.windowLit.emissiveIntensity=2.2*lampOn;
-  cityFacadeMats.forEach(function(m){m.emissiveIntensity=0.24+1.25*lampOn;});
-  MAT.lampGlass.emissiveIntensity=0.2+3.4*lampOn;
+  if(updateSun._lamp===undefined||Math.abs(lampOn-updateSun._lamp)>0.005){
+    updateSun._lamp=lampOn;
+    var lVis=lampOn>0.02,lInt=46*lampOn;
+    for(var li=0;li<lanternLights.length;li++){
+      lanternLights[li].intensity=lInt;
+      lanternLights[li].visible=lVis;
+    }
+    MAT.windowLit.emissiveIntensity=2.2*lampOn;
+    var cfInt=0.24+1.25*lampOn;
+    for(var fi=0;fi<cityFacadeMats.length;fi++){
+      cityFacadeMats[fi].emissiveIntensity=cfInt;
+    }
+    MAT.lampGlass.emissiveIntensity=0.2+3.4*lampOn;
+  }
   if('environmentIntensity' in scene)
     scene.environmentIntensity=lerp(0.24,0.46,dayFactor);
   /* reflective water shader follows sun, sky and fog */
@@ -114,7 +126,10 @@ function updateSun(){
     waterUniforms.uFogNear.value=scene.fog.near;
     waterUniforms.uFogFar.value=scene.fog.far;
   }
-  clouds.forEach(function(c){c.material.opacity=c.userData.baseOp*(0.14+0.86*dayFactor);});
+  var clMul=0.14+0.86*dayFactor;
+  for(var ci=0;ci<clouds.length;ci++){
+    clouds[ci].material.opacity=clouds[ci].userData.baseOp*clMul;
+  }
   if(bloomPass)bloomPass.strength=0.03+0.1*(1-dayFactor)+dusk*0.04+overcast*0.05;
   /* DOM writes only when the displayed minute changes */
   var ct=clockText();
@@ -275,7 +290,9 @@ function updateWeather(dt){
     scene.fog.near=Math.min(scene.fog.near,cfg.fogNear);
     scene.fog.far=Math.min(scene.fog.far,cfg.fogFar);
   }
-  clouds.forEach(function(c){c.material.opacity=Math.min(0.92,c.material.opacity*cfg.cloudBoost);});
+  for(var wci=0;wci<clouds.length;wci++){
+    clouds[wci].material.opacity=Math.min(0.92,clouds[wci].material.opacity*cfg.cloudBoost);
+  }
   /* thunderstorm lightning bolt + double flash + thunder */
   if(weatherState.active==='storm'){
     weatherState.nextBolt-=dt;
