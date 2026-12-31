@@ -559,43 +559,158 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
     window.__heroScannedProps=spots.length;
   })();
 
-  /* grass — two crossed alpha planes per tuft, wind in shader */
-  var grassMat=new THREE.MeshStandardMaterial({map:texGrassBlade,alphaTest:0.38,side:THREE.DoubleSide,roughness:0.86});
-  grassMat.envMapIntensity=0.28;
+  /* grass — 3-plane crossed star-tuft (0/60/120 deg) looks full from top
+     and every side angle, plus player-centered wrapping off-road carpet
+     with vertex-shader distance grow-in taper (zero pop-in across the
+     entire 2.56 km world, 1 draw call!). */
   var grassUniform={value:0};
+  var grassPlayerXZ={value:new THREE.Vector2(0,0)};
+  var grassFadeIn=SOFTWARE_GL?16:(IS_DESKTOP?26:22);
+  var grassFadeOut=SOFTWARE_GL?24:(IS_DESKTOP?40:34);
+  var grassMat=new THREE.MeshStandardMaterial({
+    map:texGrassBlade,alphaTest:0.36,side:THREE.DoubleSide,roughness:0.84,
+    emissive:new THREE.Color(0x162408),emissiveIntensity:0.28});
+  grassMat.envMapIntensity=0.36;
   grassMat.onBeforeCompile=function(sh){
     sh.uniforms.uTime=grassUniform;
-    sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+    sh.uniforms.uPlayerXZ=grassPlayerXZ;
+    sh.uniforms.uFadeIn={value:grassFadeIn};
+    sh.uniforms.uFadeOut={value:grassFadeOut};
+    sh.vertexShader='uniform float uTime;\nuniform vec2 uPlayerXZ;\nuniform float uFadeIn;\nuniform float uFadeOut;\n'+
+      sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n'+
-      'float swayPh = instanceMatrix[3][0]*0.35 + instanceMatrix[3][2]*0.27;\n'+
-      'transformed.x += sin(uTime*1.9+swayPh)*pow(max(position.y,0.0),2.0)*0.16;\n'+
-      'transformed.z += cos(uTime*1.4+swayPh*1.3)*pow(max(position.y,0.0),2.0)*0.09;');
+      'vec3 gCenter=vec3(instanceMatrix[3][0],instanceMatrix[3][1],instanceMatrix[3][2]);\n'+
+      'float gDist=length(gCenter.xz-uPlayerXZ);\n'+
+      'float gGrow=1.0-smoothstep(uFadeIn,uFadeOut,gDist);\n'+
+      'transformed*=gGrow;\n'+
+      'float swayPh=gCenter.x*0.32+gCenter.z*0.26;\n'+
+      'float bend=pow(max(position.y,0.0),1.8);\n'+
+      'transformed.x+=sin(uTime*2.1+swayPh)*bend*0.18;\n'+
+      'transformed.z+=cos(uTime*1.55+swayPh*1.3)*bend*0.11;');
+    /* DoubleSide flips normal downward (0,-1,0) on back faces -> pitch black!
+       Keep fragment normal pointed strictly upward on BOTH sides. */
+    sh.fragmentShader=sh.fragmentShader
+      .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;','float faceDirection = 1.0;')
+      .replace('normal *= faceDirection;','normal = normalize(normal);')
+      .replace('normal = normal * faceDirection;','normal = normalize(normal);');
   };
+  grassMat.customProgramCacheKey=function(){return 'grassStarCarpet2';};
   grassMat.userData.uniform=grassUniform;
   window.__grassUniform=grassUniform;
+
+  /* Build one 3-plane crossed star-tuft geometry (6 tris, upward normals) */
+  function makeStarTuftGeo(w,h){
+    var p=[],n=[],u=[],idx=[],off=0;
+    for(var a=0;a<3;a++){
+      var g=new THREE.PlaneGeometry(w,h);
+      g.translate(0,h*0.46,0);
+      g.rotateY(a*Math.PI/3);
+      var pa=g.attributes.position,ua=g.attributes.uv;
+      for(var i=0;i<pa.count;i++){
+        p.push(pa.getX(i),pa.getY(i),pa.getZ(i));
+        n.push(0,1,0); /* upward normals avoid dark backlit grass bars */
+        u.push(ua.getX(i),ua.getY(i));
+      }
+      var gi=g.index;
+      for(var k=0;k<gi.count;k++)idx.push(gi.getX(k)+off);
+      off+=pa.count;
+      g.dispose();
+    }
+    var out=new THREE.BufferGeometry();
+    out.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+    out.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));
+    out.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));
+    out.setIndex(idx);
+    return out;
+  }
+  var starGeo=makeStarTuftGeo(1.12,0.92);
+
+  /* Static meadow tufts around spawn for extra close-up lushness */
   var tufts=[];tries=0;
-  while(tufts.length<Math.round(6100*QF*DENS)&&tries++<70000){
-    var ga=rr(0,6.28),grad2=Math.pow(rnd(),0.74)*242;
+  while(tufts.length<Math.round(3200*QF*DENS)&&tries++<40000){
+    var ga=rr(0,6.28),grad2=Math.pow(rnd(),0.78)*185;
     var gx=Math.cos(ga)*grad2,gz=Math.sin(ga)*grad2,gh=heightAt(gx,gz);
-    if(gh<0.35||gh>19||Math.abs(gx-riverX(gz))<8.5||pathDist(gx,gz)<1.7||Math.hypot(gx-145,gz-95)<84)continue;
+    if(gh<0.35||gh>22||Math.abs(gx-riverX(gz))<8.5||pathDist(gx,gz)<1.8||Math.hypot(gx-145,gz-95)<84)continue;
     var gbio=biomeAt(gx,gz);
     if(gbio!=='G'&&gbio!=='L'&&gbio!=='D')continue;
-    var gs=rr(0.75,1.5);
-    tufts.push({p:new THREE.Vector3(gx,gh-0.03,gz),ry:rr(0,6.28),
-      s:new THREE.Vector3(gs,gs*rr(0.8,1.35),gs),
-      c:tmpCol.setHSL(0.24+rnd()*0.05,rr(0.42,0.58),rr(0.40,0.54)).clone()});
+    var gs=rr(0.75,1.42);
+    tufts.push({p:new THREE.Vector3(gx,gh-0.05,gz),ry:rr(0,6.28),
+      s:new THREE.Vector3(gs,gs*rr(0.85,1.35),gs),
+      c:tmpCol.setHSL(0.22+rnd()*0.06,rr(0.18,0.34),rr(0.78,0.94)).clone()});
   }
-  var bladeGeo=new THREE.PlaneGeometry(0.95,0.85);bladeGeo.translate(0,0.4,0);
-  /* Upward normals prevent dark backlit grass bars from turning black */
-  var bna=bladeGeo.attributes.normal;
-  for(var bi=0;bi<bna.count;bi++)bna.setXYZ(bi,0,1,0);
-  bna.needsUpdate=true;
-  window.__grassA=instanced(bladeGeo,grassMat,tufts,false,
-    {maxDist:118,cell:55,grass:true});
-  window.__grassB=instanced(bladeGeo,grassMat,tufts.map(function(t){
-    return{p:t.p,ry:t.ry+Math.PI/2,s:t.s,c:t.c};}),false,
-    {maxDist:118,cell:55,grass:true});
+  window.__grassA=instanced(starGeo,grassMat,tufts,false,
+    {maxDist:68,cell:60,grass:true});
+  window.__grassB=null;
   window.__grassCount=tufts.length;
+
+  /* Infinite off-road grass carpet wrapping around player/car everywhere */
+  var CG_N=SOFTWARE_GL?28:(IS_DESKTOP?68:56);
+  var CG_CELL=SOFTWARE_GL?1.65:(IS_DESKTOP?1.15:1.18);
+  var CG_TOTAL=CG_N*CG_N;
+  var grassCarpet=new THREE.InstancedMesh(starGeo,grassMat,CG_TOTAL);
+  grassCarpet.name='offroad-grass-carpet';
+  grassCarpet.castShadow=false;
+  grassCarpet.receiveShadow=true;
+  grassCarpet.frustumCulled=false;
+  var _gcQ=new THREE.Quaternion(),_gcP=new THREE.Vector3(),_gcS=new THREE.Vector3(),_gcM=new THREE.Matrix4();
+  var _gcEuler=new THREE.Euler(),_gcCol=new THREE.Color();
+  var _gcLastX=-99999,_gcLastZ=-99999;
+  function _gHash(a,b){
+    var h=Math.sin(a*127.1+b*311.7)*43758.5453123;
+    return h-Math.floor(h);
+  }
+  function updateGrassCarpet(px,pz,force){
+    if(isNaN(px)||isNaN(pz))return;
+    grassPlayerXZ.value.set(px,pz);
+    var ix0=Math.round(px/CG_CELL),iz0=Math.round(pz/CG_CELL);
+    if(!force&&ix0===_gcLastX&&iz0===_gcLastZ)return;
+    _gcLastX=ix0;_gcLastZ=iz0;
+    var half=Math.floor(CG_N/2);
+    var idx=0;
+    for(var dz=-half;dz<half;dz++){
+      for(var dx=-half;dx<half;dx++){
+        var cx=ix0+dx,cz=iz0+dz;
+        var h1=_gHash(cx,cz),h2=_gHash(cz+19.3,cx-7.1),h3=_gHash(cx*1.7,cz*2.3);
+        var wx=(cx+(h1-0.5)*0.86)*CG_CELL;
+        var wz=(cz+(h2-0.5)*0.86)*CG_CELL;
+        var wy=heightAt(wx,wz);
+        var ok=true;
+        if(wy<0.35||wy>48)ok=false;
+        else if(Math.abs(wx-riverX(wz))<8.2)ok=false;
+        else if(pathDist(wx,wz)<2.1)ok=false;
+        else if(Math.hypot(wx-145,wz-95)<84)ok=false;   /* Neon City */
+        else if(Math.hypot(wx+40,wz+14)<24)ok=false;    /* Dustfall Town */
+        else if(Math.hypot(wx+132,wz+2)<35)ok=false;    /* Emberfall Arena */
+        if(!ok){
+          _gcS.set(0,0,0);_gcP.set(wx,-20,wz);_gcQ.identity();
+        }else{
+          var sc=0.72+h3*0.78;
+          _gcS.set(sc,sc*(0.82+h1*0.58),sc);
+          _gcP.set(wx,wy-0.05,wz);
+          _gcEuler.set(0,h2*6.28318,0);
+          _gcQ.setFromEuler(_gcEuler);
+          /* Bright tint so texGrassBlade * instanceColor stays sunlit lush green */
+          var hue=0.20+h1*0.085;
+          var sat=0.16+h2*0.24;
+          var lit=0.74+h3*0.22;
+          _gcCol.setHSL(hue,sat,lit);
+          grassCarpet.setColorAt(idx,_gcCol);
+        }
+        _gcM.compose(_gcP,_gcQ,_gcS);
+        grassCarpet.setMatrixAt(idx,_gcM);
+        idx++;
+      }
+    }
+    grassCarpet.instanceMatrix.needsUpdate=true;
+    if(grassCarpet.instanceColor)grassCarpet.instanceColor.needsUpdate=true;
+  }
+  updateGrassCarpet(0,58,true);
+  scene.add(grassCarpet);
+  window.__grassCarpet=grassCarpet;
+  window.__grassCarpetCount=CG_TOTAL;
+  window.__updateGrassCarpet=updateGrassCarpet;
+  window.__grassCount=tufts.length+CG_TOTAL;
+
 
   /* wildflowers */
   var flowers=[];tries=0;

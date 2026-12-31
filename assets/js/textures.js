@@ -212,14 +212,14 @@ var texWater=canvasTex(512,512,function(g,w,h){
     g.lineWidth=rr(0.7,2.2);var x=rnd()*w,y=rnd()*h,l=rr(14,74);
     g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+l/2,y+rr(-4,4),x+l,y);g.stroke();}
 },46,46);
-var texGrassBlade=canvasTex(128,128,function(g,w,h){
+var texGrassBlade=canvasTex(256,256,function(g,w,h){
   g.clearRect(0,0,w,h);
-  for(var i=0;i<26;i++){var x=8+rnd()*(w-16),bend=rr(-22,22),top=rr(4,44);
+  for(var i=0;i<38;i++){var x=10+rnd()*(w-20),bend=rr(-34,34),top=rr(8,88);
     var grad=g.createLinearGradient(0,h,0,top);
-    grad.addColorStop(0,'#33481e');grad.addColorStop(1,'#6d8f3e');
+    grad.addColorStop(0,'#4f7e28');grad.addColorStop(0.55,'#82b940');grad.addColorStop(1,'#c2eb6c');
     g.fillStyle=grad;g.beginPath();
-    g.moveTo(x-3.2,h);g.quadraticCurveTo(x-1,h*0.55,x+bend,top);
-    g.quadraticCurveTo(x+1.5,h*0.55,x+3.2,h);g.closePath();g.fill();}
+    g.moveTo(x-5.8,h);g.quadraticCurveTo(x-1.8,h*0.52,x+bend,top);
+    g.quadraticCurveTo(x+2.4,h*0.52,x+5.8,h);g.closePath();g.fill();}
 });
 texGrassBlade.wrapS=texGrassBlade.wrapT=THREE.ClampToEdgeWrapping;
 var texPuff=canvasTex(128,128,function(g,w,h){

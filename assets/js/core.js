@@ -116,7 +116,7 @@ try{
     'WebGL could not start — enable hardware acceleration, then try again.';
   throw e;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,IS_DESKTOP?1.35:1.0));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,IS_DESKTOP?1.5:1.5));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.autoUpdate=false;

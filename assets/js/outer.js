@@ -634,6 +634,9 @@
         if (d2) {
           P.facing = Math.atan2(d2.ux, d2.uz);
           camYaw = P.facing + Math.PI;
+        } else if (target === 'boss' && typeof boss !== 'undefined') {
+          P.facing = Math.atan2(boss.x - dest.x, boss.z - dest.z);
+          camYaw = P.facing + Math.PI;
         }
       }
       if (fade) fade.style.opacity = '0';

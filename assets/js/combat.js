@@ -143,10 +143,12 @@ window.__combatStats={hits:0,damage:0,lastHitAt:0,lastDamage:0,bossDeaths:0,play
     bossGroup.add(fs);bossFlames.push(fs);
   }
   bossGroup.position.set(boss.x,heightAt(boss.x,boss.z),boss.z);
-  /* invisible until the real 2D-to-3D boss GLB swaps in below;
-     never show the procedural rock stand-in */
-  bossGroup.name='procedural-boss-HIDDEN-until-real-GLB';
-  bossGroup.visible=false;
+  /* Show towering glowing-rock stand-in immediately so Emberfall Arena is
+     never empty; swaps smoothly to HD boss.glb as soon as it finishes loading. */
+  bossGroup.name='boss-standin';
+  bossGroup.userData.noMerge=true;
+  bossGroup.userData.streamLive=true;
+  bossGroup.visible=true;
   scene.add(bossGroup);
 
   /* --- realistic brushed-steel energy sword + GTA pistol & rifle --- */
@@ -1214,10 +1216,8 @@ function updateCombat(dt,t){
   var waitStart=Date.now();
   for(;;){
     var startedNow=(typeof started!=='undefined'&&started);
-    var nearArena=startedNow&&typeof P!=='undefined'&&
-      Math.hypot(P.pos.x-ARENA.x,P.pos.z-ARENA.z)<170;
-    if(nearArena||(startedNow&&Date.now()-waitStart>45000))break;
-    await new Promise(function(r){setTimeout(r,600);});
+    if(startedNow||Date.now()-waitStart>2500)break;
+    await new Promise(function(r){setTimeout(r,250);});
   }
   var glb=null;
   for(var attempt=0;attempt<8&&!glb;attempt++){
@@ -1267,6 +1267,7 @@ function updateCombat(dt,t){
   aoDisc.rotation.x=-Math.PI/2;aoDisc.renderOrder=2;scene.add(aoDisc);
   wrapped.aoDisc=aoDisc;
   deformRigs.boss=wrapped;
+  bossGroup.name='emberfall-boss';
   bossGroup.visible=true;
   window.__bossModelLoaded=true;
   window.__realBoss=true;

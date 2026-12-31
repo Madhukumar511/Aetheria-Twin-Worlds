@@ -539,6 +539,7 @@ function animateWorld(dt){
   if(window.AETHERIA_AUDIO)window.AETHERIA_AUDIO.update();
   updateVolumetricMist(dt,t);
   updateCombat(dt,t);
+  if(window.__updateGrassCarpet)window.__updateGrassCarpet(P.pos.x,P.pos.z);
   updateDeform(dt);
   if(window.__heroMixer&&window.__heroActions){
     var hActs=window.__heroActions;
@@ -1045,7 +1046,7 @@ function frame(ts){
        frameCount>(IS_DESKTOP?200:95)&&!window.__modelsStreaming){
       __perf.evalAt=frameCount+(IS_DESKTOP?45:30);
       var ema=__perf.emaMs;
-      if(ema>(IS_DESKTOP?19.5:18.5)&&renderScale>qualityFloor){
+      if(ema>(IS_DESKTOP?20.5:24.0)&&renderScale>qualityFloor){
         __perf.slowEvals=(__perf.slowEvals||0)+1;
         if(__perf.slowEvals>=2){
           __perf.slowEvals=0;
@@ -1698,6 +1699,7 @@ function registerStreamable(child){
 (function registerStreamables(){
   var exempt=[portalGroup,jumpPlane,chuteGroup,carGroup,horse.g,
     player.root,cityChar.root];
+  if(typeof bossGroup!=='undefined'&&bossGroup)exempt.push(bossGroup);
   var _tc=scene.getObjectByName('terrainChunks'),_wc=scene.getObjectByName('waterChunks');
   if(_tc)exempt.push(_tc);
   if(_wc)exempt.push(_wc);
