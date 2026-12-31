@@ -593,12 +593,12 @@
           item[0].anisotropy = MAX_ANISO;
           item[0].needsUpdate = true;
         }
-        setTimeout(function () { runPhQueue(qi + 1); }, IS_DESKTOP ? 90 : 220);
+        setTimeout(function () { runPhQueue(qi + 1); }, IS_DESKTOP ? 50 : 100);
       }, undefined, function () {
-        setTimeout(function () { runPhQueue(qi + 1); }, 80);
+        setTimeout(function () { runPhQueue(qi + 1); }, 40);
       });
     }
-    setTimeout(function () { runPhQueue(0); }, IS_DESKTOP ? 120 : 320);
+    setTimeout(function () { runPhQueue(0); }, IS_DESKTOP ? 80 : 160);
     window.__photoPBRActive = true;
     window.__scanStats.polyHavenCC0 = true;
     window.__scanStats.polyHavenRes = '2K';

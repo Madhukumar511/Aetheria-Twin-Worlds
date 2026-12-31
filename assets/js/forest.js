@@ -1247,14 +1247,42 @@
     g.fillStyle = hg; g.fillRect(0, 0, 96, 192);
     return new THREE.CanvasTexture(cv);
   })();
-  var shaftGeo = mergeParts([
-    { geo: new THREE.PlaneGeometry(1, 1), color: 0xffffff, m: m4(0, 0.5, 0, 0) },
-    { geo: new THREE.PlaneGeometry(1, 1), color: 0xffffff, m: m4(0, 0.5, 0, Math.PI / 2) }
-  ]);
-  var shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex,
-    transparent: true, opacity: 0.22, depthWrite: false,
-    blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  var shaftPoolN = SOFTWARE_GL ? 0 : Math.min(IS_DESKTOP ? 28 : 18, shaftAnchors.length);
+  var shaftGeo = new THREE.CylinderGeometry(0.18, 0.95, 1, 10, 1, true);
+  shaftGeo.translate(0, 0.5, 0);
+  var shaftMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(0xffdf9e) },
+      uOpacity: { value: 0.28 },
+      uTime: { value: 0 }
+    },
+    vertexShader: [
+      'varying vec2 vUv; varying vec3 vN; varying vec3 vVP; varying float vSeed;',
+      'void main() {',
+      '  vUv = uv;',
+      '  vec4 wPos = instanceMatrix * vec4(position, 1.0);',
+      '  vSeed = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);',
+      '  vN = normalize(normalMatrix * mat3(instanceMatrix) * normal);',
+      '  vec4 mv = modelViewMatrix * wPos;',
+      '  vVP = -mv.xyz;',
+      '  gl_Position = projectionMatrix * mv;',
+      '}'
+    ].join('\n'),
+    fragmentShader: [
+      'uniform vec3 uColor; uniform float uOpacity; uniform float uTime;',
+      'varying vec2 vUv; varying vec3 vN; varying vec3 vVP; varying float vSeed;',
+      'void main() {',
+      '  float edge = pow(abs(dot(normalize(vN), normalize(vVP))), 2.0);',
+      '  float lenFade = smoothstep(0.0, 0.24, vUv.y) * (1.0 - smoothstep(0.68, 1.0, vUv.y));',
+      '  float streak = 0.70 + 0.30 * sin(vUv.x * 25.13 + uTime * 0.45 + vSeed * 6.28);',
+      '  float a = edge * lenFade * streak * uOpacity;',
+      '  if (a < 0.002) discard;',
+      '  gl_FragColor = vec4(uColor, a);',
+      '}'
+    ].join('\n'),
+    transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+  });
+  var shaftPoolN = SOFTWARE_GL ? 0 : Math.min(IS_DESKTOP ? 34 : 22, shaftAnchors.length);
   var shaftMesh = shaftPoolN ?
     new THREE.InstancedMesh(shaftGeo, shaftMat, shaftPoolN) : null;
   if (shaftMesh) {
@@ -1429,9 +1457,10 @@
       var rayLD = isSunS ? sunDir : (typeof moonDir !== 'undefined' ? moonDir : sunDir);
       var lowSun = clamp(1 - Math.abs(rayLD.y - 0.24) / 0.72, 0.42, 1);
       var shaftOp = (isSunS ? Math.max(0.45, dayK) * lowSun * 0.54 : 0.42 * lowSun) * U.uShaftBoost.value;
-      shaftMat.opacity = shaftOp;
-      if (isSunS && typeof sun !== 'undefined') shaftMat.color.copy(sun.color);
-      else shaftMat.color.setHex(0x9bc4ff);
+      shaftMat.uniforms.uOpacity.value = shaftOp;
+      shaftMat.uniforms.uTime.value = tSec;
+      if (isSunS && typeof sun !== 'undefined') shaftMat.uniforms.uColor.value.copy(sun.color);
+      else shaftMat.uniforms.uColor.value.setHex(0x9bc4ff);
       shaftMesh.visible = shaftOp > 0.015 && rayLD.y > 0.04;
       if (shaftMesh.visible && nowMs - lastShaftUpdate >= 90) {
         lastShaftUpdate = nowMs;
@@ -1451,12 +1480,13 @@
             if (sd > 140 || sd < 2) continue;
             var inFront = (sdx * fxl + sdz * fzl) / sd > -0.05;
             if ((pass === 0) !== inFront) continue;
-            var shimmer = 0.82 + 0.18 * Math.sin(tSec * 0.85 + si * 1.9);
+            var shimmer = 0.84 + 0.16 * Math.sin(tSec * 0.85 + si * 1.9);
             var driftX = Math.sin(tSec * 0.65 + si * 1.3) * 0.9;
             var driftZ = Math.cos(tSec * 0.55 + si * 2.1) * 0.7;
+            var coneW = 4.6 * shimmer;
             dummy.position.set(sa.x + driftX, sa.y, sa.z + driftZ);
             dummy.quaternion.copy(_shaftQ);
-            dummy.scale.set(4.0 * shimmer, Math.max(16, sa.h * 1.75), 1);
+            dummy.scale.set(coneW, Math.max(22, sa.h * 2.05), coneW);
             dummy.updateMatrix();
             shaftMesh.setMatrixAt(picked++, dummy.matrix);
           }

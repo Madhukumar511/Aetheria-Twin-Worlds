@@ -40,41 +40,83 @@ var mistSprites=[],godRaySprites=[];
     m.userData={baseOp:rr(0.038,0.095),drift:rr(0.4,1.3),ph:rr(0,9)};
     scene.add(m);mistSprites.push(m);
   }
-  /* Volumetric sun shafts (RDR2-style diagonal misty god rays slicing through trees) */
+  /* Volumetric 3D Fresnel Light Cones + Screen-Space Crepuscular God-Ray Burst
+     (zero extra render targets — works natively on Android APK WebView!) */
   if(!SOFTWARE_GL){
-    var rayTex=canvasTex(128,256,function(g,w,h){
-      var gr=g.createLinearGradient(0,0,0,h);
-      gr.addColorStop(0,'rgba(255,250,235,0)');
-      gr.addColorStop(0.14,'rgba(255,242,204,0.88)');
-      gr.addColorStop(0.55,'rgba(255,222,158,0.52)');
-      gr.addColorStop(1,'rgba(245,198,120,0)');
-      g.fillStyle=gr;g.fillRect(0,0,w,h);
-      /* Distinct multi-beam canopy gaps so rays slice visibly between tree trunks */
-      g.globalCompositeOperation='destination-in';
-      var gx=g.createLinearGradient(0,0,w,0);
-      gx.addColorStop(0,'rgba(0,0,0,0)');
-      gx.addColorStop(0.12,'rgba(0,0,0,0.95)');
-      gx.addColorStop(0.24,'rgba(0,0,0,0.08)');
-      gx.addColorStop(0.42,'rgba(0,0,0,1)');
-      gx.addColorStop(0.54,'rgba(0,0,0,0.08)');
-      gx.addColorStop(0.72,'rgba(0,0,0,0.96)');
-      gx.addColorStop(0.84,'rgba(0,0,0,0.12)');
-      gx.addColorStop(0.94,'rgba(0,0,0,0.72)');
-      gx.addColorStop(1,'rgba(0,0,0,0)');
-      g.fillStyle=gx;g.fillRect(0,0,w,h);
-    });
-    var rayN=IS_DESKTOP?16:10;
-    var rayGeo=new THREE.PlaneGeometry(24,84);
+    var coneGeo=new THREE.ConeGeometry(8.5,66,12,1,true);
+    var coneVS=[
+      'varying vec2 vUv;varying vec3 vN;varying vec3 vVP;',
+      'void main(){',
+      ' vUv=uv;',
+      ' vN=normalize(normalMatrix*normal);',
+      ' vec4 mv=modelViewMatrix*vec4(position,1.0);',
+      ' vVP=-mv.xyz;',
+      ' gl_Position=projectionMatrix*mv;',
+      '}'
+    ].join('\n');
+    var coneFS=[
+      'uniform vec3 uColor;uniform float uOpacity;uniform float uTime;uniform float uPhase;',
+      'varying vec2 vUv;varying vec3 vN;varying vec3 vVP;',
+      'void main(){',
+      ' float softEdge=pow(abs(dot(normalize(vN),normalize(vVP))),2.1);',
+      ' float lenFade=smoothstep(0.0,0.28,vUv.y)*(1.0-smoothstep(0.68,1.0,vUv.y));',
+      ' float streaks=0.72+0.28*sin(vUv.x*37.7+uTime*0.42+uPhase)*sin(vUv.x*18.85-uTime*0.26+uPhase);',
+      ' float a=softEdge*lenFade*streaks*uOpacity;',
+      ' if(a<0.002)discard;',
+      ' gl_FragColor=vec4(uColor,a);',
+      '}'
+    ].join('\n');
+    var rayN=IS_DESKTOP?18:12;
     for(var ri=0;ri<rayN;ri++){
-      var rm=new THREE.MeshBasicMaterial({map:rayTex,color:0xffdf9e,transparent:true,
-        opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false});
-      var rMesh=new THREE.Mesh(rayGeo,rm);
-      rMesh.userData={offA:rr(-0.78,0.78),dist:rr(26,95),yOff:rr(10,24),baseOp:rr(0.12,0.22),shimmer:rr(0.32,0.72)};
+      var rm=new THREE.ShaderMaterial({
+        uniforms:{uColor:{value:new THREE.Color(0xffdf9e)},uOpacity:{value:0},uTime:{value:0},uPhase:{value:ri*1.91}},
+        vertexShader:coneVS,fragmentShader:coneFS,
+        transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide
+      });
+      var rMesh=new THREE.Mesh(coneGeo,rm);
+      rMesh.userData={offA:rr(-0.95,0.95),dist:rr(22,92),yOff:rr(12,26),baseOp:rr(0.14,0.26),shimmer:rr(0.32,0.72),scaleW:rr(0.75,1.55),scaleH:rr(0.85,1.45)};
       scene.add(rMesh);godRaySprites.push(rMesh);
     }
+    /* Lightweight single-quad screen-space crepuscular ray burst locked to real 3D sun/moon */
+    var crepMat=new THREE.ShaderMaterial({
+      uniforms:{
+        uLightUV:{value:new THREE.Vector2(0.5,0.75)},
+        uAspect:{value:innerWidth/Math.max(1,innerHeight)},
+        uColor:{value:new THREE.Color(0xffdf9e)},
+        uIntensity:{value:0},
+        uTime:{value:0}
+      },
+      vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',
+      fragmentShader:[
+        'uniform vec2 uLightUV;uniform float uAspect;uniform vec3 uColor;uniform float uIntensity;uniform float uTime;',
+        'varying vec2 vUv;',
+        'void main(){',
+        ' if(uIntensity<0.002)discard;',
+        ' vec2 d=vUv-uLightUV;',
+        ' d.x*=uAspect;',
+        ' float dist=length(d);',
+        ' float ang=atan(d.y,d.x);',
+        ' float r1=pow(0.5+0.5*sin(ang*14.0+uTime*0.18),3.0);',
+        ' float r2=pow(0.5+0.5*cos(ang*23.0-uTime*0.12),4.0);',
+        ' float r3=pow(0.5+0.5*sin(ang*7.0+uTime*0.07),2.0);',
+        ' float rays=(r1*0.52+r2*0.32+r3*0.38);',
+        ' float falloff=exp(-dist*2.15)*(1.0-smoothstep(0.55,1.45,dist));',
+        ' float halo=exp(-dist*4.8)*0.42;',
+        ' float a=(rays*falloff+halo)*uIntensity;',
+        ' if(a<0.002)discard;',
+        ' gl_FragColor=vec4(uColor,clamp(a,0.0,0.48));',
+        '}'
+      ].join('\n'),
+      transparent:true,depthTest:false,depthWrite:false,blending:THREE.AdditiveBlending
+    });
+    var crepQuad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),crepMat);
+    crepQuad.frustumCulled=false;crepQuad.renderOrder=999;crepQuad.name='crepuscular-god-rays';
+    scene.add(crepQuad);
+    window.__crepuscularMesh=crepQuad;
   }
 })();
 var _rayRight=new THREE.Vector3(),_rayCamUp=new THREE.Vector3(0,1,0),_rayMoonCol=new THREE.Color(0x9bc4ff);
+var _rayUp=new THREE.Vector3(0,1,0),_rayQ=new THREE.Quaternion(),_rayDir=new THREE.Vector3(),_rayProj=new THREE.Vector3();
 function updateVolumetricMist(dt,t){
   var dawnDusk=sstep(0.55,0.06,Math.abs(sunDir.y-0.04))*(sunDir.y>-0.3?1:0.35);
   var wAct=(typeof weatherState!=='undefined')?weatherState.active:'clear';
@@ -93,37 +135,61 @@ function updateVolumetricMist(dt,t){
       if(m.position.z>235)m.position.z=-235;
     }
   }
-  if(godRaySprites.length){
-    var isSunRay=sunDir.y>0.03;
-    var lDir=isSunRay?sunDir:moonDir;
-    var rayAllowed=renderTier.mist&&lDir.y>0.04&&(wAct==='clear'||wAct==='fog'||wAct==='cloudy');
-    var rayStrength=0;
-    if(rayAllowed){
-      if(isSunRay){
-        rayStrength=(0.72+dawnDusk*1.25)*(wAct==='fog'?1.35:wAct==='cloudy'?0.65:1.0)*Math.max(0.45,dayFactor);
-      }else{
-        /* Cool silver-blue moonlight shafts cutting through night mist & trees */
-        rayStrength=(0.75+0.45*(1-dayFactor))*(wAct==='fog'?1.35:wAct==='cloudy'?0.6:1.0);
-      }
+  var isSunRay=sunDir.y>0.03;
+  var lDir=isSunRay?sunDir:moonDir;
+  var rayAllowed=renderTier.mist&&lDir.y>0.04&&(wAct==='clear'||wAct==='fog'||wAct==='cloudy');
+  var rayStrength=0;
+  if(rayAllowed){
+    if(isSunRay){
+      rayStrength=(0.78+dawnDusk*1.35)*(wAct==='fog'?1.35:wAct==='cloudy'?0.68:1.0)*Math.max(0.5,dayFactor);
+    }else{
+      rayStrength=(0.82+0.48*(1-dayFactor))*(wAct==='fog'?1.35:wAct==='cloudy'?0.65:1.0);
     }
+  }
+  if(godRaySprites.length){
     if(rayStrength<=0.02){
       for(var hi=0;hi<godRaySprites.length;hi++)godRaySprites[hi].visible=false;
     }else{
+      _rayDir.copy(lDir).normalize();
+      _rayQ.setFromUnitVectors(_rayUp,_rayDir);
       var lAng=Math.atan2(lDir.x,lDir.z);
       camera.matrixWorld.extractBasis(_rayRight,_rayCamUp,tmpC2v);
-      /* Forward bias keeps rays in the tree line you're looking toward */
       var fwdAng=Math.atan2(-tmpC2v.x,-tmpC2v.z);
-      var tilt=clamp(lDir.dot(_rayRight)*0.78,-0.72,0.72);
       for(var gi=0;gi<godRaySprites.length;gi++){
         var gm=godRaySprites[gi],ud=gm.userData;
         gm.visible=true;
-        var baseAng=(gi%2===0)?lAng:fwdAng;
-        var a=baseAng+ud.offA+Math.sin(t*0.14+gi)*0.03;
+        var baseAng=(gi%3===0)?lAng:fwdAng;
+        var a=baseAng+ud.offA+Math.sin(t*0.14+gi)*0.035;
         gm.position.set(P.pos.x+Math.sin(a)*ud.dist,P.pos.y+ud.yOff,P.pos.z+Math.cos(a)*ud.dist);
-        gm.lookAt(camera.position);
-        gm.rotation.z=tilt+ud.offA*0.22;
-        gm.material.color.copy(isSunRay?sun.color:_rayMoonCol);
-        gm.material.opacity=Math.min(0.48,ud.baseOp*rayStrength*(0.72+0.28*Math.sin(t*ud.shimmer+gi*1.7)));
+        gm.quaternion.copy(_rayQ);
+        gm.scale.set(ud.scaleW,ud.scaleH,ud.scaleW);
+        gm.material.uniforms.uColor.value.copy(isSunRay?sun.color:_rayMoonCol);
+        gm.material.uniforms.uTime.value=t;
+        gm.material.uniforms.uOpacity.value=Math.min(0.46,ud.baseOp*rayStrength*(0.76+0.24*Math.sin(t*ud.shimmer+gi*1.7)));
+      }
+    }
+  }
+  /* Update single-quad screen-space crepuscular ray burst */
+  var cq=window.__crepuscularMesh;
+  if(cq){
+    var cmu=cq.material.uniforms;
+    if(!rayAllowed||!started){
+      cq.visible=false;
+    }else{
+      _rayProj.copy(camera.position).addScaledVector(lDir,1200).project(camera);
+      camera.getWorldDirection(tmpC2v);
+      var facingL=tmpC2v.dot(lDir);
+      if(facingL<=0.06||_rayProj.z>1.0){
+        cq.visible=false;
+      }else{
+        cq.visible=true;
+        cmu.uLightUV.value.set(_rayProj.x*0.5+0.5,_rayProj.y*0.5+0.5);
+        cmu.uAspect.value=innerWidth/Math.max(1,innerHeight);
+        cmu.uColor.value.copy(isSunRay?sun.color:_rayMoonCol);
+        cmu.uTime.value=t;
+        var occ=(typeof sunOcclusion==='function'&&isSunRay)?(1-sunOcclusion()*0.38):1;
+        var cAmt=sstep(0.06,0.68,facingL)*(isSunRay?(0.18+dawnDusk*0.24):0.20)*occ;
+        cmu.uIntensity.value=Math.min(0.36,cAmt*(wAct==='fog'?1.25:1.0));
       }
     }
   }

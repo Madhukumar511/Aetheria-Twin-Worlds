@@ -16,7 +16,7 @@
   /* Asset version: defeats stale browser cache (an old cached
      module/model set is how a player can end up staring at the
      old procedural hero after an update). Bump on model changes. */
-  var V = '?v=20261231n';
+  var V = '?v=20261231o';
   window.AETHERIA_ASSET_V = V;
   /* Device class before first paint: laptop (fine pointer + hover)
      gets keyboard/mouse HUD only — no phone joystick/buttons.
@@ -228,8 +228,8 @@
       /* slow Wade must not hold Play hostage */
       setTimeout(function () {
         if (window.__heroesPending)
-          releasePlayFallback('wade slow (>15s after modules)');
-      }, 15000);
+          releasePlayFallback('wade slow (>4s after modules)');
+      }, 4000);
       return;
     }
     markReady();

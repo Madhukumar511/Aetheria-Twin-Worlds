@@ -202,9 +202,11 @@ function updateWaterReflection(){
   var prevShadow=renderer.shadowMap.needsUpdate;
   var prevGrassA=window.__grassA?window.__grassA.visible:false;
   var prevCarpet=window.__grassCarpet?window.__grassCarpet.visible:false;
+  var prevCrep=window.__crepuscularMesh?window.__crepuscularMesh.visible:false;
   water.visible=false;
   if(window.__grassA)window.__grassA.visible=false;
   if(window.__grassCarpet)window.__grassCarpet.visible=false;
+  if(window.__crepuscularMesh)window.__crepuscularMesh.visible=false;
   renderer.shadowMap.needsUpdate=false; /* reuse this frame's shadow map */
   renderer.setRenderTarget(R.rt);
   renderer.render(scene,vc);
@@ -213,6 +215,7 @@ function updateWaterReflection(){
   water.visible=true;
   if(window.__grassA)window.__grassA.visible=prevGrassA;
   if(window.__grassCarpet)window.__grassCarpet.visible=prevCarpet;
+  if(window.__crepuscularMesh)window.__crepuscularMesh.visible=prevCrep;
   waterUniforms.uReflectTex.value=R.rt.texture;
   waterUniforms.uReflectOn.value=1;
 }

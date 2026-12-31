@@ -288,15 +288,24 @@ function startGame(){
   if(window.__heroesPending&&window.__releasePlayFallback)
     window.__releasePlayFallback('play pressed');
   started=true;
-  /* hero water streams in after Play (time-sliced seeding in
-     water.js); Play itself never waits on particle allocation */
-  if(window.AETHERIA_WATER&&window.AETHERIA_WATER.ensureParticles)
-    window.AETHERIA_WATER.ensureParticles('play');
-  $('start').style.display='none';
+  var _sEl=$('start');
+  if(_sEl){
+    _sEl.classList.add('fade-out');
+    setTimeout(function(){if(_sEl&&started)_sEl.style.display='none';},760);
+  }
   document.body.classList.remove('prestart');
   initAudio();
+  /* Pre-warm GPU shaders once on transition tick and defer particle allocation
+     so tapping Play responds instantly with zero hard freeze/snap. */
+  setTimeout(function(){
+    if(window.AETHERIA_WATER&&window.AETHERIA_WATER.ensureParticles)
+      window.AETHERIA_WATER.ensureParticles('play');
+  },220);
+  setTimeout(function(){
+    try{if(renderer&&renderer.compile)renderer.compile(scene,camera);}catch(e){}
+  },80);
   if(window.AETHERIA_AUDIO){
-    window.AETHERIA_AUDIO.setState('menu',{fade:0.1});
+    window.AETHERIA_AUDIO.setState('menu',{fade:0.15});
     window.AETHERIA_AUDIO.setState('frontier',{manual:true,holdMs:1800});
   }
   if(window.__wadeFallback)

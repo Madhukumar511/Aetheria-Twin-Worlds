@@ -68,7 +68,11 @@
     padding:calc(9vh + env(safe-area-inset-top,0px)) 20px
       calc(34px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     background:linear-gradient(180deg,rgba(8,10,8,.42) 0%,transparent 30%,
-      transparent 58%,rgba(8,8,5,.62) 100%);pointer-events:none}
+      transparent 58%,rgba(8,8,5,.62) 100%);pointer-events:none;
+    opacity:1;transform:none;
+    transition:opacity .7s cubic-bezier(.22,.61,.36,1),transform .75s cubic-bezier(.22,.61,.36,1),visibility 0s linear .75s}
+  #start.fade-out{opacity:0;transform:scale(1.045);visibility:hidden;pointer-events:none}
+  #start.fade-out *{pointer-events:none!important}
   #start .startTitle{pointer-events:none}
   #start h1{margin:0;font-size:clamp(44px,9vw,84px);letter-spacing:.22em;
     font-weight:400;line-height:1;text-indent:.22em;color:#f7efdb;
@@ -101,6 +105,8 @@
     #start .startTitle{animation:startIn 1.1s ease both}
     #start .startBottom{animation:startIn 1.1s .15s ease both}
     @keyframes startIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+    body:not(.prestart) .hud{animation:hudIn .65s cubic-bezier(.22,.61,.36,1) .14s both}
+    @keyframes hudIn{from{opacity:0}to{opacity:1}}
   }
   #win{position:fixed;z-index:10;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,6,3,.45)}
   #win .card{background:rgba(22,16,10,.92);border:1px solid #d9a441;border-radius:6px;padding:28px 34px;text-align:center;max-width:90vw}
