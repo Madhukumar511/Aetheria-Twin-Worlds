@@ -559,6 +559,7 @@ function animateWorld(dt){
       else curA.timeScale=1;
     }
     window.__heroMixer.update(Math.min(dt,0.05));
+    if(window.__applyGenshinSword)window.__applyGenshinSword(Math.min(dt,0.05),t);
   }
   /* speed-based radial motion blur (toggleable, quality-gated) */
   var blurTarget=0;

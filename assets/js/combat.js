@@ -255,16 +255,19 @@ window.__combatStats={hits:0,damage:0,lastHitAt:0,lastDamage:0,bossDeaths:0,play
   scene.add(window.__muzzleFlash);
   window.__tracers=[];
 
-  /* slash trail ribbon */
+  /* Genshin-style 32-segment vertex-colored crescent slash ribbon */
+  var TRAIL_N=32;
   var trailGeo=new THREE.BufferGeometry();
-  trailGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(24*2*3),3));
+  trailGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(TRAIL_N*2*3),3));
+  trailGeo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(TRAIL_N*2*3),3));
   var trailIdx=[];
-  for(var ti=0;ti<23;ti++){var b0=ti*2;trailIdx.push(b0,b0+1,b0+2,b0+1,b0+3,b0+2);}
+  for(var ti=0;ti<TRAIL_N-1;ti++){var b0=ti*2;trailIdx.push(b0,b0+1,b0+2,b0+1,b0+3,b0+2);}
   trailGeo.setIndex(trailIdx);
-  trailMesh=new THREE.Mesh(trailGeo,new THREE.MeshBasicMaterial({color:0xff4be8,
-    transparent:true,opacity:0.52,side:THREE.DoubleSide,depthWrite:false,
-    blending:THREE.AdditiveBlending}));
-  trailMesh.frustumCulled=false;trailMesh.visible=false;scene.add(trailMesh);
+  trailMesh=new THREE.Mesh(trailGeo,new THREE.MeshBasicMaterial({
+    vertexColors:true,transparent:true,opacity:0.88,side:THREE.DoubleSide,
+    depthWrite:false,blending:THREE.AdditiveBlending}));
+  trailMesh.frustumCulled=false;trailMesh.visible=false;trailMesh.userData.n=TRAIL_N;
+  scene.add(trailMesh);
 })();
 
 window.weaponMode='sword'; /* 'unarmed' | 'sword' | 'pistol' | 'shotgun' | 'rifle' | 'sniper' */
@@ -502,6 +505,131 @@ window.fireGun=function(){
   return true;
 };
 
+var _gsQ=new THREE.Quaternion(),_gsE=new THREE.Euler(0,0,0,'YXZ');
+var _gsQ2=new THREE.Quaternion(),_gsBaseQ=new THREE.Quaternion();
+var _gsBoneCache=null;
+function _gsGetBones(){
+  if(_gsBoneCache&&_gsBoneCache.root===player.root&&_gsBoneCache.rh)return _gsBoneCache;
+  if(!player||!player.root)return null;
+  var rh=player.root.getObjectByName('RightHand');
+  if(!rh)return null;
+  _gsBoneCache={
+    root:player.root,
+    hs:player.root.children[0]||null,
+    hips:player.root.getObjectByName('Hips'),
+    sp1:player.root.getObjectByName('Spine1'),
+    sp2:player.root.getObjectByName('Spine2'),
+    ra:player.root.getObjectByName('RightArm'),
+    rf:player.root.getObjectByName('RightForeArm'),
+    rh:rh,
+    la:player.root.getObjectByName('LeftArm'),
+    lf:player.root.getObjectByName('LeftForeArm')
+  };
+  return _gsBoneCache;
+}
+function _gsMulRot(bone,rx,ry,rz,w){
+  if(!bone||w<=0.001)return;
+  _gsE.set(rx,ry,rz,'XYZ');
+  _gsQ.setFromEuler(_gsE);
+  _gsBaseQ.identity();
+  _gsQ2.slerpQuaternions(_gsBaseQ,_gsQ,clamp(w,0,1));
+  bone.quaternion.multiply(_gsQ2);
+}
+function _gsEaseSlash(u){
+  /* Iconic Genshin curve: crisp anticipation (0..0.18), explosive snap whip
+     (0.18..0.46), overshoot hold (0.46..0.68), smooth spring settle (0.68..1) */
+  if(u<0.18){var a=u/0.18;return -0.28*Math.sin(a*Math.PI*0.5);}
+  if(u<0.46){var b=(u-0.18)/0.28;return -0.28+1.38*(1-Math.pow(1-b,3));}
+  if(u<0.68){var c=(u-0.46)/0.22;return 1.10-0.10*c;}
+  var d=(u-0.68)/0.32;return 1.0*(1-d*d*(3-2*d));
+}
+window.__applyGenshinSword=function(dt,t){
+  var b=_gsGetBones();
+  if(!b||!b.hs)return;
+  /* Always restore base hs.rotation.y unless spinning cleave is active */
+  var baseYaw=Math.PI;
+  var vis=combat.swordAlpha||0;
+  if(driving||riding||skydiving||window.weaponMode!=='sword'){
+    b.hs.rotation.y=baseYaw;
+    return;
+  }
+  if(combat.attack>0){
+    var dur=Math.max(0.05,combat.attackDur||0.42);
+    var u=clamp(1-combat.attack/dur,0,1);
+    var s=_gsEaseSlash(u);
+    var w=u<0.78?1.0:(1-(u-0.78)/0.22);
+    var kind=combat.attackKind||'light';
+    var spin=0;
+    if(kind==='heavy'){
+      /* Genshin Charged Double-Cleave: deep windup -> blazing wide sweep */
+      spin=lerp(-0.45,Math.PI*2+0.2,clamp((u-0.12)/0.58,0,1));
+      _gsMulRot(b.sp1,0.18*w,-0.45*s,0,w);
+      _gsMulRot(b.ra,-1.35+0.25*s,0.55*s-0.35,-0.55,w);
+      _gsMulRot(b.rf,-0.45+0.3*s,0,0,w);
+      _gsMulRot(b.rh,0.25*s,-0.25,0.25*s,w);
+      _gsMulRot(b.la,-0.45*w,0.45*w,0,w);
+    }else if(kind==='airHeavy'){
+      /* Genshin Plunging Attack: blade locked straight down */
+      _gsMulRot(b.sp1,0.35*w,0,0,w);
+      _gsMulRot(b.ra,-2.1*w,0,0.15*w,w);
+      _gsMulRot(b.rf,-0.2*w,0,0,w);
+      _gsMulRot(b.rh,0.95*w,0,0,w);
+    }else if(combat.combo===0){
+      /* Hit 1: high-right diagonal forehand whip */
+      _gsMulRot(b.sp1,0.14*s,-0.42*s+0.22,0.08*s,w);
+      _gsMulRot(b.sp2,0.08*s,-0.32*s+0.15,0,w);
+      _gsMulRot(b.ra,-1.55+1.95*s,-0.45+1.15*s,-0.52+0.88*s,w);
+      _gsMulRot(b.rf,-0.55+0.42*s,0,0,w);
+      _gsMulRot(b.rh,-0.35+0.95*s,0.25*s,0.18*s,w);
+      _gsMulRot(b.la,0.35*s,0.35*w,0,w);
+    }else if(combat.combo===1){
+      /* Hit 2: snappy rising backhand cross-slash */
+      _gsMulRot(b.sp1,0.10*w,0.48*s-0.25,-0.10*s,w);
+      _gsMulRot(b.sp2,0.05*w,0.35*s-0.18,0,w);
+      _gsMulRot(b.ra,-0.15-1.55*s,0.75-1.45*s,0.55-0.95*s,w);
+      _gsMulRot(b.rf,-0.75+0.55*s,0,0,w);
+      _gsMulRot(b.rh,0.45-0.85*s,-0.35*s,-0.20*s,w);
+      _gsMulRot(b.la,0.25*s,0.25*w,0,w);
+    }else if(combat.combo===2){
+      /* Hit 3: iconic 360-degree spinning horizontal cleave */
+      spin=lerp(0,Math.PI*2,clamp((u-0.08)/0.62,0,1));
+      _gsMulRot(b.sp1,0.20*w,0.35*s,0,w);
+      _gsMulRot(b.ra,-1.28*w,0.55*s-0.25,-0.75*w,w);
+      _gsMulRot(b.rf,-0.28*w,0,0,w);
+      _gsMulRot(b.rh,0.18*w,-0.32*w,0,w);
+      _gsMulRot(b.la,-0.65*w,0.55*w,0,w);
+    }else{
+      /* Hit 4: piercing dash lunge thrust finisher */
+      _gsMulRot(b.sp1,0.34*s,-0.22*s,0,w);
+      _gsMulRot(b.sp2,0.20*s,0.12*s,0,w);
+      _gsMulRot(b.ra,-1.45*s+0.25*(1-s),0.10*s,-0.15*w,w);
+      _gsMulRot(b.rf,-0.85*(1-clamp(s,0,1)),0,0,w);
+      _gsMulRot(b.rh,0.75*clamp(s,0,1),0,0,w);
+      _gsMulRot(b.la,0.45*s,0.25*w,0,w);
+    }
+    b.hs.rotation.y=baseYaw+spin;
+    /* Subtle blade whip pitch during swing */
+    if(swordGroup){
+      swordGroup.rotation.z=lerp(0.0,kind==='airHeavy'?-1.1:(combat.combo===3?0.22:-0.18),w);
+    }
+  }else if(combat.blocking){
+    b.hs.rotation.y=baseYaw;
+    /* Tight diagonal Sekiro/Genshin guard stance */
+    _gsMulRot(b.sp1,0.12,0.28,0,0.85);
+    _gsMulRot(b.ra,-1.18,0.62,0.32,0.92);
+    _gsMulRot(b.rf,-1.05,0,0,0.92);
+    _gsMulRot(b.rh,-0.15,0.48,0.52,0.92);
+    if(swordGroup)swordGroup.rotation.z=0.35;
+  }else{
+    b.hs.rotation.y=baseYaw;
+    if(vis>0.05){
+      /* Relaxed Genshin ready carry angle behind hip when sword is materialized */
+      _gsMulRot(b.ra,-0.12*vis,0.08*vis,0,vis);
+      _gsMulRot(b.rf,-0.28*vis,0,0,vis);
+    }
+    if(swordGroup)swordGroup.rotation.z=lerp(swordGroup.rotation.z,0,Math.min(1,dt*10));
+  }
+};
 function ensureSwordAttached(){
   var wr=(typeof deformRigs!=='undefined')?deformRigs.wade:null;
   if(wr&&wr.orient&&player&&player.deformed){
@@ -517,25 +645,33 @@ function ensureSwordAttached(){
     var aElb=u.uElbR.value,aArm=u.uArmR.value,aArmZ=u.uArmZR.value;
     var aTw=u.uTwist.value,aLn=u.uLean.value,aRl=u.uTorsoRoll.value;
     var shLift=u.uShLiftR?u.uShLiftR.value:0;
-    /* match DEFORM_WADE exact FK transform chain */
     p.x-=elbP.x;p.y-=elbP.y;p.z-=elbP.z;_dRotZ(p,aElb);
     p.x+=elbP.x;p.y+=elbP.y;p.z+=elbP.z;
     p.x-=shP.x;p.y-=shP.y;p.z-=shP.z;_dRotZ(p,aArm);_dRotX(p,aArmZ);
     p.x+=shP.x;p.y+=shP.y+shLift;p.z+=shP.z;
     _dRotY(p,aTw);
     p.z-=zc;p.y+=0.02;_dRotZ(p,-aLn);_dRotX(p,aRl);p.z+=zc;p.y-=0.02;
-    /* slight recoil along forward grip */
     p.x-=__gunRecoil*0.022;
     window.weaponMount.position.set(p.x,p.y,p.z);
-    /* compose world-aligned weapon quaternion in orient space */
     __wmQ.setFromAxisAngle(__axY,aTw);
     __wmQtmp.setFromAxisAngle(__axZ,-aLn);__wmQ.multiply(__wmQtmp);
     __wmQtmp.setFromAxisAngle(__axX,aRl);__wmQ.multiply(__wmQtmp);
     __wmQtmp.setFromAxisAngle(__axX,aArmZ);__wmQ.multiply(__wmQtmp);
     __wmQtmp.setFromAxisAngle(__axZ,aArm+aElb*0.55);__wmQ.multiply(__wmQtmp);
     window.weaponMount.quaternion.copy(__wmQ);
-    /* aiming tilt when holding a gun */
     if(window.weaponMode!=='sword')window.weaponMount.rotateZ(0.08+__gunRecoil*0.35);
+    return;
+  }
+  /* Attach directly onto Wade's REAL RightHand bone in wade-rigged.glb! */
+  var bones=_gsGetBones();
+  if(bones&&bones.rh){
+    if(window.weaponMount.parent!==bones.rh){
+      bones.rh.add(window.weaponMount);
+      window.weaponMount.position.set(0.01,-0.085,0.025);
+      /* Aim blade cleanly forward out of Wade's clenched right fist */
+      window.weaponMount.rotation.set(0,-Math.PI/2,Math.PI*0.08);
+      window.weaponMount.scale.setScalar(1.08);
+    }
     return;
   }
   if(player&&player.armR&&player.armR.el&&window.weaponMount.parent!==player.armR.el){
@@ -728,7 +864,12 @@ function spawnDebris(x,y,z,n){
   }
 }
 function startAttack(kind){
-  if((!combat.drawn&&kind!=='kick')||combat.attack>0||riding||driving||skydiving)return;
+  if(combat.attack>0||riding||driving||skydiving)return;
+  if(!combat.drawn&&kind!=='kick'){
+    if(window.weaponMode==='sword'){combat.drawn=true;combat.lastUseT=elapsed;}
+    else return;
+  }
+  combat.lastUseT=elapsed;
   if(boss.deathblowReady&&!boss.defeated&&bossDist()<9.5){
     performDeathblow();
     return;
@@ -897,7 +1038,38 @@ function updateBossHUD(){
 }
 function updateCombat(dt,t){
   ensureSwordAttached();
-  if(swordGroup)swordGroup.visible=combat.drawn&&window.weaponMode==='sword';
+  /* Genshin-style sword materialize & auto-vanish when not in use */
+  var swordMode=(window.weaponMode==='sword')&&!driving&&!riding&&!skydiving;
+  if(combat.swordAlpha===undefined)combat.swordAlpha=0;
+  if(combat.lastUseT===undefined)combat.lastUseT=-99;
+  if(combat.blocking||combat.parryWindow>0||combat.attack>0)combat.lastUseT=elapsed;
+  var nearBossAwake=(typeof boss!=='undefined'&&boss.state!=='sleep'&&!boss.defeated&&bossDist()<22);
+  var wantSword=swordMode&&((elapsed-combat.lastUseT<2.6)||combat.attack>0||combat.blocking||nearBossAwake);
+  var prevAlpha=combat.swordAlpha;
+  if(wantSword){
+    combat.swordAlpha=Math.min(1,combat.swordAlpha+dt*7.5);
+    if(prevAlpha<0.05&&combat.swordAlpha>=0.05){
+      var sp0=new THREE.Vector3(P.pos.x,P.pos.y+1.15,P.pos.z);
+      if(swordGroup)swordGroup.getWorldPosition(sp0);
+      spawnBurst(sp0.x,sp0.y,sp0.z,14,1.6,1.8,0x7ce8ff);
+      tone(980,0.09,0.03,'triangle');
+    }
+  }else{
+    combat.swordAlpha=Math.max(0,combat.swordAlpha-dt*2.4);
+    if(prevAlpha>0.55&&combat.swordAlpha<=0.55){
+      var sp1=new THREE.Vector3(P.pos.x,P.pos.y+1.15,P.pos.z);
+      if(swordGroup)swordGroup.getWorldPosition(sp1);
+      spawnBurst(sp1.x,sp1.y,sp1.z,16,1.4,1.6,0xffd86b);
+    }
+  }
+  if(swordGroup){
+    var sa=combat.swordAlpha;
+    swordGroup.visible=swordMode&&sa>0.02;
+    if(swordGroup.visible){
+      var sc=0.25+0.75*(sa*sa*(3-2*sa));
+      swordGroup.scale.set(sc,sc,sc);
+    }
+  }
   if(window.pistolGroup)window.pistolGroup.visible=combat.drawn&&window.weaponMode==='pistol';
   if(window.shotgunGroup)window.shotgunGroup.visible=combat.drawn&&window.weaponMode==='shotgun';
   if(window.rifleGroup)window.rifleGroup.visible=combat.drawn&&window.weaponMode==='rifle';
@@ -989,23 +1161,52 @@ function updateCombat(dt,t){
   if(combat.comboTimer>0){combat.comboTimer-=dt;
     if(combat.comboTimer<=0)combat.comboCount=0;}
   if(P.grounded)combat.airDashUsed=false;
-  /* slash trail follows blade tip/base */
-  var trailActive=combat.drawn&&combat.attack>0.08;
+  /* Genshin-style 32-segment vertex-colored crescent slash trail + sparks */
+  var trailActive=swordGroup&&swordGroup.visible&&combat.attack>0.05;
   trailMesh.visible=trailActive;
   if(trailActive){
+    var TN=trailMesh.userData.n||32;
     var tipW=new THREE.Vector3(),baseW=new THREE.Vector3();
     swordTip.getWorldPosition(tipW);
     swordGroup.getWorldPosition(baseW);
-    trailPts.unshift({tip:tipW,base:baseW});
-    if(trailPts.length>24)trailPts.pop();
+    var dirW=new THREE.Vector3().subVectors(tipW,baseW);
+    /* Sleek crescent band: inner edge starts 28% up the blade, outer edge at 108% */
+    var innerW=baseW.clone().addScaledVector(dirW,0.28);
+    var outerW=baseW.clone().addScaledVector(dirW,combat.attackKind==='heavy'?1.18:1.06);
+    if(trailPts.length>0){
+      /* Insert 1 midpoint between last sample and current sample for a silky curve */
+      var prevPt=trailPts[0];
+      if(prevPt.tip.distanceTo(outerW)>0.16){
+        var midBase=prevPt.base.clone().lerp(innerW,0.5);
+        var midTip=prevPt.tip.clone().lerp(outerW,0.5);
+        trailPts.unshift({tip:midTip,base:midBase});
+      }
+    }
+    trailPts.unshift({tip:outerW,base:innerW});
+    while(trailPts.length>TN)trailPts.pop();
     var pos=trailMesh.geometry.attributes.position;
-    for(var i=0;i<24;i++){
-      var pt=trailPts[Math.min(i,trailPts.length-1)]||{tip:tipW,base:baseW};
-      pos.setXYZ(i*2,pt.base.x,pt.base.y,pt.base.z);
+    var col=trailMesh.geometry.attributes.color;
+    var isHeavy=(combat.attackKind==='heavy'||combat.attackKind==='airHeavy');
+    var cHot=isHeavy?[1.0,0.88,0.42]:[0.52,0.92,1.0];
+    var cTail=isHeavy?[0.92,0.34,0.04]:[0.10,0.42,0.96];
+    var validN=trailPts.length;
+    for(var i=0;i<TN;i++){
+      var pt=trailPts[Math.min(i,validN-1)]||{tip:outerW,base:innerW};
+      var uT=i/Math.max(1,TN-1);
+      var fade=i<validN?Math.pow(1-uT,1.85):0;
+      /* Taper outer ribbon tip cleanly to hilt at the tail */
+      var taperBase=pt.base.clone().lerp(pt.tip,uT*0.42);
+      pos.setXYZ(i*2,taperBase.x,taperBase.y,taperBase.z);
       pos.setXYZ(i*2+1,pt.tip.x,pt.tip.y,pt.tip.z);
+      if(col){
+        col.setXYZ(i*2,cTail[0]*fade*0.22,cTail[1]*fade*0.22,cTail[2]*fade*0.32);
+        col.setXYZ(i*2+1,lerp(cTail[0],cHot[0],fade)*fade*0.85,lerp(cTail[1],cHot[1],fade)*fade*0.85,lerp(cTail[2],cHot[2],fade)*fade*0.85);
+      }
     }
     pos.needsUpdate=true;
-    trailMesh.material.opacity=0.55;
+    if(col)col.needsUpdate=true;
+    trailMesh.material.opacity=isHeavy?0.78:0.70;
+    if(Math.random()<dt*34)spawnBurst(outerW.x,outerW.y,outerW.z,1,0.65,0.75,isHeavy?0xffd447:0x66dcff);
   }else trailPts.length=0;
   /* debris physics (runtime rigid-body principles) */
   for(var di=debris.length-1;di>=0;di--){
