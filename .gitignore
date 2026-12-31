@@ -18,9 +18,6 @@ audits/
 *.jks
 *.keystore
 android/build/
-godot/assets/
-godot/.godot/
-godot/build/
 
 # OS / editor noise
 .DS_Store

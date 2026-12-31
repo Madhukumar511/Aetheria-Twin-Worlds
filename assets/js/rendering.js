@@ -77,35 +77,50 @@ var mistSprites=[],godRaySprites=[];
       rMesh.userData={offA:rr(-0.95,0.95),dist:rr(22,92),yOff:rr(12,26),baseOp:rr(0.14,0.26),shimmer:rr(0.32,0.72),scaleW:rr(0.75,1.55),scaleH:rr(0.85,1.45)};
       scene.add(rMesh);godRaySprites.push(rMesh);
     }
-    /* Lightweight single-quad screen-space crepuscular ray burst locked to real 3D sun/moon */
+    /* Lightweight single-quad screen-space crepuscular ray burst + dboss dual-falloff halo & 4-ring lens flare */
     var crepMat=new THREE.ShaderMaterial({
       uniforms:{
         uLightUV:{value:new THREE.Vector2(0.5,0.75)},
         uAspect:{value:innerWidth/Math.max(1,innerHeight)},
         uColor:{value:new THREE.Color(0xffdf9e)},
         uIntensity:{value:0},
+        uGolden:{value:0},
+        uIsSun:{value:1},
         uTime:{value:0}
       },
       vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',
       fragmentShader:[
-        'uniform vec2 uLightUV;uniform float uAspect;uniform vec3 uColor;uniform float uIntensity;uniform float uTime;',
+        'uniform vec2 uLightUV;uniform float uAspect;uniform vec3 uColor;uniform float uIntensity;uniform float uGolden;uniform float uIsSun;uniform float uTime;',
         'varying vec2 vUv;',
         'void main(){',
         ' if(uIntensity<0.002)discard;',
         ' vec2 d=vUv-uLightUV;',
         ' d.x*=uAspect;',
         ' float dist=length(d);',
-        ' if(dist>1.35)discard;',
         ' float ang=atan(d.y,d.x);',
         ' float r1=pow(0.5+0.5*sin(ang*14.0+uTime*0.18),3.0);',
         ' float r2=pow(0.5+0.5*cos(ang*23.0-uTime*0.12),4.0);',
         ' float r3=pow(0.5+0.5*sin(ang*7.0+uTime*0.07),2.0);',
         ' float rays=(r1*0.52+r2*0.32+r3*0.38);',
         ' float falloff=exp(-dist*2.15)*(1.0-smoothstep(0.55,1.45,dist));',
-        ' float halo=exp(-dist*4.8)*0.42;',
-        ' float a=(rays*falloff+halo)*uIntensity;',
-        ' if(a<0.002)discard;',
-        ' gl_FragColor=vec4(uColor,clamp(a,0.0,0.48));',
+        ' float halo=exp(-dist*5.2)*0.34+exp(-dist*18.0)*0.52;',
+        ' vec3 rayTint=mix(uColor,vec3(1.0,0.58,0.28),uGolden*uIsSun*0.65);',
+        ' vec3 outCol=rayTint*(rays*falloff+halo)*uIntensity;',
+        ' if(uIsSun>0.5){',
+        '   vec2 toCenter=vec2(0.5)-uLightUV;',
+        '   float flareStr=clamp(uIntensity*(1.15+uGolden*0.55),0.0,0.55);',
+        '   for(int i=1;i<=4;i++){',
+        '     float fi=float(i);',
+        '     vec2 gp=uLightUV+toCenter*(fi*0.42);',
+        '     float gd=length((vUv-gp)*vec2(uAspect,1.0));',
+        '     float ring=smoothstep(0.055,0.0,abs(gd-(0.035+fi*0.018)));',
+        '     vec3 gc=i==1?vec3(0.35,0.65,1.0):(i==2?vec3(1.0,0.55,0.25):(i==3?vec3(0.4,1.0,0.75):vec3(0.75,0.45,1.0)));',
+        '     outCol+=gc*ring*flareStr*0.18;',
+        '   }',
+        ' }',
+        ' float lum=max(outCol.r,max(outCol.g,outCol.b));',
+        ' if(lum<0.002)discard;',
+        ' gl_FragColor=vec4(min(outCol,vec3(0.72)),1.0);',
         '}'
       ].join('\n'),
       transparent:true,depthTest:false,depthWrite:false,blending:THREE.AdditiveBlending
@@ -187,10 +202,12 @@ function updateVolumetricMist(dt,t){
         cmu.uLightUV.value.set(_rayProj.x*0.5+0.5,_rayProj.y*0.5+0.5);
         cmu.uAspect.value=innerWidth/Math.max(1,innerHeight);
         cmu.uColor.value.copy(isSunRay?sun.color:_rayMoonCol);
+        cmu.uGolden.value=goldenFactor;
+        cmu.uIsSun.value=isSunRay?1.0:0.0;
         cmu.uTime.value=t;
         var occ=(typeof sunOcclusion==='function'&&isSunRay)?(1-sunOcclusion()*0.38):1;
-        var cAmt=sstep(0.06,0.68,facingL)*(isSunRay?(0.18+dawnDusk*0.24):0.20)*occ;
-        cmu.uIntensity.value=Math.min(0.36,cAmt*(wAct==='fog'?1.25:1.0));
+        var cAmt=sstep(0.06,0.68,facingL)*(isSunRay?(0.20+dawnDusk*0.26):0.20)*occ;
+        cmu.uIntensity.value=Math.min(0.40,cAmt*(wAct==='fog'?1.25:1.0));
       }
     }
   }
@@ -257,6 +274,7 @@ try{
           /* teal-orange split tone, strongest at golden hour:
              teal shadows, warm highlights, lifted blacks */
           'float gAmt=0.5*uGolden;' /* teal shadows only at golden hour, never a daytime blue tint on land */+
+          'c.rgb*=mix(vec3(0.95,1.02,1.06),vec3(1.05,1.0,0.94),smoothstep(0.04,0.85,l));'+
           'c.rgb+=vec3(0.045,0.016,-0.03)*smoothstep(0.4,1.3,l)*gAmt;'+
           'c.rgb+=vec3(0.008,0.002,-0.006)*(1.0-smoothstep(0.0,0.38,l))*gAmt;'+
           'c.rgb=c.rgb*0.995+vec3(0.003,0.002,0.001);'+

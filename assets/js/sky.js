@@ -125,7 +125,7 @@ function updateSun(){
     MAT.lampGlass.emissiveIntensity=0.25+3.6*lampOn;
   }
   if('environmentIntensity' in scene)
-    scene.environmentIntensity=lerp(0.38,0.72,dayFactor);
+    scene.environmentIntensity=lerp(0.38,0.84,dayFactor)+goldenFactor*0.22;
   /* reflective water shader follows sun/moon, sky & moody horizon mist */
   if(typeof waterUniforms!=='undefined'){
     waterUniforms.uSunDir.value.copy(isDay?sunDir:moonDir);
