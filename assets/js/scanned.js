@@ -559,38 +559,46 @@
   };
 
   /* Real Poly Haven CC0 photo-scanned 2K PBR maps (assets/textures/pbr/*).
-     Loaded asynchronously via GPU image decode (zero startup CPU loop lag)
-     and swapped directly into existing texture objects so compiled terrain
-     and prop shaders upgrade live with zero recompile hitch. */
+     Staggered sequentially (one every 220ms) so mobile WebView never stalls
+     decoding/uploading 60MB of 2K JPEGs on the same boot frame. */
   if (typeof THREE !== 'undefined' && THREE.TextureLoader && !SOFTWARE_GL) {
     var phLoader = new THREE.TextureLoader();
     var phV = (typeof window !== 'undefined' && window.AETHERIA_ASSET_V) || '';
-    function swapPhoto(targetTex, url, srgb) {
-      if (!targetTex) return;
-      phLoader.load(url + phV, function (loaded) {
-        if (!loaded || !loaded.image) return;
-        targetTex.image = loaded.image;
-        if (srgb) targetTex.colorSpace = THREE.SRGBColorSpace;
-        targetTex.wrapS = targetTex.wrapT = THREE.RepeatWrapping;
-        targetTex.anisotropy = MAX_ANISO;
-        targetTex.needsUpdate = true;
+    var phQueue = [
+      [typeof texMeadow !== 'undefined' ? texMeadow : null, 'assets/textures/pbr/grass_albedo.jpg', true],
+      [bark.map, 'assets/textures/pbr/bark_albedo.jpg', true],
+      [bark.normalMap, 'assets/textures/pbr/bark_normal.jpg', false],
+      [forest.map, 'assets/textures/pbr/forest_albedo.jpg', true],
+      [gravel.map, 'assets/textures/pbr/dirt_albedo.jpg', true],
+      [cliff.map, 'assets/textures/pbr/cliff_albedo.jpg', true],
+      [rock.map, 'assets/textures/pbr/cliff_albedo.jpg', true],
+      [sand.map, 'assets/textures/pbr/sand_albedo.jpg', true],
+      [MAT.stone && MAT.stone.map, 'assets/textures/pbr/cobble_albedo.jpg', true],
+      [gravel.normalMap, 'assets/textures/pbr/dirt_normal.jpg', false],
+      [cliff.normalMap, 'assets/textures/pbr/cliff_normal.jpg', false],
+      [rock.normalMap, 'assets/textures/pbr/cliff_normal.jpg', false],
+      [forest.normalMap, 'assets/textures/pbr/forest_normal.jpg', false],
+      [sand.normalMap, 'assets/textures/pbr/sand_normal.jpg', false],
+      [MAT.stone && MAT.stone.normalMap, 'assets/textures/pbr/cobble_normal.jpg', false]
+    ];
+    function runPhQueue(qi) {
+      if (qi >= phQueue.length) return;
+      var item = phQueue[qi];
+      if (!item[0]) { runPhQueue(qi + 1); return; }
+      phLoader.load(item[1] + phV, function (loaded) {
+        if (loaded && loaded.image) {
+          item[0].image = loaded.image;
+          if (item[2]) item[0].colorSpace = THREE.SRGBColorSpace;
+          item[0].wrapS = item[0].wrapT = THREE.RepeatWrapping;
+          item[0].anisotropy = MAX_ANISO;
+          item[0].needsUpdate = true;
+        }
+        setTimeout(function () { runPhQueue(qi + 1); }, IS_DESKTOP ? 90 : 220);
+      }, undefined, function () {
+        setTimeout(function () { runPhQueue(qi + 1); }, 80);
       });
     }
-    swapPhoto(typeof texMeadow !== 'undefined' ? texMeadow : null, 'assets/textures/pbr/grass_albedo.jpg', true);
-    swapPhoto(gravel.map, 'assets/textures/pbr/dirt_albedo.jpg', true);
-    swapPhoto(gravel.normalMap, 'assets/textures/pbr/dirt_normal.jpg', false);
-    swapPhoto(cliff.map, 'assets/textures/pbr/cliff_albedo.jpg', true);
-    swapPhoto(cliff.normalMap, 'assets/textures/pbr/cliff_normal.jpg', false);
-    swapPhoto(rock.map, 'assets/textures/pbr/cliff_albedo.jpg', true);
-    swapPhoto(rock.normalMap, 'assets/textures/pbr/cliff_normal.jpg', false);
-    swapPhoto(bark.map, 'assets/textures/pbr/bark_albedo.jpg', true);
-    swapPhoto(bark.normalMap, 'assets/textures/pbr/bark_normal.jpg', false);
-    swapPhoto(forest.map, 'assets/textures/pbr/forest_albedo.jpg', true);
-    swapPhoto(forest.normalMap, 'assets/textures/pbr/forest_normal.jpg', false);
-    swapPhoto(sand.map, 'assets/textures/pbr/sand_albedo.jpg', true);
-    swapPhoto(sand.normalMap, 'assets/textures/pbr/sand_normal.jpg', false);
-    if (MAT.stone && MAT.stone.map) swapPhoto(MAT.stone.map, 'assets/textures/pbr/cobble_albedo.jpg', true);
-    if (MAT.stone && MAT.stone.normalMap) swapPhoto(MAT.stone.normalMap, 'assets/textures/pbr/cobble_normal.jpg', false);
+    setTimeout(function () { runPhQueue(0); }, IS_DESKTOP ? 120 : 320);
     window.__photoPBRActive = true;
     window.__scanStats.polyHavenCC0 = true;
     window.__scanStats.polyHavenRes = '2K';

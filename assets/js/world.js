@@ -108,9 +108,10 @@ var __worldLOD={last:0,builds:0};
   }
 
   var splat=buildSplatTextures();
-  /* Enable packed terrain PBR normal/AO/roughness detail atlas on all real GPUs
-     including Android APK (14 samplers total, within 16-unit mobile limit). */
-  var scan=!SOFTWARE_GL?(window.SCAN_PBR||null):null;
+  /* Desktop uses the 7 extra textureGrad detail-atlas lookups; mobile/APK
+     skips them to avoid 14 fetches per ground pixel while keeping all real
+     2K Poly Haven albedo maps crisp and smooth at 60 FPS. */
+  var scan=IS_DESKTOP?(window.SCAN_PBR||null):null;
   var mat=std({map:texMeadow||groundDetail,vertexColors:true,roughness:1,metalness:0});
   mat.envMapIntensity=0.02; /* matte earth: no sky reflection on dry land */
   if(scan){
@@ -493,7 +494,7 @@ var waterMat=new THREE.ShaderMaterial({
     '  (hC-hZ)/e*rip-ripGrad.y*2.4));',
     ' vec3 viewDir=normalize(cameraPosition-vWorld);',
     ' float fres=0.02+0.98*pow(1.0-max(dot(viewDir,n),0.0),5.0);',
-    ' float reflAmt=clamp(0.30+0.72*fres,0.0,0.94)*(0.35+0.65*uDay);',
+    ' float reflAmt=clamp(0.42+0.56*fres,0.0,0.94)*(0.45+0.55*uDay);',
     /* planar scene reflection, ripple-distorted */
     ' vec2 ruv=vProj.xy/max(vProj.w,0.0001);',
     ' ruv+=n.xz*(0.055+uDisturb*0.08);',
@@ -595,16 +596,33 @@ window.__waterUniforms=waterUniforms;
   scene.add(skirt);
 })();
 
-/* clouds */
+/* volumetric sky clouds (dark slate underside + sunlit pearl crown, reflected in water) */
 var clouds=[];
 (function makeClouds(){
-  var cloudN=SOFTWARE_GL?10:(IS_DESKTOP?24:16); /* each sprite is a draw call */
+  var cloudTex=canvasTex(256,128,function(g,w,h){
+    g.clearRect(0,0,w,h);
+    var puffs=[[0.22,0.58,0.22,0.34],[0.36,0.44,0.26,0.42],[0.52,0.36,0.30,0.46],[0.68,0.46,0.26,0.40],[0.80,0.60,0.20,0.32],[0.48,0.62,0.38,0.28]];
+    for(var i=0;i<puffs.length;i++){
+      var pf=puffs[i],cx=pf[0]*w,cy=pf[1]*h,rx=pf[2]*w,ry=pf[3]*h;
+      var gr=g.createRadialGradient(cx,cy-ry*0.32,ry*0.08,cx,cy,Math.max(rx,ry));
+      gr.addColorStop(0,'rgba(248,246,240,0.92)');
+      gr.addColorStop(0.52,'rgba(196,202,204,0.68)');
+      gr.addColorStop(0.84,'rgba(118,128,136,0.32)');
+      gr.addColorStop(1,'rgba(110,120,128,0)');
+      g.fillStyle=gr;
+      g.save();g.translate(cx,cy);g.scale(1,ry/rx);
+      g.beginPath();g.arc(0,0,rx,0,Math.PI*2);g.fill();g.restore();
+    }
+  });
+  cloudTex.wrapS=cloudTex.wrapT=THREE.ClampToEdgeWrapping;
+  var cloudN=SOFTWARE_GL?10:(IS_DESKTOP?28:18); /* each sprite is a draw call */
   for(var i=0;i<cloudN;i++){
-    var s=new THREE.Sprite(new THREE.SpriteMaterial({map:texPuff,transparent:true,opacity:rr(0.12,0.3),color:new THREE.Color().setHSL(rr(0.08,0.13),rr(0.03,0.08),rr(0.86,0.95)),depthWrite:false,fog:false}));
-    var a=rr(0,6.28),rad=rr(200,1250);
-    s.position.set(Math.cos(a)*rad,rr(150,275),Math.sin(a)*rad);
-    var w=rr(170,380);s.scale.set(w,w*0.34,1);
-    s.userData.v=rr(0.7,1.8);
+    var s=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTex,transparent:true,opacity:rr(0.42,0.72),color:0xc8ccca,depthWrite:false,fog:false}));
+    var a=(i/cloudN)*6.283+rr(-0.22,0.22),rad=rr(260,1150);
+    s.position.set(Math.cos(a)*rad,rr(135,260),Math.sin(a)*rad);
+    var w=rr(260,520);s.scale.set(w,w*0.36,1);
+    s.userData.v=rr(0.5,1.4);
+    s.userData.baseOp=s.material.opacity;
     clouds.push(s);scene.add(s);
   }
 })();

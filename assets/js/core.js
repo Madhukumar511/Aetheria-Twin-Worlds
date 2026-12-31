@@ -215,7 +215,7 @@ try{
   window.__hdriRT=pmrem.fromEquirectangular(hdriTex);
   scene.environment=window.__hdriRT.texture;
   window.__hdriEnvTex=scene.environment;
-  if('environmentIntensity' in scene)scene.environmentIntensity=0.35;
+  if('environmentIntensity' in scene)scene.environmentIntensity=0.68;
   hdriTex.dispose();
 }catch(e){}
 
@@ -223,23 +223,23 @@ try{
 var sky=null;
 if(THREE.Sky&&!SOFTWARE_GL){
   sky=new THREE.Sky();sky.scale.setScalar(3400);
-  sky.material.uniforms.turbidity.value=3.8;
-  sky.material.uniforms.rayleigh.value=2.25;
-  sky.material.uniforms.mieCoefficient.value=0.0082;
-  sky.material.uniforms.mieDirectionalG.value=0.88;
+  sky.material.uniforms.turbidity.value=2.4;
+  sky.material.uniforms.rayleigh.value=1.55;
+  sky.material.uniforms.mieCoefficient.value=0.0028;
+  sky.material.uniforms.mieDirectionalG.value=0.80;
   scene.add(sky);
 }
-var sun=new THREE.DirectionalLight(0xffcb78,3.6);
+var sun=new THREE.DirectionalLight(0xf6cf92,2.85);
 sun.castShadow=true;
-var __shadowSize=SOFTWARE_GL?512:2048;
+var __shadowSize=SOFTWARE_GL?512:(IS_DESKTOP?2048:1536);
 sun.shadow.mapSize.set(__shadowSize,__shadowSize);
-sun.shadow.camera.left=-38;sun.shadow.camera.right=38;
-sun.shadow.camera.top=38;sun.shadow.camera.bottom=-38;
+sun.shadow.camera.left=-36;sun.shadow.camera.right=36;
+sun.shadow.camera.top=36;sun.shadow.camera.bottom=-36;
 sun.shadow.camera.near=10;sun.shadow.camera.far=320;
-sun.shadow.bias=-0.00038;sun.shadow.normalBias=0.032;sun.shadow.radius=IS_DESKTOP?2.4:1.9;
+sun.shadow.bias=-0.00042;sun.shadow.normalBias=0.032;sun.shadow.radius=IS_DESKTOP?2.4:1.9;
 scene.add(sun);scene.add(sun.target);
-var hemi=new THREE.HemisphereLight(0xd4b68c,0x42301a,0.42);scene.add(hemi);
-var amb=new THREE.AmbientLight(0xffd496,0.025);scene.add(amb);
+var hemi=new THREE.HemisphereLight(0xbcc9d6,0x4c402c,0.62);scene.add(hemi);
+var amb=new THREE.AmbientLight(0xd8cbb4,0.06);scene.add(amb);
 
 /* stars + moon */
 var starGeo=new THREE.BufferGeometry();var sp=[];

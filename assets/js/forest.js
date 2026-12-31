@@ -290,16 +290,19 @@
               ' diffuseColor.rgb*=uMoodTint;\n' +
               ' vec3 fViewD=normalize(vFWorldPos-cameraPosition);\n' +
               ' vec3 fSunN=normalize(uSunDir);\n' +
-              ' float fLow=(1.0-smoothstep(0.06,0.58,fSunN.y))*smoothstep(-0.08,0.08,fSunN.y);\n' +
-              ' float fBack=pow(clamp(dot(fViewD,fSunN),0.0,1.0),3.2);\n' +
-              ' vec3 fRimCol=mix(vec3(0.48,0.62,0.22),vec3(1.12,0.78,0.28),fLow);\n' +
-              ' diffuseColor.rgb+=diffuseColor.rgb*fRimCol*fBack*(1.05+0.85*fLow);\n' +
-              ' diffuseColor.rgb+=fRimCol*fBack*fLow*0.18;\n');
+              ' float fIsDay=smoothstep(-0.08,0.08,fSunN.y);\n' +
+              ' float fLow=(1.0-smoothstep(0.06,0.58,fSunN.y))*fIsDay;\n' +
+              ' float fBack=pow(clamp(dot(fViewD,fSunN),0.0,1.0),2.6);\n' +
+              ' vec3 fRimCol=mix(vec3(0.55,0.68,0.92),mix(vec3(0.62,0.72,0.42),vec3(1.12,0.88,0.54),fLow),fIsDay);\n' +
+              ' float fSide=clamp(1.0-abs(dot(fViewD,vec3(0.0,1.0,0.0))),0.0,1.0);\n' +
+              ' diffuseColor.rgb+=vec3(0.10,0.12,0.14)*mix(0.65,1.0,fIsDay);\n' +
+              ' diffuseColor.rgb+=diffuseColor.rgb*fRimCol*(fBack*(0.9+0.7*fLow)+fSide*0.26);\n' +
+              ' diffuseColor.rgb+=fRimCol*(fBack*0.18+fSide*0.045);\n');
       }
     };
     var prevKey = mat.customProgramCacheKey;
     mat.customProgramCacheKey = function () {
-      return 'forestNear3' + (isDepth ? 'Depth' : '') +
+      return 'forestNear4' + (isDepth ? 'Depth' : '') +
         (prevKey ? prevKey.call(mat) : '');
     };
     mat.needsUpdate = true;
@@ -775,16 +778,20 @@
         ' vec3 fWorldN=normalize(vRight*fN.x+vec3(0.0,1.0,0.0)*fN.y' +
         '+vFacing*max(fN.z,0.0));\n' +
         ' vec3 fSunN=normalize(uSunDir);\n' +
-        ' float fLow=(1.0-smoothstep(0.06,0.58,fSunN.y))*smoothstep(-0.08,0.08,fSunN.y);\n' +
-        ' float fSun=mix(0.42,0.58,1.0-fLow)+mix(0.76,0.62,1.0-fLow)*max(dot(fWorldN,fSunN),0.0);\n' +
-        ' float fBack=pow(clamp(dot(normalize(vImpWorldPos-cameraPosition),fSunN),0.0,1.0),3.0);\n' +
-        ' vec3 fRimCol=mix(vec3(0.36,0.46,0.16),vec3(1.08,0.74,0.26),fLow);\n' +
+        ' float fIsDay=smoothstep(-0.08,0.08,fSunN.y);\n' +
+        ' float fLow=(1.0-smoothstep(0.06,0.58,fSunN.y))*fIsDay;\n' +
+        ' float fSun=mix(0.46,0.68,fIsDay)+mix(0.68,0.56,1.0-fLow)*max(dot(fWorldN,fSunN),0.0);\n' +
+        ' vec3 fVDir=normalize(vImpWorldPos-cameraPosition);\n' +
+        ' float fBack=pow(clamp(dot(fVDir,fSunN),0.0,1.0),2.6);\n' +
+        ' float fSide=clamp(1.0-abs(dot(fVDir,vec3(0.0,1.0,0.0))),0.0,1.0);\n' +
+        ' vec3 fRimCol=mix(vec3(0.55,0.68,0.92),mix(vec3(0.56,0.64,0.38),vec3(1.08,0.84,0.50),fLow),fIsDay);\n' +
         ' diffuseColor*=fTex;\n' +
         ' diffuseColor.rgb*=fSun*uMoodTint;\n' +
-        ' diffuseColor.rgb+=diffuseColor.rgb*fRimCol*fBack*(0.68+0.72*fLow);\n' +
-        ' diffuseColor.rgb+=fRimCol*fBack*fLow*0.14;\n');
+        ' diffuseColor.rgb+=vec3(0.08,0.10,0.12)*mix(0.65,1.0,fIsDay);\n' +
+        ' diffuseColor.rgb+=diffuseColor.rgb*fRimCol*(fBack*(0.65+0.65*fLow)+fSide*0.24);\n' +
+        ' diffuseColor.rgb+=fRimCol*(fBack*0.14+fSide*0.04);\n');
   };
-  impMat.customProgramCacheKey = function () { return 'forestImpostor3'; };
+  impMat.customProgramCacheKey = function () { return 'forestImpostor4'; };
 
   /* impostors + far points split into 4 quadrants for frustum
      culling; shader band tests do the rest */
@@ -1259,6 +1266,7 @@
   var _shaftQ = new THREE.Quaternion();
   var _shaftUp = new THREE.Vector3(0, 1, 0);
   var _shaftDir = new THREE.Vector3();
+  var _camFwdS = new THREE.Vector3();
 
   /* ---------- live forest mood presets (GroveScape-inspired) ---------- */
   var FOREST_PRESETS = {
@@ -1415,32 +1423,43 @@
       }
     }
 
-    /* update sun-angle light shafts in nearby groves (throttled to ~11 Hz) */
+    /* update sun/moon-angle light shafts in nearby groves (throttled to ~11 Hz) */
     if (shaftMesh && typeof sunDir !== 'undefined') {
-      var lowSun = clamp(1 - Math.abs(sunDir.y - 0.22) / 0.68, 0.34, 1);
-      var shaftOp = dayK * lowSun * 0.42 * U.uShaftBoost.value;
+      var isSunS = sunDir.y > 0.04;
+      var rayLD = isSunS ? sunDir : (typeof moonDir !== 'undefined' ? moonDir : sunDir);
+      var lowSun = clamp(1 - Math.abs(rayLD.y - 0.24) / 0.72, 0.42, 1);
+      var shaftOp = (isSunS ? Math.max(0.45, dayK) * lowSun * 0.54 : 0.42 * lowSun) * U.uShaftBoost.value;
       shaftMat.opacity = shaftOp;
-      if (typeof sun !== 'undefined') shaftMat.color.copy(sun.color);
-      shaftMesh.visible = shaftOp > 0.015 && sunDir.y > 0.04;
+      if (isSunS && typeof sun !== 'undefined') shaftMat.color.copy(sun.color);
+      else shaftMat.color.setHex(0x9bc4ff);
+      shaftMesh.visible = shaftOp > 0.015 && rayLD.y > 0.04;
       if (shaftMesh.visible && nowMs - lastShaftUpdate >= 90) {
         lastShaftUpdate = nowMs;
-        _shaftDir.copy(sunDir).normalize();
+        _shaftDir.copy(rayLD).normalize();
         _shaftQ.setFromUnitVectors(_shaftUp, _shaftDir);
         var cxS = camera.position.x, czS = camera.position.z;
-        /* pick nearest shaft anchors smoothly (only 64 checked) */
+        camera.getWorldDirection(_camFwdS);
+        var fxl = _camFwdS.x, fzl = _camFwdS.z, fl = Math.hypot(fxl, fzl) || 1;
+        fxl /= fl; fzl /= fl;
+        /* Pick nearest shaft anchors inside camera view cone first */
         var picked = 0;
-        for (var si = 0; si < shaftAnchors.length && picked < shaftPoolN; si++) {
-          var sa = shaftAnchors[si];
-          var sd = Math.hypot(sa.x - cxS, sa.z - czS);
-          if (sd > 140) continue;
-          var shimmer = 0.82 + 0.18 * Math.sin(tSec * 0.85 + si * 1.9);
-          var driftX = Math.sin(tSec * 0.65 + si * 1.3) * 0.9;
-          var driftZ = Math.cos(tSec * 0.55 + si * 2.1) * 0.7;
-          dummy.position.set(sa.x + driftX, sa.y, sa.z + driftZ);
-          dummy.quaternion.copy(_shaftQ);
-          dummy.scale.set(3.6 * shimmer, Math.max(14, sa.h * 1.65), 1);
-          dummy.updateMatrix();
-          shaftMesh.setMatrixAt(picked++, dummy.matrix);
+        for (var pass = 0; pass < 2 && picked < shaftPoolN; pass++) {
+          for (var si = 0; si < shaftAnchors.length && picked < shaftPoolN; si++) {
+            var sa = shaftAnchors[si];
+            var sdx = sa.x - cxS, sdz = sa.z - czS;
+            var sd = Math.hypot(sdx, sdz);
+            if (sd > 140 || sd < 2) continue;
+            var inFront = (sdx * fxl + sdz * fzl) / sd > -0.05;
+            if ((pass === 0) !== inFront) continue;
+            var shimmer = 0.82 + 0.18 * Math.sin(tSec * 0.85 + si * 1.9);
+            var driftX = Math.sin(tSec * 0.65 + si * 1.3) * 0.9;
+            var driftZ = Math.cos(tSec * 0.55 + si * 2.1) * 0.7;
+            dummy.position.set(sa.x + driftX, sa.y, sa.z + driftZ);
+            dummy.quaternion.copy(_shaftQ);
+            dummy.scale.set(4.0 * shimmer, Math.max(16, sa.h * 1.75), 1);
+            dummy.updateMatrix();
+            shaftMesh.setMatrixAt(picked++, dummy.matrix);
+          }
         }
         for (var rem = picked; rem < shaftPoolN; rem++) {
           dummy.scale.set(0, 0, 0); dummy.updateMatrix();
@@ -1453,47 +1472,54 @@
     if (nowMs - lastTileUpdate < 110) return;
     lastTileUpdate = nowMs;
     var cx = camera.position.x, cz = camera.position.z;
+    camera.getWorldDirection(_camFwdS);
+    var cfx = _camFwdS.x, cfz = _camFwdS.z, cfl = Math.hypot(cfx, cfz) || 1;
+    cfx /= cfl; cfz /= cfl;
     var isStarted = typeof started !== 'undefined' && started;
-    var canopyRange = isStarted ? 420 * gov : 0;
-    var floorRange = isStarted ? FLOOR_RANGE * gov : Math.min(85, FLOOR_RANGE);
+    var canopyRange = isStarted ? (IS_DESKTOP ? 420 : 280) * gov : 0;
+    var floorRange = isStarted ? (IS_DESKTOP ? FLOOR_RANGE : Math.min(FLOOR_RANGE, 110)) * gov : Math.min(85, FLOOR_RANGE);
     farMeshes.forEach(function (m) { m.visible = isStarted && IS_DESKTOP; });
-    /* Staggered GPU buffer reveal budget (Genshin-style): hide far tiles
-       immediately, but reveal nearest newly-in-range tiles a few per tick
-       so approaching dense woods never spikes a single frame. */
-    var maxReveal = (isStarted && !IS_DESKTOP) ? 2 : (isStarted ? 4 : 99);
+    /* View-cone priority streaming: only what you see loads first & quickly! */
+    var maxReveal = (isStarted && !IS_DESKTOP) ? 3 : (isStarted ? 5 : 99);
     var toShow = [];
-    var nearVis = 0, canopyVis = 0, floorVis = 0, i, m, t, d;
+    var nearVis = 0, canopyVis = 0, floorVis = 0, i, m, t, d, tx, tz, tdist, tdot, prio;
     for (i = 0; i < nearTiles.length; i++) {
       m = nearTiles[i]; t = m.userData.forestTile;
-      d = Math.hypot(cx - t.x, cz - t.z) - TILE * 0.71;
-      if (d < NEAR_OUT + 10) {
+      tx = t.x - cx; tz = t.z - cz; tdist = Math.hypot(tx, tz) || 1;
+      tdot = (tx * cfx + tz * cfz) / tdist;
+      d = tdist - TILE * 0.71;
+      if (d < NEAR_OUT + 10 && (IS_DESKTOP || d < 32 || tdot > -0.25)) {
         if (m.visible) nearVis++;
-        else toShow.push({ m: m, d: d, kind: 'near' });
+        else toShow.push({ m: m, prio: d - (tdot > 0.15 ? 200 : 0), kind: 'near' });
       } else {
         m.visible = false;
       }
     }
     for (i = 0; i < canopyTiles.length; i++) {
       m = canopyTiles[i]; t = m.userData.forestTile;
-      d = Math.hypot(cx - t.x, cz - t.z) - (t.tile || TILE) * 0.71;
-      if (d < canopyRange) {
+      tx = t.x - cx; tz = t.z - cz; tdist = Math.hypot(tx, tz) || 1;
+      tdot = (tx * cfx + tz * cfz) / tdist;
+      d = tdist - (t.tile || TILE) * 0.71;
+      if (d < canopyRange && (IS_DESKTOP || d < 40 || tdot > -0.25)) {
         if (m.visible) canopyVis++;
-        else toShow.push({ m: m, d: d, kind: 'canopy' });
+        else toShow.push({ m: m, prio: d - (tdot > 0.15 ? 160 : 0), kind: 'canopy' });
       } else {
         m.visible = false;
       }
     }
     for (i = 0; i < floorTiles.length; i++) {
       m = floorTiles[i]; t = m.userData.forestTile;
-      d = Math.hypot(cx - t.x, cz - t.z) - (t.tile || FLOOR_TILE) * 0.71;
-      if (d < floorRange) {
+      tx = t.x - cx; tz = t.z - cz; tdist = Math.hypot(tx, tz) || 1;
+      tdot = (tx * cfx + tz * cfz) / tdist;
+      d = tdist - (t.tile || FLOOR_TILE) * 0.71;
+      if (d < floorRange && (IS_DESKTOP || d < 28 || tdot > -0.2)) {
         if (m.visible) floorVis++;
-        else toShow.push({ m: m, d: d, kind: 'floor' });
+        else toShow.push({ m: m, prio: d - (tdot > 0.15 ? 140 : 0), kind: 'floor' });
       } else {
         m.visible = false;
       }
     }
-    if (toShow.length > 1) toShow.sort(function (a, b) { return a.d - b.d; });
+    if (toShow.length > 1) toShow.sort(function (a, b) { return a.prio - b.prio; });
     for (i = 0; i < toShow.length && i < maxReveal; i++) {
       toShow[i].m.visible = true;
       if (toShow[i].kind === 'near') nearVis++;

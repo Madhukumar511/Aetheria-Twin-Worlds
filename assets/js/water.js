@@ -121,7 +121,7 @@ function updateWaterFX(dt){
    shadow map not re-rendered (autoUpdate is off). */
 var waterRefl=(function(){
   if(SOFTWARE_GL)return null;
-  var size=IS_DESKTOP?512:256;
+  var size=IS_DESKTOP?512:320;
   var rt=new THREE.WebGLRenderTarget(size,size,
     {type:IS_DESKTOP?THREE.HalfFloatType:THREE.UnsignedByteType,samples:0});
   rt.texture.minFilter=THREE.LinearFilter;
@@ -137,21 +137,18 @@ var waterRefl=(function(){
 })();
 function updateWaterReflection(){
   if(!waterRefl||typeof waterUniforms==='undefined')return;
-  /* frame-time governor: if the device cannot afford a second
-     scene render, drop to sky-gradient reflection permanently
-     instead of dragging the whole game down with it */
+  /* Adaptive frame throttling: slow frames widen the refresh interval
+     temporarily instead of killing mirror water reflections permanently. */
   var nowMs=performance.now();
   if(waterRefl.lastMs){
     var frameMs=nowMs-waterRefl.lastMs;
-    if(frameMs>(IS_DESKTOP?52:46)&&frameMs<30000)waterRefl.slow=(waterRefl.slow||0)+1;
-    else waterRefl.slow=Math.max(0,(waterRefl.slow||0)-1);
-    if(waterRefl.slow>18)waterRefl.off=true;
+    if(frameMs>(IS_DESKTOP?52:48)&&frameMs<30000)waterRefl.slow=Math.min(24,(waterRefl.slow||0)+1);
+    else waterRefl.slow=Math.max(0,(waterRefl.slow||0)-2);
   }
   waterRefl.lastMs=nowMs;
-  if(waterRefl.off){waterUniforms.uReflectOn.value=0;return;}
-  /* only pay for the pass when water is actually near the player */
-  var lakeLim=IS_DESKTOP?115:72;
-  var rivLim=IS_DESKTOP?46:34;
+  /* Reflect whenever near the river or lake (including shore overlooks) */
+  var lakeLim=IS_DESKTOP?125:115;
+  var rivLim=IS_DESKTOP?58:52;
   var nearWater=(typeof lakeDist==='function'&&lakeDist(P.pos.x,P.pos.z)<lakeLim)||
     Math.abs(P.pos.x-riverX(P.pos.z))<rivLim;
   var on=(typeof gameMode==='undefined'||gameMode==='open')&&
@@ -159,7 +156,8 @@ function updateWaterReflection(){
     camera.position.y>-0.05&&nearWater;
   if(!on){waterUniforms.uReflectOn.value=0;return;}
   waterRefl.frame++;
-  var every=IS_DESKTOP?(waterFX.reflEvery||2):8;
+  var baseEvery=IS_DESKTOP?(waterFX.reflEvery||2):5;
+  var every=waterRefl.slow>12?baseEvery+6:(waterRefl.slow>5?baseEvery+3:baseEvery);
   if(waterRefl.frame%every!==0)return;
   var R=waterRefl,vc=R.vcam;
   camera.updateMatrixWorld();
@@ -199,16 +197,22 @@ function updateWaterReflection(){
   pm.elements[6]=R.clip.y;
   pm.elements[10]=R.clip.z+1;
   pm.elements[14]=R.clip.w;
-  /* render mirrored scene (water hidden, state restored) */
+  /* render mirrored scene (water + dense grass hidden for 3x faster mirror pass!) */
   var prevRT=renderer.getRenderTarget();
   var prevShadow=renderer.shadowMap.needsUpdate;
+  var prevGrassA=window.__grassA?window.__grassA.visible:false;
+  var prevCarpet=window.__grassCarpet?window.__grassCarpet.visible:false;
   water.visible=false;
+  if(window.__grassA)window.__grassA.visible=false;
+  if(window.__grassCarpet)window.__grassCarpet.visible=false;
   renderer.shadowMap.needsUpdate=false; /* reuse this frame's shadow map */
   renderer.setRenderTarget(R.rt);
   renderer.render(scene,vc);
   renderer.setRenderTarget(prevRT);
   renderer.shadowMap.needsUpdate=prevShadow;
   water.visible=true;
+  if(window.__grassA)window.__grassA.visible=prevGrassA;
+  if(window.__grassCarpet)window.__grassCarpet.visible=prevCarpet;
   waterUniforms.uReflectTex.value=R.rt.texture;
   waterUniforms.uReflectOn.value=1;
 }

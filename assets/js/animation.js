@@ -1022,7 +1022,7 @@ function frame(ts){
      shadows at 20-30 Hz. Chunk culling + cast-distance streaming
      (updateStreaming) keep the per-frame shadow pass small. */
   if(!SOFTWARE_GL){
-    renderer.shadowMap.needsUpdate=started||frameCount%20===0;
+    renderer.shadowMap.needsUpdate=started?(IS_DESKTOP||frameCount%2===0):(frameCount%20===0);
   }
   else if(frameCount%14===0)renderer.shadowMap.needsUpdate=true;
   if(!started||frameCount%10===0)updateStreaming(); /* title: cull every frame until Play */
@@ -1921,6 +1921,10 @@ function updateStreaming(){
       .forEach(registerStreamable);
   }
   var cx=camera.position.x,cz=camera.position.z;
+  var _stFwd=updateStreaming._fwd||(updateStreaming._fwd=new THREE.Vector3());
+  camera.getWorldDirection(_stFwd);
+  var _sfx=_stFwd.x,_sfz=_stFwd.z,_sfl=Math.hypot(_sfx,_sfz)||1;
+  _sfx/=_sfl;_sfz/=_sfl;
   /* Budget shadow-caster toggles per tick so entering a dense town or
      forest never causes a single-frame freeze spike */
   var castBudget=started?4:16;
@@ -1928,17 +1932,14 @@ function updateStreaming(){
     var child=__streamables[i];
     var c=child.userData.streamCenter;
     if(child.userData.streamLive){c.x=child.position.x;c.z=child.position.z;}
-    var d=Math.hypot(cx-c.x,cz-c.z);
+    var dxS=c.x-cx,dzS=c.z-cz,d=Math.hypot(dxS,dzS);
+    var dotS=d>1?(dxS*_sfx+dzS*_sfz)/d:1;
     var limit=(child.userData.streamDist||300)*__drawScale;
     if(SOFTWARE_GL)limit=Math.min(limit,150);
-    /* title screen: backdrop is the spawn clearing only — far
-       districts/props stay hidden pre-Play (they were most of
-       the 1341 pre-Play draws) and stream in at Play */
     if(!started)limit=Math.min(limit,IS_DESKTOP?72:64);
-    /* hysteresis: show/hide thresholds differ by 14 m so a group
-       on the boundary cannot flicker in/out every check */
     var edge=limit+Math.min(child.userData.streamRadius,30);
-    child.visible=child.visible?d<edge+14:d<edge;
+    var inCone=IS_DESKTOP||d-child.userData.streamRadius<52||dotS>-0.22;
+    child.visible=inCone&&(child.visible?d<edge+14:d<edge);
     /* shadow pass budget: casters only within 55*__drawScale m of camera */
     var casters=child.userData.casters;
     if(casters&&casters.length){
@@ -1965,19 +1966,19 @@ function updateStreaming(){
     var svis=sp.o.visible?sd<sLim+10:sd<sLim;
     if(sp.o.visible!==svis)sp.o.visible=svis;
   }
-  /* instanced chunks: distance LOD (grass/ferns/flowers/leaf
-     cards vanish past the range where they read as anything)
-     and cast-shadow distance (far forest still renders, but
-     stops paying the shadow pass) */
+  /* instanced chunks: distance + view-cone culling & cast-shadow distance */
   if(typeof __instChunks!=='undefined'){
     var px=P.pos.x,pz=P.pos.z;
     for(var j=0;j<__instChunks.length;j++){
       var m=__instChunks[j],ch=m.userData.chunk;
       if(!ch)continue;
       if(ch.maxDist){
-        var dc=Math.hypot(cx-ch.x,cz-ch.z)-ch.r*0.35;
+        var dcx=ch.x-cx,dcz=ch.z-cz,dcRaw=Math.hypot(dcx,dcz);
+        var dc=dcRaw-ch.r*0.35;
+        var dotC=dcRaw>1?(dcx*_sfx+dcz*_sfz)/dcRaw:1;
         var lim=started?ch.maxDist*__drawScale:Math.min(ch.maxDist,84);
-        var vis=m.visible?dc<lim+12:dc<lim;
+        var inConeC=IS_DESKTOP||dcRaw-ch.r<48||dotC>-0.25;
+        var vis=inConeC&&(m.visible?dc<lim+12:dc<lim);
         if(m.visible!==vis)m.visible=vis;
         if(!vis)continue;
       }

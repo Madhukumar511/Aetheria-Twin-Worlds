@@ -1035,10 +1035,10 @@ function releaseHeroGate(){
               m.emissive=new THREE.Color(0x1c2c12);
               m.emissiveMap=m.map;m.emissiveIntensity=0.15;
             }
-            m.roughness=0.94;m.envMapIntensity=0.16;
+            m.roughness=0.72;m.envMapIntensity=0.52;
           }else{
-            m.roughness=0.97; /* bark */
-            m.envMapIntensity=0.08;
+            m.roughness=0.84; /* bark catches soft sky/side sheen */
+            m.envMapIntensity=0.42;
             if(m.map)m.map.anisotropy=MAX_ANISO;
             /* scanned-bark detail over the GLB bark albedo */
             if(window.SCAN_PBR&&!m.userData.scanPBR)
@@ -1197,7 +1197,7 @@ function releaseHeroGate(){
         c:tmpCol.setHSL(0.08,rr(0.03,0.1),rr(0.42,0.62)).clone()});
       else if(fi%3===1)farBushes.push({p:new THREE.Vector3(px,ph+0.3,pz),ry:rr(0,6.28),
         s:new THREE.Vector3(rr(0.8,1.9),rr(0.55,1.1),rr(0.8,1.9)),
-        c:tmpCol.setHSL(0.25+rnd()*0.06,rr(0.36,0.52),rr(0.3,0.47)).clone()});
+        c:tmpCol.setHSL(0.24+rnd()*0.06,rr(0.28,0.44),rr(0.42,0.58)).clone()});
       else farLogs.push({p:new THREE.Vector3(px,ph+0.18,pz),ry:rr(0,6.28),rz:Math.PI/2,
         s:new THREE.Vector3(rr(0.9,1.6),rr(0.9,1.7),rr(0.9,1.6))});
     }
@@ -1229,11 +1229,11 @@ function releaseHeroGate(){
         }else if(moisture>0.45&&rnd()<0.7){
           biomeFern.push({p:new THREE.Vector3(kx,kh-0.02,kz),ry:rr(0,6.28),
             s:new THREE.Vector3(sizeK*rr(0.9,1.6),sizeK*rr(0.8,1.5),1),
-            c:tmpCol.setHSL(0.27+rnd()*0.05,rr(0.38,0.54),rr(0.3,0.47)).clone()});
+            c:tmpCol.setHSL(0.25+rnd()*0.05,rr(0.30,0.46),rr(0.42,0.58)).clone()});
         }else{
           biomeBush.push({p:new THREE.Vector3(kx,kh+0.3*sizeK,kz),ry:rr(0,6.28),
             s:new THREE.Vector3(sizeK*rr(0.7,1.5),sizeK*rr(0.5,0.95),sizeK*rr(0.7,1.5)),
-            c:tmpCol.setHSL(0.24+rnd()*0.07,rr(0.38,0.54),rr(0.3,0.47)).clone()});
+            c:tmpCol.setHSL(0.23+rnd()*0.07,rr(0.28,0.44),rr(0.42,0.58)).clone()});
         }
       }
     }
@@ -1317,8 +1317,8 @@ function releaseHeroGate(){
               mat.side=THREE.DoubleSide;
               if(typeof patchLeafWind==='function')patchLeafWind(mat,0.12,9);
             }
-            mat.roughness=Math.max(mat.roughness||0.9,0.88);
-            mat.envMapIntensity=0.18;
+            mat.roughness=Math.min(mat.roughness||0.78,0.82);
+            mat.envMapIntensity=0.48;
           }
           var gClone=src.geometry.clone();
           gClone.applyMatrix4(src.matrixWorld);

@@ -185,13 +185,15 @@ function tintCol(r,g,b,bright){
 /* canopy materials: wind sway + backlit-leaf translucency fake */
 patchLeafWind(MAT.leaf,IS_DESKTOP?0.06:0.045,1.0);
 patchLeafWind(MAT.pine,IS_DESKTOP?0.05:0.04,1.0);
+MAT.leaf.roughness=0.76;MAT.leaf.envMapIntensity=0.52;
+MAT.pine.roughness=0.78;MAT.pine.envMapIntensity=0.48;
 if(MAT.leaf.map&&!MAT.leaf.emissiveMap){
-  MAT.leaf.emissive=new THREE.Color(0x24381a);
-  MAT.leaf.emissiveMap=MAT.leaf.map;MAT.leaf.emissiveIntensity=0.12;
+  MAT.leaf.emissive=new THREE.Color(0x283e1f);
+  MAT.leaf.emissiveMap=MAT.leaf.map;MAT.leaf.emissiveIntensity=0.18;
 }
 if(MAT.pine.map&&!MAT.pine.emissiveMap){
-  MAT.pine.emissive=new THREE.Color(0x16281a);
-  MAT.pine.emissiveMap=MAT.pine.map;MAT.pine.emissiveIntensity=0.1;
+  MAT.pine.emissive=new THREE.Color(0x1a2e20);
+  MAT.pine.emissiveMap=MAT.pine.map;MAT.pine.emissiveIntensity=0.16;
 }
 (function vegetation(){
   var pines=[],oaks=[],tries=0;
@@ -413,8 +415,8 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
   });
   leafCardTex.wrapS=leafCardTex.wrapT=THREE.ClampToEdgeWrapping;
   var leafCardMat=new THREE.MeshStandardMaterial({map:leafCardTex,alphaTest:0.32,
-    side:THREE.DoubleSide,roughness:0.92});
-  leafCardMat.envMapIntensity=0.08;
+    side:THREE.DoubleSide,roughness:0.78});
+  leafCardMat.envMapIntensity=0.55;
   patchLeafWind(leafCardMat,IS_DESKTOP?0.09:0.06,0.5);
   var leafCards=[];
   oaks.forEach(function(t){
@@ -449,9 +451,9 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
   instanced(vineGeo,MAT.leaf,vines,false);
   /* ferns + undergrowth clustered at tree bases */
   var fernMat=new THREE.MeshStandardMaterial({map:texGrassBlade,alphaTest:0.36,
-    side:THREE.DoubleSide,roughness:0.86,color:0xb5d694,
+    side:THREE.DoubleSide,roughness:0.78,color:0xb5d694,
     emissive:new THREE.Color(0x132206),emissiveIntensity:0.22});
-  fernMat.envMapIntensity=0.34;
+  fernMat.envMapIntensity=0.60;
   fernMat.onBeforeCompile=function(sh){
     sh.fragmentShader=sh.fragmentShader
       .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;','float faceDirection = 1.0;')
@@ -577,8 +579,8 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
   var grassInteractorXZ={value:new THREE.Vector2(0,0)};
   var grassInteractorR={value:1.8};
   var grassSunDir={value:new THREE.Vector3(0.45,0.75,0.35)};
-  var grassFadeIn=SOFTWARE_GL?18:(IS_DESKTOP?32:26);
-  var grassFadeOut=SOFTWARE_GL?26:(IS_DESKTOP?52:44);
+  var grassFadeIn=SOFTWARE_GL?18:(IS_DESKTOP?32:22);
+  var grassFadeOut=SOFTWARE_GL?26:(IS_DESKTOP?52:36);
   var grassTuftTex=texGrassBlade;
   if(THREE.TextureLoader){
     grassTuftTex=new THREE.TextureLoader().load('assets/textures/grass_tuft.png'+(window.AETHERIA_ASSET_V||''),function(tx){
@@ -595,9 +597,9 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
   }
   window.__grassTuftTex=grassTuftTex;
   var grassMat=new THREE.MeshStandardMaterial({
-    map:grassTuftTex,alphaTest:0.32,side:THREE.DoubleSide,roughness:0.86,
-    emissive:new THREE.Color(0x0b0e04),emissiveIntensity:0.08});
-  grassMat.envMapIntensity=0.22;
+    map:grassTuftTex,alphaTest:0.32,side:THREE.DoubleSide,roughness:0.78,
+    emissive:new THREE.Color(0x0b0e04),emissiveIntensity:0.10});
+  grassMat.envMapIntensity=0.44;
   grassMat.onBeforeCompile=function(sh){
     sh.uniforms.uTime=grassUniform;
     sh.uniforms.uPlayerXZ=grassPlayerXZ;
@@ -688,7 +690,8 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
 
   /* Static meadow tufts around spawn for extra close-up lushness */
   var tufts=[];tries=0;
-  while(tufts.length<Math.round(3600*QF*DENS)&&tries++<42000){
+  var _tuftTarget=Math.round((IS_DESKTOP?3600:1600)*QF*DENS);
+  while(tufts.length<_tuftTarget&&tries++<42000){
     var ga=rr(0,6.28),grad2=Math.pow(rnd(),0.78)*185;
     var gx=Math.cos(ga)*grad2,gz=Math.sin(ga)*grad2,gh=heightAt(gx,gz);
     if(gh<0.18||gh>22||Math.abs(gx-riverX(gz))<5.8||pathDist(gx,gz)<1.8||Math.hypot(gx-145,gz-95)<84)continue;
@@ -700,13 +703,13 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
       c:tmpCol.setHSL(0.14+rnd()*0.075,rr(0.24,0.42),rr(0.56,0.78)).clone()});
   }
   window.__grassA=instanced(starGeo,grassMat,tufts,false,
-    {maxDist:74,cell:60,grass:true});
+    {maxDist:IS_DESKTOP?74:54,cell:60,grass:true});
   window.__grassB=null;
   window.__grassCount=tufts.length;
 
   /* Infinite off-road grass carpet wrapping around player/car everywhere */
-  var CG_N=SOFTWARE_GL?28:(IS_DESKTOP?74:62);
-  var CG_CELL=SOFTWARE_GL?1.65:(IS_DESKTOP?1.08:1.12);
+  var CG_N=SOFTWARE_GL?28:(IS_DESKTOP?74:40);
+  var CG_CELL=SOFTWARE_GL?1.65:(IS_DESKTOP?1.08:1.28);
   var CG_TOTAL=CG_N*CG_N;
   var grassCarpet=new THREE.InstancedMesh(starGeo,grassMat,CG_TOTAL);
   grassCarpet.name='offroad-grass-carpet';
@@ -1029,7 +1032,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
             if(o.material){
               if(!o.material.userData.__heroPatched){
                 o.material.userData.__heroPatched=true;
-                o.material.envMapIntensity=0.12;
+                o.material.envMapIntensity=0.48;
                 if(o.material.map)o.material.map.anisotropy=MAX_ANISO;
                 if(o.material.name==='OakLeaves'){
                   o.material.emissive=new THREE.Color(0x16240f);
