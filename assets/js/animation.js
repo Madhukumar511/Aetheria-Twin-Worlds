@@ -541,15 +541,25 @@ function animateWorld(dt){
   updateVolumetricMist(dt,t);
   updateCombat(dt,t);
   if(window.__updateGrassCarpet)window.__updateGrassCarpet(P.pos.x,P.pos.z);
+  if(window.__decayGrassWake)window.__decayGrassWake(dt);
   if(window.__grassInteractorXZ){
     window.__grassInteractorXZ.value.set(P.pos.x,P.pos.z);
-    if(window.__grassInteractorR)window.__grassInteractorR.value=driving?0.1:1.65;
+    if(window.__grassInteractorR)window.__grassInteractorR.value=driving?0.1:1.75;
+    if(window.__pushGrassWake){
+      if(driving&&typeof carState!=='undefined'&&Math.abs(carState.speed)>0.8)
+        window.__pushGrassWake(carState.x,carState.z,1.25,3.2);
+      else if(riding&&typeof horseState!=='undefined'&&P.speedNow>0.4)
+        window.__pushGrassWake(horseState.x,horseState.z,1.05,2.05);
+      else if(P.speedNow>0.35)
+        window.__pushGrassWake(P.pos.x,P.pos.z,clamp(P.speedNow/5.5,0.6,1.15),1.7);
+    }
   }
   if(window.__grassCarXZ&&window.__grassCarDir&&typeof carState!=='undefined'){
     window.__grassCarXZ.value.set(carState.x,carState.z);
     window.__grassCarDir.value.set(Math.sin(carState.ry),Math.cos(carState.ry));
   }
   if(window.__grassSunDir&&typeof sunDir!=='undefined')window.__grassSunDir.value.copy(sunDir);
+  if(window.__grassSunColor&&typeof sun!=='undefined')window.__grassSunColor.value.copy(sun.color);
   updateDeform(dt);
   if(window.__heroMixer&&window.__heroActions){
     var hActs=window.__heroActions;
@@ -2079,7 +2089,7 @@ if(SOFTWARE_GL){
   scene.traverse(function(o){
     if(o.isInstancedMesh&&o.count>90){
       o.castShadow=false;
-      if(o.count>400)o.count=Math.floor(o.count*0.35);
+      if(o.count>400&&o.name!=='offroad-grass-carpet')o.count=Math.floor(o.count*0.35);
     }
   });
   var spriteIdx=0;

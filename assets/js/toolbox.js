@@ -615,10 +615,11 @@
         .replace('normal = normal * faceDirection;', 'normal = normalize(normal);');
     };
     tuftMat.customProgramCacheKey = function () { return 'toolboxTuftImgSunlit2'; };
-    var tuftCount = Math.round(2400 * TIER);
+    var tuftCount = 0; /* consolidated into unified grassCarpet in vegetation.js */
     var flowerCount = Math.round(650 * TIER);
     var pebbleCount = Math.round(480 * TIER);
-    var tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, tuftCount);
+    var tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, Math.max(1, tuftCount));
+    if (tuftCount === 0) tufts.visible = false;
     var flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.075, 0),
       std({ roughness: 0.65, emissive: 0x1a0d10 }), flowerCount);
     var pebbles = new THREE.InstancedMesh(

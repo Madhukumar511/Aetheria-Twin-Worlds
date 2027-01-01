@@ -254,7 +254,16 @@ var carFlames=[],carTailGlow=null,carStreak=null,carFlameLight=null;
     var m=new THREE.Mesh(geo,mat);
     m.receiveShadow=true;scene.add(m);return m;
   }
-  var padMat=std({map:texDirt,color:0x9a8a74,roughness:0.97,metalness:0});
+  var padAlpha=canvasTex(128,128,function(g,w,h){
+    var gr=g.createRadialGradient(w/2,h/2,w*0.18,w/2,h/2,w*0.49);
+    gr.addColorStop(0,'rgba(255,255,255,0.68)');
+    gr.addColorStop(0.55,'rgba(255,255,255,0.28)');
+    gr.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle=gr;g.fillRect(0,0,w,h);
+  });
+  padAlpha.wrapS=padAlpha.wrapT=THREE.ClampToEdgeWrapping;
+  var padMat=std({map:texDirt,alphaMap:padAlpha,transparent:true,depthWrite:false,
+    color:0x4b443b,roughness:0.97,metalness:0});
   padMat.envMapIntensity=0.04;
   padMat.polygonOffset=true;padMat.polygonOffsetFactor=-1;
   conformDisc(4.7,padMat,0.045);

@@ -582,13 +582,32 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
   var grassCarDir={value:new THREE.Vector2(Math.sin(-2.48),Math.cos(-2.48))};
   var grassCarHalf={value:new THREE.Vector2(1.52,3.05)};
   var grassSunDir={value:new THREE.Vector3(0.45,0.75,0.35)};
-  var grassFadeIn=SOFTWARE_GL?18:(IS_DESKTOP?34:28);
-  var grassFadeOut=SOFTWARE_GL?26:(IS_DESKTOP?56:46);
+  var grassSunColor={value:new THREE.Color(0xfff0d0)};
+  var grassWakeArr=[];
+  for(var wk=0;wk<8;wk++)grassWakeArr.push(new THREE.Vector4(0,-999,0,1.6));
+  var grassWakeIdx=0,grassLastWakeX=-999,grassLastWakeZ=-999;
+  function pushGrassWake(x,z,strength,radius){
+    if(Math.hypot(x-grassLastWakeX,z-grassLastWakeZ)<0.65)return;
+    grassLastWakeX=x;grassLastWakeZ=z;
+    grassWakeArr[grassWakeIdx].set(x,z,clamp(strength||1,0,1.35),radius||1.75);
+    grassWakeIdx=(grassWakeIdx+1)%8;
+  }
+  function decayGrassWake(dt){
+    var d=Math.exp(-dt*1.85);
+    for(var i=0;i<8;i++){
+      if(grassWakeArr[i].z>0.01)grassWakeArr[i].z*=d;
+      else grassWakeArr[i].z=0;
+    }
+  }
+  var grassFadeIn=SOFTWARE_GL?18:(IS_DESKTOP?34:26);
+  var grassFadeOut=SOFTWARE_GL?26:(IS_DESKTOP?56:42);
   var grassTuftTex=texGrassBlade;
   if(THREE.TextureLoader){
     grassTuftTex=new THREE.TextureLoader().load('assets/textures/grass_tuft.png'+(window.AETHERIA_ASSET_V||''),function(tx){
       tx.colorSpace=THREE.SRGBColorSpace;
       tx.wrapS=tx.wrapT=THREE.ClampToEdgeWrapping;
+      tx.minFilter=THREE.LinearMipmapLinearFilter;
+      tx.magFilter=THREE.LinearFilter;
       tx.anisotropy=MAX_ANISO;
       grassMat.map=tx;
       grassMat.needsUpdate=true;
@@ -596,13 +615,15 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
     });
     grassTuftTex.colorSpace=THREE.SRGBColorSpace;
     grassTuftTex.wrapS=grassTuftTex.wrapT=THREE.ClampToEdgeWrapping;
+    grassTuftTex.minFilter=THREE.LinearMipmapLinearFilter;
+    grassTuftTex.magFilter=THREE.LinearFilter;
     grassTuftTex.anisotropy=MAX_ANISO;
   }
   window.__grassTuftTex=grassTuftTex;
   var grassMat=new THREE.MeshStandardMaterial({
-    map:grassTuftTex,alphaTest:0.32,side:THREE.DoubleSide,roughness:0.78,
-    emissive:new THREE.Color(0x0b0e04),emissiveIntensity:0.10});
-  grassMat.envMapIntensity=0.44;
+    map:grassTuftTex,alphaTest:0.38,side:THREE.DoubleSide,roughness:0.90,metalness:0,
+    emissive:new THREE.Color(0x2a460e),emissiveIntensity:0.28});
+  grassMat.envMapIntensity=0.08; /* prevent cold blue sky HDRI from washing grass grey-blue */
   grassMat.onBeforeCompile=function(sh){
     sh.uniforms.uTime=grassUniform;
     sh.uniforms.uPlayerXZ=grassPlayerXZ;
@@ -611,34 +632,74 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
     sh.uniforms.uCarXZ=grassCarXZ;
     sh.uniforms.uCarDir=grassCarDir;
     sh.uniforms.uCarHalf=grassCarHalf;
+    sh.uniforms.uWake={value:grassWakeArr};
     sh.uniforms.uSunDir=grassSunDir;
+    sh.uniforms.uSunColor=grassSunColor;
     sh.uniforms.uFadeIn={value:grassFadeIn};
     sh.uniforms.uFadeOut={value:grassFadeOut};
-    sh.vertexShader='uniform float uTime;\nuniform vec2 uPlayerXZ;\nuniform vec2 uInteractorXZ;\nuniform float uInteractorR;\nuniform vec2 uCarXZ;\nuniform vec2 uCarDir;\nuniform vec2 uCarHalf;\nuniform float uFadeIn;\nuniform float uFadeOut;\nvarying float vGrassH;\nvarying vec3 vGrassWP;\n'+
+    sh.vertexShader=
+      'uniform float uTime;\n'+
+      'uniform vec2 uPlayerXZ;\n'+
+      'uniform vec2 uInteractorXZ;\n'+
+      'uniform float uInteractorR;\n'+
+      'uniform vec2 uCarXZ;\n'+
+      'uniform vec2 uCarDir;\n'+
+      'uniform vec2 uCarHalf;\n'+
+      'uniform vec4 uWake[8];\n'+
+      'uniform float uFadeIn;\n'+
+      'uniform float uFadeOut;\n'+
+      'varying float vGrassH;\n'+
+      'varying float vGrassGust;\n'+
+      'varying vec3 vGrassWP;\n'+
       sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n'+
       'vec3 gCenter=vec3(instanceMatrix[3][0],instanceMatrix[3][1],instanceMatrix[3][2]);\n'+
       'float gDist=length(gCenter.xz-uPlayerXZ);\n'+
       'float gGrow=1.0-smoothstep(uFadeIn,uFadeOut,gDist);\n'+
       'transformed*=gGrow;\n'+
-      'float bend=pow(clamp(uv.y,0.0,1.0),1.65);\n'+
-      'vGrassH=clamp(uv.y,0.0,1.0);\n'+
-      /* ONLY grass near us moves in the wind! Distant grass stays calm. */
-      'float nearWind=1.0-smoothstep(10.0,28.0,gDist);\n'+
-      'float swayPh=gCenter.x*0.36+gCenter.z*0.29;\n'+
-      'transformed.x+=sin(uTime*2.15+swayPh)*bend*0.21*nearWind;\n'+
-      'transformed.z+=cos(uTime*1.65+swayPh*1.25)*bend*0.14*nearWind;\n'+
-      /* Interactive parting/flattening around Wade */
+      'float hUv=clamp(uv.y,0.0,1.0);\n'+
+      'vGrassH=hUv;\n'+
+      'float bend=hUv*hUv;\n'+
+      /* Dual-octave traveling wind gust waves (meadow ripples visibly!) */
+      'vec2 wDir=vec2(0.84,0.54);\n'+
+      'float wave1=sin(dot(gCenter.xz,wDir)*0.22-uTime*1.95);\n'+
+      'float wave2=sin(dot(gCenter.xz,vec2(-0.51,0.86))*0.41-uTime*3.1)*0.45;\n'+
+      'float gust=0.42+0.58*(0.5+0.5*wave1);\n'+
+      'vGrassGust=gust;\n'+
+      'float nearWind=1.0-smoothstep(14.0,32.0,gDist);\n'+
+      'float flutter=sin(uTime*4.6+gCenter.x*1.7+gCenter.z*1.3+position.x*3.0)*0.045*nearWind;\n'+
+      'float pushW=(wave1*0.15+wave2*0.07)*gust+0.05;\n'+
+      'transformed.x+=(wDir.x*pushW+flutter)*bend;\n'+
+      'transformed.z+=(wDir.y*pushW+flutter*0.6)*bend;\n'+
+      /* Interactive parting around Wade + 8-slot damped harmonic spring-back wake trail */
+      'vec2 totPush=vec2(0.0);\n'+
+      'float totFlat=0.0;\n'+
       'vec2 toBlade=gCenter.xz-uInteractorXZ;\n'+
       'float iDist=length(toBlade);\n'+
       'float push=1.0-smoothstep(0.0,uInteractorR,iDist);\n'+
       'if(push>0.001){\n'+
       '  vec2 pDir=iDist>0.01?toBlade/iDist:vec2(1.0,0.0);\n'+
-      '  float pAmt=push*push*0.85*bend;\n'+
-      '  transformed.x+=pDir.x*pAmt;\n'+
-      '  transformed.z+=pDir.y*pAmt;\n'+
-      '  transformed.y-=push*0.42*bend;\n'+
+      '  totPush+=pDir*(push*push*0.95);\n'+
+      '  totFlat+=push*0.46;\n'+
       '}\n'+
+      'for(int wi=0;wi<8;wi++){\n'+
+      '  float ws=uWake[wi].z;\n'+
+      '  if(ws<0.02)continue;\n'+
+      '  vec2 toW=gCenter.xz-uWake[wi].xy;\n'+
+      '  float dW=length(toW);\n'+
+      '  float pW=(1.0-smoothstep(0.0,uWake[wi].w,dW))*ws;\n'+
+      '  if(pW>0.005){\n'+
+      '    vec2 dirW=dW>0.01?toW/dW:vec2(1.0,0.0);\n'+
+      '    float spring=1.0+sin(uTime*7.5+dW*2.2)*0.22*ws;\n'+
+      '    totPush+=dirW*(pW*0.62*spring);\n'+
+      '    totFlat+=pW*0.30;\n'+
+      '  }\n'+
+      '}\n'+
+      'float magP=length(totPush);\n'+
+      'if(magP>1.05)totPush*=1.05/magP;\n'+
+      'transformed.x+=totPush.x*bend;\n'+
+      'transformed.z+=totPush.y*bend;\n'+
+      'transformed.y-=min(totFlat,0.52)*bend;\n'+
       /* Hard oriented-box exclusion around the car body & wheels (parked OR driving!) */
       'vec2 dc=gCenter.xz-uCarXZ;\n'+
       'float clz=dc.x*uCarDir.x+dc.y*uCarDir.y;\n'+
@@ -654,27 +715,35 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
       '  transformed.xz*=1.0-cp*0.45;\n'+
       '}\n'+
       'vGrassWP=(instanceMatrix*vec4(transformed,1.0)).xyz;');
-    /* Deep root AO + golden-hour backlit translucency along blade tips (RDR2 look) */
-    sh.fragmentShader='uniform vec3 uSunDir;\nvarying float vGrassH;\nvarying vec3 vGrassWP;\n'+
+    /* Soft root AO + wrap-around sunlit emerald + golden-hour backlit translucency */
+    sh.fragmentShader=
+      'uniform vec3 uSunDir;\n'+
+      'uniform vec3 uSunColor;\n'+
+      'varying float vGrassH;\n'+
+      'varying float vGrassGust;\n'+
+      'varying vec3 vGrassWP;\n'+
       sh.fragmentShader
         .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;','float faceDirection = 1.0;')
         .replace('normal *= faceDirection;','normal = normalize(normal);')
         .replace('normal = normal * faceDirection;','normal = normalize(normal);')
         .replace('#include <map_fragment>',
           '#include <map_fragment>\n'+
-          'float rootAO=mix(0.26,1.08,smoothstep(0.0,0.88,vGrassH));\n'+
-          'diffuseColor.rgb*=rootAO;\n'+
-          'vec3 gView=normalize(vGrassWP-cameraPosition);\n'+
+          'float rootAO=mix(0.56,1.18,smoothstep(0.0,0.85,vGrassH));\n'+
           'vec3 gSunN=normalize(uSunDir);\n'+
+          'vec3 tipGlow=mix(vec3(0.95,1.08,0.78),vec3(1.18,1.18,0.68),smoothstep(0.38,1.0,vGrassH));\n'+
+          'diffuseColor.rgb*=rootAO*tipGlow*(0.94+0.12*vGrassGust);\n'+
+          'vec3 gView=normalize(vGrassWP-cameraPosition);\n'+
           'float gDay=smoothstep(-0.08,0.08,gSunN.y);\n'+
           'float gBack=pow(clamp(dot(gView,gSunN),0.0,1.0),2.2)*gDay;\n'+
           'float gTip=smoothstep(0.25,1.0,vGrassH);\n'+
           'float gWarm=(1.0-smoothstep(0.08,0.58,gSunN.y))*gDay;\n'+
+          'float sunWrap=clamp(gSunN.y*0.65+0.44,0.26,1.0);\n'+
           'vec3 rimCol=mix(vec3(0.55,0.68,0.18),vec3(1.18,0.82,0.28),gWarm);\n'+
+          'diffuseColor.rgb+=diffuseColor.rgb*uSunColor*0.22*sunWrap*vGrassH;\n'+
           'diffuseColor.rgb+=diffuseColor.rgb*rimCol*gBack*gTip*(0.85+0.65*gWarm);\n'+
-          'diffuseColor.rgb+=vec3(0.32,0.22,0.05)*gBack*gTip*gWarm*0.55;');
+          'diffuseColor.rgb+=vec3(0.30,0.20,0.05)*gBack*gTip*gWarm*0.48;');
   };
-  grassMat.customProgramCacheKey=function(){return 'grassImgCarClear3';};
+  grassMat.customProgramCacheKey=function(){return 'grassPhysicsCarClear4';};
   grassMat.userData.uniform=grassUniform;
   window.__grassUniform=grassUniform;
   window.__grassInteractorXZ=grassInteractorXZ;
@@ -682,19 +751,30 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
   window.__grassCarXZ=grassCarXZ;
   window.__grassCarDir=grassCarDir;
   window.__grassSunDir=grassSunDir;
+  window.__grassSunColor=grassSunColor;
+  window.__pushGrassWake=pushGrassWake;
+  window.__decayGrassWake=decayGrassWake;
 
-  /* Build one 3-plane crossed star-tuft geometry (6 tris, upward normals) */
+  /* Curved 3-segment crossed star-tuft geometry (18 tris, gentle arch droop) */
   function makeStarTuftGeo(w,h){
     var p=[],n=[],u=[],idx=[],off=0;
     for(var a=0;a<3;a++){
-      var g=new THREE.PlaneGeometry(w,h);
-      g.translate(0,h*0.46,0);
-      g.rotateY(a*Math.PI/3);
+      var g=new THREE.PlaneGeometry(w,h,1,3);
       var pa=g.attributes.position,ua=g.attributes.uv;
       for(var i=0;i<pa.count;i++){
-        p.push(pa.getX(i),pa.getY(i),pa.getZ(i));
-        n.push(0,1,0); /* upward normals avoid dark backlit grass bars */
-        u.push(ua.getX(i),ua.getY(i));
+        var vy=ua.getY(i);
+        var bendZ=vy*vy*(0.16+0.04*(a%2));
+        pa.setY(i,vy*h*0.95);
+        pa.setZ(i,bendZ);
+      }
+      g.rotateY(a*Math.PI/3);
+      pa=g.attributes.position;
+      for(var j=0;j<pa.count;j++){
+        var px=pa.getX(j),pz=pa.getZ(j),vy2=ua.getY(j);
+        p.push(px,pa.getY(j),pz);
+        var nx=px*0.28,ny=0.92,nz=pz*0.28,nl=Math.hypot(nx,ny,nz)||1;
+        n.push(nx/nl,ny/nl,nz/nl);
+        u.push(ua.getX(j),vy2);
       }
       var gi=g.index;
       for(var k=0;k<gi.count;k++)idx.push(gi.getX(k)+off);
@@ -708,24 +788,24 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
     out.setIndex(idx);
     return out;
   }
-  var starGeo=makeStarTuftGeo(1.24,1.14);
+  var starGeo=makeStarTuftGeo(1.30,1.08);
 
   /* Static meadow tufts around spawn for extra close-up lushness */
   var tufts=[];tries=0;
-  var _tuftTarget=Math.round((IS_DESKTOP?3600:850)*QF*DENS);
+  var _tuftTarget=Math.round((IS_DESKTOP?2800:480)*QF*DENS);
   var _carSpawnX=(typeof carState!=='undefined')?carState.x:-3.8;
   var _carSpawnZ=(typeof carState!=='undefined')?carState.z:50.2;
   while(tufts.length<_tuftTarget&&tries++<42000){
     var ga=rr(0,6.28),grad2=Math.pow(rnd(),0.78)*185;
     var gx=Math.cos(ga)*grad2,gz=Math.sin(ga)*grad2,gh=heightAt(gx,gz);
-    if(gh<0.18||gh>22||Math.abs(gx-riverX(gz))<5.8||pathDist(gx,gz)<1.8||Math.hypot(gx-145,gz-95)<84)continue;
+    if(gh<0.18||gh>22||Math.abs(gx-riverX(gz))<6.2||pathDist(gx,gz)<3.25||Math.hypot(gx-145,gz-95)<84)continue;
     if(Math.hypot(gx-_carSpawnX,gz-_carSpawnZ)<4.9)continue;
     var gbio=biomeAt(gx,gz);
     if(gbio!=='G'&&gbio!=='L'&&gbio!=='D')continue;
     var gs=rr(0.82,1.52);
     tufts.push({p:new THREE.Vector3(gx,gh-0.06,gz),ry:rr(0,6.28),
-      s:new THREE.Vector3(gs,gs*rr(0.9,1.45),gs),
-      c:tmpCol.setHSL(0.14+rnd()*0.075,rr(0.24,0.42),rr(0.56,0.78)).clone()});
+      s:new THREE.Vector3(gs,gs*rr(0.9,1.42),gs),
+      c:tmpCol.setHSL(0.18+rnd()*0.075,rr(0.36,0.58),rr(0.68,0.88)).clone()});
   }
   window.__grassA=instanced(starGeo,grassMat,tufts,false,
     {maxDist:IS_DESKTOP?74:44,cell:90,grass:true});
@@ -733,8 +813,8 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
   window.__grassCount=tufts.length;
 
   /* Infinite off-road grass carpet wrapping around player/car everywhere */
-  var CG_N=SOFTWARE_GL?22:(IS_DESKTOP?74:26);
-  var CG_CELL=SOFTWARE_GL?1.8:(IS_DESKTOP?1.08:1.48);
+  var CG_N=SOFTWARE_GL?26:(IS_DESKTOP?70:32);
+  var CG_CELL=SOFTWARE_GL?1.65:(IS_DESKTOP?1.10:1.28);
   var CG_TOTAL=CG_N*CG_N;
   var grassCarpet=new THREE.InstancedMesh(starGeo,grassMat,CG_TOTAL);
   grassCarpet.name='offroad-grass-carpet';
@@ -775,7 +855,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
         var ok=true;
         if(wy<0.12||wy>48)ok=false;
         else if(Math.abs(wx-riverX(wz))<5.8)ok=false;
-        else if(pathDist(wx,wz)<2.0)ok=false;
+        else if(pathDist(wx,wz)<3.25)ok=false;           /* keep dirt road & shoulders 100% clear! */
         else if(Math.hypot(wx-145,wz-95)<84)ok=false;   /* Neon City */
         else if(Math.hypot(wx+40,wz+14)<24)ok=false;    /* Dustfall Town */
         else if(Math.hypot(wx+132,wz+2)<35)ok=false;    /* Emberfall Arena */
@@ -789,15 +869,15 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
           _gcS.set(0,0,0);_gcP.set(wx,-20,wz);_gcQ.identity();
         }else{
           var nearBank=Math.abs(wx-riverX(wz))<9.5;
-          var sc=(nearBank?0.92:0.76)+h3*0.76;
-          _gcS.set(sc,sc*((nearBank?1.18:0.86)+h1*0.62),sc);
+          var sc=(nearBank?0.92:0.78)+h3*0.74;
+          _gcS.set(sc,sc*((nearBank?1.16:0.86)+h1*0.56),sc);
           _gcP.set(wx,wy-0.06,wz);
           _gcEuler.set(0,h2*6.28318,0);
           _gcQ.setFromEuler(_gcEuler);
-          /* Natural warm olive-gold meadow & reed palette (matches RDR2 refs) */
-          var hue=0.135+h1*0.085;
-          var sat=0.22+h2*0.26;
-          var lit=0.54+h3*0.24;
+          /* Lush sunlit emerald & warm meadow-gold palette (no dull grey!) */
+          var hue=0.185+h1*0.075;
+          var sat=0.38+h2*0.28;
+          var lit=0.68+h3*0.24;
           _gcCol.setHSL(hue,sat,lit);
           grassCarpet.setColorAt(idx,_gcCol);
         }

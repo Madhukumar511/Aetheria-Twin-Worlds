@@ -32,10 +32,10 @@
   #marker{position:fixed;z-index:4;pointer-events:none;transform:translate(-50%,-100%);text-align:center;transition:opacity .2s}
   #marker .dia{width:13px;height:13px;margin:0 auto;background:#ffd75e;border:1px solid #7a5410;transform:rotate(45deg);box-shadow:0 0 12px rgba(255,200,60,.9)}
   #marker .lab{font-size:11px;color:#ffe9ad;text-shadow:0 1px 4px #000;margin-top:5px;font-variant-numeric:tabular-nums}
-  #toast{left:50%;bottom:21%;transform:translateX(-50%) translateY(8px);opacity:0;transition:.45s;text-align:center;pointer-events:none}
+  #toast{left:50%;bottom:21%;transform:translateX(-50%) translateY(8px);opacity:0;transition:.45s;text-align:center;pointer-events:none;background:rgba(12,10,8,.42);padding:8px 18px;border-radius:10px;border:1px solid rgba(217,164,65,.22)}
   #toast.show{opacity:1;transform:translateX(-50%)}
-  #toast .big{font-size:clamp(22px,4.5vw,38px);letter-spacing:.28em;text-transform:uppercase;text-shadow:0 2px 14px #000}
-  #toast .small{color:#e6cf9e;letter-spacing:.18em;font-size:12px;text-transform:uppercase;margin-top:3px;text-shadow:0 1px 6px #000}
+  #toast .big{font-size:clamp(22px,4.5vw,38px);letter-spacing:.28em;text-transform:uppercase;text-shadow:0 2px 12px rgba(0,0,0,.9),0 0 24px rgba(0,0,0,.6)}
+  #toast .small{color:#f0d8a8;letter-spacing:.18em;font-size:12px;text-transform:uppercase;margin-top:3px;text-shadow:0 1px 8px rgba(0,0,0,.95)}
   #meters{left:50%;bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%);width:min(280px,44vw);text-align:center}
   .bar{height:5px;background:rgba(0,0,0,.55);border:1px solid rgba(243,233,210,.35);margin-top:5px}
   .bar i{display:block;height:100%;background:#d9a441;transition:width .15s}

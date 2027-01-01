@@ -135,8 +135,16 @@
       s:new THREE.Vector3(rr(1.0,1.9),1,rr(2.4,4.9))});
   }
   var wetGeo=new THREE.CircleGeometry(1,16);wetGeo.rotateX(-Math.PI/2);
+  var wetAlpha=canvasTex(128,128,function(g,w,h){
+    var gr=g.createRadialGradient(w/2,h/2,w*0.1,w/2,h/2,w*0.49);
+    gr.addColorStop(0,'rgba(255,255,255,0.92)');
+    gr.addColorStop(0.55,'rgba(255,255,255,0.45)');
+    gr.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle=gr;g.fillRect(0,0,w,h);
+  });
+  wetAlpha.wrapS=wetAlpha.wrapT=THREE.ClampToEdgeWrapping;
   var wetMat=new THREE.MeshPhysicalMaterial({
-    color:0x1b222a,transparent:true,opacity:0.42,
+    color:0x1b222a,alphaMap:wetAlpha,transparent:true,opacity:0.42,
     roughness:0.11,metalness:0.35,clearcoat:1.0,clearcoatRoughness:0.04,
     depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3
   });
