@@ -85,6 +85,24 @@ function groundAt(x,z){
 var PATH=MAP_FRONTIER.path||[[0,58],[-14,34],[-30,8],[-40,-14],[-16,-4],[8,0],[riverX(0)-16,0],[riverX(0)+16,0],[86,-26],[104,-70]];
 function pathDist(x,z){var m=1e9;for(var i=0;i<PATH.length-1;i++)m=Math.min(m,distSeg(x,z,PATH[i][0],PATH[i][1],PATH[i+1][0],PATH[i+1][1]));return m;}
 
+/* Small-water registry (puddles, waterfall pool, boss pools): shared across
+   valley.js, roads.js, car.js, combat.js, physics.js, and water.js. */
+window.WATER_LEVEL=-0.22;
+window.__smallWaters=window.__smallWaters||[];
+window.__registerSmallWater=function(x,y,z,r,kind){
+  var rec={x:x,y:y,z:z,r:Math.max(0.5,r||1.2),kind:kind||'puddle'};
+  window.__smallWaters.push(rec);
+  return rec;
+};
+window.__smallWaterAt=function(x,z){
+  var list=window.__smallWaters;
+  for(var i=0;i<list.length;i++){
+    var w=list[i],dx=x-w.x,dz=z-w.z;
+    if(dx*dx+dz*dz<=w.r*w.r)return w;
+  }
+  return null;
+};
+
 /* ---------- renderer / scene ---------- */
 /* Device tiers: PC is the peak-quality target; phones get a lighter
    but complete path (lower pixel ratio, smaller shadows, no MSAA

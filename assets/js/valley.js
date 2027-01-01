@@ -141,6 +141,7 @@ function glowSprite(color,scale,opacity){
   pool.material.envMapIntensity=1.6;
   pool.position.set(cx-6.4,poolY,cz);pool.renderOrder=2;
   pool.receiveShadow=true;scene.add(pool);
+  if(window.__registerSmallWater)window.__registerSmallWater(cx-6.4,poolY+0.03,cz,5.5,'pool');
   var mists=[];
   for(var mi=0;mi<9;mi++){
     var ms=new THREE.Sprite(new THREE.SpriteMaterial({map:texPuff,color:0xeaf6ff,

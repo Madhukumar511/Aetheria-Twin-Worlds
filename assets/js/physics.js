@@ -206,6 +206,15 @@ function collideBody(offsets,radius){
   return maxPen;
 }
 var carDyn={pitch:0,roll:0,bounce:0,pitchV:0,rollV:0,bounceV:0,prevSpeed:0,slip:0,drift:false};
+function __evalWetState(x,z,y,groundHere){
+  var wl=(typeof window.WATER_LEVEL==='number')?window.WATER_LEVEL:-0.22;
+  var sw=window.__smallWaterAt?window.__smallWaterAt(x,z):null;
+  var shallow=(groundHere<wl+0.02&&y<wl+0.35);
+  P.isWet=shallow||!!sw;
+  P.wetY=sw?sw.y:wl+0.04;
+  P.wetKind=sw?sw.kind:(shallow?'water':'none');
+  P.inWater=(groundHere<-0.32&&y<0.05);
+}
 function drivePhysics(dt){
   var fwd=0,str=0;
   if(keys.KeyW||keys.ArrowUp)fwd+=1;
@@ -218,7 +227,7 @@ function drivePhysics(dt){
   var boost=(keys.ShiftLeft||keys.ShiftRight||runToggle||gpShift)&&fwd>0;
   var handbrake=jumpQueued;jumpQueued=false;
   var groundHere=groundAt(P.pos.x,P.pos.z);
-  P.inWater=groundHere<-0.32;
+  __evalWetState(P.pos.x,P.pos.z,P.pos.y,groundHere);
   var offroad=pathDist(P.pos.x,P.pos.z)>4.2&&gameMode==='open';
   var _cs=window.__carSpec||{maxSpeed:36,torque:13.5,offroad:0.68,drift:0.32};
   var gripBase=P.inWater?2.2:offroad?(4.6*(_cs.offroad/0.68)):8.5;
@@ -348,7 +357,7 @@ function horsePhysics(dt){
   if(P.stamina<=0.5)horseExhausted=true;
   if(horseExhausted&&P.stamina>30)horseExhausted=false;
   var groundHere=groundAt(P.pos.x,P.pos.z);
-  P.inWater=groundHere<-0.32&&P.pos.y<0.05;
+  __evalWetState(P.pos.x,P.pos.z,P.pos.y,groundHere);
   /* target speed by gait */
   var target=0;
   if(backIn>0.1)target=horseCtrl.speed>0.6?0:-1.7*backIn;
@@ -478,7 +487,7 @@ function physics(dt){
   var rx=-fz,rz=fx;
   var wishX=fx*fwd+rx*str,wishZ=fz*fwd+rz*str;
   var groundHere=groundAt(P.pos.x,P.pos.z);
-  P.inWater=groundHere<-0.32&&P.pos.y<0.05;
+  __evalWetState(P.pos.x,P.pos.z,P.pos.y,groundHere);
   /* on-foot speeds a human gait can actually match: 3.1 m/s brisk
      walk / 6.7 sprint (4.25 forced a 3-steps/sec penguin shuffle) */
   var speed=(riding?(sprinting?15.6:7.4):(sprinting?6.7:3.1))*(P.inWater?(riding?0.42:0.48):1);
@@ -674,8 +683,9 @@ function physics(dt){
      LOCO.airT>0.05&&LOCO.airT<0.4&&!riding)
     P.vy=3.4; /* short hop when Space is tapped */
   if(P.swimming&&P.vy<=0.5&&P.pos.y<-0.35){
-    /* buoyancy: chest at the surface, stroke pose in locomotion */
-    P.pos.y=lerp(P.pos.y,-0.72,clamp(dt*4.5,0,1));
+    /* buoyancy: chest at the surface with gentle wave bob */
+    var bob=Math.sin((typeof elapsed==='number'?elapsed:0)*2.4)*0.065;
+    P.pos.y=lerp(P.pos.y,-0.72+bob,clamp(dt*4.5,0,1));
     P.vy=0;P.grounded=true;
   }else if(!P.grounded||P.pos.y>g+0.02){
     P.vy-=22*dt;

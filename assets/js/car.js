@@ -428,8 +428,10 @@ window.__spawnRealParkedFleet=function(gtModel,coupeModel){
     var len=Math.hypot(bx-ax,bz-az),n=Math.floor(len/11);
     for(var j=0;j<n;j++){
       var t=(j+rnd())/n,x=lerp(ax,bx,t)+rr(-2.4,2.4),z=lerp(az,bz,t)+rr(-2.4,2.4);
-      list.push({p:new THREE.Vector3(x,heightAt(x,z)+0.03,z),ry:rr(0,6.28),
-        s:new THREE.Vector3(rr(0.7,1.5),1,rr(0.55,1.1))});
+      var py=heightAt(x,z)+0.03,psx=rr(0.7,1.5),psz=rr(0.55,1.1);
+      list.push({p:new THREE.Vector3(x,py,z),ry:rr(0,6.28),
+        s:new THREE.Vector3(psx,1,psz)});
+      if(window.__registerSmallWater)window.__registerSmallWater(x,py+0.02,z,Math.max(psx,psz)*0.95,'puddle');
     }
   }
   var geo=new THREE.CircleGeometry(1,18);geo.rotateX(-Math.PI/2);

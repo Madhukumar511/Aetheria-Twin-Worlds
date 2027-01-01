@@ -23,7 +23,7 @@ var waterFX={disturb:0,ripples:[],splashTimer:0,rippleCap:26,splashScale:1,reflE
     color:0xe8f7fb,size:0.17,transparent:true,opacity:0.85,depthWrite:false}));
   waterFX.sPoints.frustumCulled=false;scene.add(waterFX.sPoints);
 })();
-function spawnRipple(x,z,maxR,strength,foam){
+function spawnRipple(x,z,maxR,strength,foam,yOverride){
   var active=0,best=null;
   waterFX.ripples.forEach(function(r){
     if(r.t<1)active++;
@@ -32,9 +32,24 @@ function spawnRipple(x,z,maxR,strength,foam){
   if(!best||active>=waterFX.rippleCap)return;
   best.t=0;best.max=maxR;best.str=(strength||1)*(foam?waterFX.foamScale:1);
   best.foam=!!foam;
+  var ry=(typeof yOverride==='number')?yOverride:((typeof window.WATER_LEVEL==='number'?window.WATER_LEVEL:-0.22)+0.06);
   best.m.material.color.set(foam?0xffffff:0xdff4f8);
-  best.m.position.x=x;best.m.position.z=z;best.m.visible=true;
+  best.m.position.set(x,ry,z);best.m.visible=true;
 }
+/* Near-player subdivided 64x64 (80m) grid-snapped Gerstner water patch */
+(function initNearWaterPatch(){
+  if(typeof waterMat==='undefined'||!waterMat)return;
+  var pGeo=new THREE.PlaneGeometry(80,80,64,64);
+  pGeo.rotateX(-Math.PI/2);
+  var patch=new THREE.Mesh(pGeo,waterMat);
+  patch.name='waterNearPatch';
+  patch.position.set(0,typeof window.WATER_LEVEL==='number'?window.WATER_LEVEL:-0.22,0);
+  patch.renderOrder=3;
+  patch.receiveShadow=false;
+  patch.frustumCulled=false;
+  scene.add(patch);
+  waterFX.nearPatch=patch;
+})();
 function spawnSplash(x,y,z,count,spread,up){
   count=Math.max(0,Math.round(count*waterFX.splashScale));
   for(var i=0;i<count;i++){
@@ -49,12 +64,23 @@ function spawnSplash(x,y,z,count,spread,up){
   }
 }
 function updateWaterFX(dt){
+  /* Grid-snap 64x64 near water patch around player (1.25m step, zero swimming) */
+  if(waterFX.nearPatch&&typeof P!=='undefined'){
+    var step=80/64;
+    var gx=Math.round(P.pos.x/step)*step,gz=Math.round(P.pos.z/step)*step;
+    var wl=typeof window.WATER_LEVEL==='number'?window.WATER_LEVEL:-0.22;
+    var nearLake=(typeof lakeDist==='function'&&lakeDist(P.pos.x,P.pos.z)<110)||
+      (typeof riverX==='function'&&Math.abs(P.pos.x-riverX(P.pos.z))<52)||
+      P.pos.y<wl+16;
+    waterFX.nearPatch.visible=nearLake;
+    waterFX.nearPatch.position.set(gx,wl+0.008,gz);
+  }
   waterFX.ripples.forEach(function(r){
     if(r.t>=1){r.m.visible=false;return;}
     r.t+=dt*0.55;
     var s=0.4+r.t*r.max;
     r.m.scale.set(s,1,s);
-    r.m.material.opacity=0.5*(1-r.t)*r.str;
+    r.m.material.opacity=0.52*(1-r.t)*r.str;
   });
   var any=false;
   for(var i=0;i<waterFX.sN;i++){
@@ -68,51 +94,75 @@ function updateWaterFX(dt){
     if(waterFX.sLife[i]<=0)waterFX.sPos[i*3+1]=-100;
   }
   if(any)waterFX.sPoints.geometry.attributes.position.needsUpdate=true;
-  /* movement through water: wake ripples + splashes + real shader wave rings */
-  var inWaterNow=P.inWater&&(riding||driving||P.grounded);
-  if(inWaterNow&&!waterFX._wasInWater){
-    if(window.__pushWaterRipple)window.__pushWaterRipple(P.pos.x,P.pos.z,driving?1.55:riding?1.25:1.1,true);
-    spawnSplash(P.pos.x,-0.12,P.pos.z,driving?28:16,driving?0.9:0.5,2.2);
-    noiseBurst(0.22,680,0.06);
+  /* Rain ripples on nearby puddles and open water when raining */
+  var isRain=(typeof weatherState!=='undefined'&&weatherState.active&&/rain|storm/i.test(weatherState.active));
+  if(isRain&&Math.random()<dt*7.5){
+    var swList=window.__smallWaters||[];
+    var hitPuddle=false;
+    for(var ri2=0;ri2<swList.length&&!hitPuddle;ri2++){
+      var idx=(Math.floor(Math.random()*swList.length));
+      var pRec=swList[idx];
+      if(pRec&&Math.hypot(pRec.x-P.pos.x,pRec.z-P.pos.z)<24){
+        spawnRipple(pRec.x+rr(-pRec.r*0.5,pRec.r*0.5),pRec.z+rr(-pRec.r*0.5,pRec.r*0.5),0.55,0.6,false,pRec.y+0.01);
+        hitPuddle=true;
+      }
+    }
+    if(!hitPuddle&&groundAt(P.pos.x,P.pos.z)<(window.WATER_LEVEL||-0.22)+0.2){
+      var rx2=P.pos.x+rr(-10,10),rz2=P.pos.z+rr(-10,10);
+      if(groundAt(rx2,rz2)<(window.WATER_LEVEL||-0.22)+0.02){
+        spawnRipple(rx2,rz2,0.8,0.55,false,(window.WATER_LEVEL||-0.22)+0.05);
+      }
+    }
   }
-  waterFX._wasInWater=inWaterNow;
-  if(inWaterNow&&P.speedNow>0.45){
+  /* movement through ANY water (deep lake/river OR shallow edge/puddle/pool) */
+  var wetNow=(P.isWet||P.inWater)&&(riding||driving||P.grounded);
+  var surfY=(typeof P.wetY==='number')?P.wetY:((window.WATER_LEVEL||-0.22)+0.04);
+  var inSmall=(P.wetKind==='puddle'||P.wetKind==='pool');
+  if(wetNow&&!waterFX._wasInWater){
+    if(!inSmall&&window.__pushWaterRipple)window.__pushWaterRipple(P.pos.x,P.pos.z,driving?1.55:riding?1.25:1.1,true);
+    spawnRipple(P.pos.x,P.pos.z,inSmall?1.4:2.4,0.85,false,surfY);
+    spawnSplash(P.pos.x,surfY+0.04,P.pos.z,driving?(inSmall?14:28):(inSmall?8:16),driving?0.85:0.45,inSmall?1.4:2.2);
+    noiseBurst(0.18,inSmall?920:680,inSmall?0.035:0.06);
+  }
+  waterFX._wasInWater=wetNow;
+  if(wetNow&&P.speedNow>0.35){
     var sp=P.speedNow;
     waterFX.disturb=Math.min(1,waterFX.disturb+dt*sp*0.12);
     waterFX.splashTimer-=dt;
     if(waterFX.splashTimer<=0){
       waterFX.splashTimer=clamp(0.32-sp*0.015,0.09,0.32);
-      var back=driving?2.1:riding?1.1:0.25;
+      var back=driving?2.1:riding?1.1:0.22;
       var bx=P.pos.x-Math.sin(P.facing)*back,bz=P.pos.z-Math.cos(P.facing)*back;
-      if(window.__pushWaterRipple)
+      if(!inSmall&&window.__pushWaterRipple)
         window.__pushWaterRipple(bx,bz,clamp(0.45+sp*0.09,0.45,1.55));
-      spawnRipple(bx,bz,driving?5.2:riding?3.4:1.9,clamp(0.4+sp*0.05,0.4,1));
-      spawnRipple(P.pos.x,P.pos.z,driving?3.4:2.1,0.55);
+      spawnRipple(bx,bz,inSmall?(driving?1.8:1.05):(driving?5.2:riding?3.4:1.9),clamp(0.45+sp*0.05,0.45,1),false,surfY);
+      spawnRipple(P.pos.x,P.pos.z,inSmall?0.9:driving?3.4:2.1,0.58,false,surfY);
       if(driving||riding){
         var sideX=Math.cos(P.facing),sideZ=-Math.sin(P.facing);
         var bow=driving?2.05:1.25,off=driving?0.92:0.48;
         [-1,1].forEach(function(sd){
           var wx=P.pos.x+Math.sin(P.facing)*bow+sideX*off*sd;
           var wz=P.pos.z+Math.cos(P.facing)*bow+sideZ*off*sd;
-          spawnRipple(wx,wz,driving?3.8:2.5,clamp(0.35+sp*0.035,0.35,0.95),true);
-          if(window.__pushWaterRipple)window.__pushWaterRipple(wx,wz,driving?1.15:0.75,true);
+          spawnRipple(wx,wz,inSmall?1.3:(driving?3.8:2.5),clamp(0.35+sp*0.035,0.35,0.95),true,surfY);
+          if(!inSmall&&window.__pushWaterRipple)window.__pushWaterRipple(wx,wz,driving?1.15:0.75,true);
         });
       }
-      if((driving||riding)&&window.__waterParticleImpact)
+      if(!inSmall&&(driving||riding)&&window.__waterParticleImpact)
         window.__waterParticleImpact({type:driving?'car':'horse',
           x:P.pos.x,z:P.pos.z,radius:driving?2.2:1.2,
           strength:driving?(sp>8?1.2:0.4):0.6});
-      var sprayMul=driving?(sp>8?1.5:0.35):1;
-      var n=Math.round(clamp(sp*(driving?2.6:riding?1.7:1.25)*sprayMul,3,42));
-      spawnSplash(bx,-0.14,bz,n,driving?0.85:0.45,clamp(0.8+sp*0.16,0.8,3.6));
-      if(sp>2.5&&Math.random()<0.55)noiseBurst(0.16,740,0.03);
+      var sprayMul=(inSmall?0.48:1)*(driving?(sp>8?1.5:0.35):1);
+      var n=Math.round(clamp(sp*(driving?2.6:riding?1.7:1.25)*sprayMul,2,42));
+      spawnSplash(bx,surfY+0.03,bz,n,driving?0.85:0.45,clamp(0.65+sp*0.14,0.65,3.2));
+      if(sp>2.0&&Math.random()<0.55)noiseBurst(0.14,inSmall?980:740,inSmall?0.022:0.03);
     }
-  }else if(inWaterNow){
-    /* Gentle idle standing concentric ring every ~1.8s while standing in water */
+  }else if(wetNow){
+    /* Gentle idle standing concentric ring every ~1.8s while standing in ANY water */
     waterFX.splashTimer-=dt;
     if(waterFX.splashTimer<=0){
       waterFX.splashTimer=1.8;
-      if(window.__pushWaterRipple)window.__pushWaterRipple(P.pos.x,P.pos.z,0.38,true);
+      spawnRipple(P.pos.x,P.pos.z,inSmall?0.72:1.25,0.55,false,surfY);
+      if(!inSmall&&window.__pushWaterRipple)window.__pushWaterRipple(P.pos.x,P.pos.z,0.38,true);
     }
     waterFX.disturb=Math.max(0.15,waterFX.disturb-dt*0.25);
   }else{
@@ -126,19 +176,11 @@ function updateWaterFX(dt){
 }
 
 /* ---------- planar reflection ----------
-   The lake/river reflect the real scene: each frame (desktop) or
-   every second frame (phone) the world is rendered from a camera
-   mirrored across the water plane into a low-res half-float
-   target, with an oblique near-plane clipped at the waterline so
-   nothing below the surface leaks into the reflection. The water
-   shader samples it projectively with ripple distortion.
-   Skipped on software GL, in Car/Sky modes, and when the camera
-   is underwater — the shader's sky-gradient reflection covers
-   those. Cost is bounded: 768px desktop / 384px phone, no MSAA,
-   shadow map not re-rendered (autoUpdate is off). */
+   Desktop: 512px every 2nd frame. Phone auto/med: 384px every 4th frame.
+   Low/software GL falls back cleanly to Fresnel sky+clouds+sun reflection. */
 var waterRefl=(function(){
   if(SOFTWARE_GL)return null;
-  var size=IS_DESKTOP?512:256;
+  var size=IS_DESKTOP?512:384;
   var rt=new THREE.WebGLRenderTarget(size,size,
     {type:IS_DESKTOP?THREE.HalfFloatType:THREE.UnsignedByteType,samples:0});
   rt.texture.minFilter=THREE.LinearFilter;
@@ -154,9 +196,9 @@ var waterRefl=(function(){
 })();
 function updateWaterReflection(){
   if(!waterRefl||typeof waterUniforms==='undefined')return;
-  /* Mobile low/med/auto: use fast Fresnel sky+sun water reflection instead of a 2nd full-scene 3D pass */
+  /* Phone low preset skips planar RT; auto/med/high use 384px every 4th frame! */
   var qp=window.__qualityPreset||'auto';
-  if(IS_PHONE&&(qp==='low'||qp==='med'||qp==='auto')){
+  if(IS_PHONE&&qp==='low'){
     waterUniforms.uReflectOn.value=0;
     return;
   }
@@ -179,7 +221,7 @@ function updateWaterReflection(){
     camera.position.y>-0.05&&nearWater;
   if(!on){waterUniforms.uReflectOn.value=0;return;}
   waterRefl.frame++;
-  var baseEvery=IS_DESKTOP?(waterFX.reflEvery||2):8;
+  var baseEvery=IS_DESKTOP?(waterFX.reflEvery||2):4;
   var every=waterRefl.slow>12?baseEvery+6:(waterRefl.slow>5?baseEvery+3:baseEvery);
   if(waterRefl.frame%every!==0)return;
   var R=waterRefl,vc=R.vcam;
@@ -1417,6 +1459,11 @@ var AETHERIA_WATER=(function(){
   stats.initMs=Math.round(performance.now()-waterInitT);
   return{
     level:LEVEL,stats:stats,volumes:volumes,
+    smallWaters:window.__smallWaters||[],
+    nearPatch:waterFX.nearPatch||null,
+    reflRT:waterRefl?waterRefl.rt:null,
+    ripples:waterFX.ripples,
+    ripple:function(x,z,r,str,y){spawnRipple(x,z,r||1.4,str||0.85,false,y);},
     setQuality:setQuality,getQuality:function(){return effective;},
     ensureParticles:ensureParticles,
     sample:sample,impact:impact,update:update,

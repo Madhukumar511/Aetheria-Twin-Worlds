@@ -130,9 +130,12 @@
     if(rnd()<0.38)continue;
     var sm3=samples[wi2],off3=rr(-1.5,1.5);
     var wx2=sm3.x-sm3.dz*off3,wz2=sm3.z+sm3.dx*off3;
-    wetList.push({p:new THREE.Vector3(wx2,groundAt(wx2,wz2)+0.088,wz2),
+    var wy2=groundAt(wx2,wz2)+0.088;
+    var sx2=rr(1.0,1.9),sz2=rr(2.4,4.9);
+    wetList.push({p:new THREE.Vector3(wx2,wy2,wz2),
       ry:Math.atan2(sm3.dx,sm3.dz)+rr(-0.2,0.2),
-      s:new THREE.Vector3(rr(1.0,1.9),1,rr(2.4,4.9))});
+      s:new THREE.Vector3(sx2,1,sz2)});
+    if(window.__registerSmallWater)window.__registerSmallWater(wx2,wy2+0.02,wz2,Math.max(sx2,sz2)*0.72,'puddle');
   }
   var wetGeo=new THREE.CircleGeometry(1,16);wetGeo.rotateX(-Math.PI/2);
   var wetAlpha=canvasTex(128,128,function(g,w,h){
