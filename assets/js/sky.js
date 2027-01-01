@@ -84,13 +84,13 @@ function updateSun(){
   if(overcast)scene.fog.color.lerp(tmpC.set(0x959ea2),0.5*dayFactor);
   if(!sky)scene.background=scene.fog.color;
   /* Clean aerial perspective — foreground & mid-ground razor crisp, mountains softly hazy */
-  scene.fog.near=SOFTWARE_GL?120:lerp(lerp(lerp(95,215,dayFactor),118,goldenFactor),110,overcast);
-  scene.fog.far=SOFTWARE_GL?520:lerp(lerp(lerp(540,1260,dayFactor),740,goldenFactor),660,overcast);
+  scene.fog.near=SOFTWARE_GL?120:lerp(lerp(lerp(95,215,dayFactor),160,goldenFactor),110,overcast);
+  scene.fog.far=SOFTWARE_GL?520:lerp(lerp(lerp(540,1260,dayFactor),900,goldenFactor),660,overcast);
   /* auto exposure: balanced contrast so cobalt sky + golden clouds stay vibrant */
   var camFwd=camera.getWorldDirection(tmpC2v);
   var facing=camFwd.dot(sunDir);
   var sunFacing=Math.max(0,facing);
-  var exposureTarget=clamp(0.56+0.18*dayFactor+goldenFactor*0.05-sunFacing*0.05*dayFactor+(1-dayFactor)*0.16,IS_PHONE?0.60:0.52,0.80);
+  var exposureTarget=clamp(0.56+0.18*dayFactor+goldenFactor*0.05-sunFacing*0.18*dayFactor+(1-dayFactor)*0.16,IS_PHONE?0.60:0.52,0.80);
   exposureState=lerp(exposureState,exposureTarget,0.05);
   renderer.toneMappingExposure=exposureState;
   starMat.opacity=(1-dayFactor)*0.95;

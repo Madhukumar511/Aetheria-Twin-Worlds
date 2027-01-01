@@ -227,7 +227,7 @@ function updateVolumetricMist(dt,t){
   var density=renderTier.mist?(0.55+dawnDusk*1.25+(1-dayFactor)*0.65)*wBoost:0;
   for(var mi=0;mi<mistSprites.length;mi++){
     var m=mistSprites[mi],mud=m.userData;
-    var mop=Math.min(0.32,mud.baseOp*density);
+    var mop=Math.min(0.14,mud.baseOp*density);
     m.material.opacity=mop;
     m.material.color.copy(scene.fog.color).lerp(tmpC.set(dayFactor>0.18?0xebd2a4:0x6d8eb8),dawnDusk*0.42+(1-dayFactor)*0.25);
     var mvis=mop>0.008;
@@ -253,7 +253,7 @@ function updateVolumetricMist(dt,t){
         vfu.uSunCol.value.copy(isSunFog?sun.color:_rayMoonCol);
         vfu.uSunDir.value.copy(isSunFog?sunDir:moonDir);
         vfu.uTime.value=t;
-        vfu.uOpacity.value=Math.min(0.16,vf.userData.baseOp*vfAmt);
+        vfu.uOpacity.value=Math.min(0.08,vf.userData.baseOp*vfAmt);
       }
     }
   }
@@ -263,7 +263,7 @@ function updateVolumetricMist(dt,t){
   var rayStrength=0;
   if(rayAllowed){
     if(isSunRay){
-      rayStrength=(0.72+dawnDusk*1.2)*(wAct==='fog'?1.35:wAct==='cloudy'?0.65:1.0)*Math.max(0.45,dayFactor);
+      rayStrength=(0.36+dawnDusk*0.55)*(wAct==='fog'?1.35:wAct==='cloudy'?0.65:1.0)*Math.max(0.45,dayFactor);
     }else{
       rayStrength=(0.78+0.45*(1-dayFactor))*(wAct==='fog'?1.35:wAct==='cloudy'?0.65:1.0);
     }
