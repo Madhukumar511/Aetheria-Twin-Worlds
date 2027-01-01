@@ -287,8 +287,12 @@ for(var _si=0;_si<_wSnowCount;_si++){
 }
 var _wSnowGeo=new THREE.BufferGeometry();
 _wSnowGeo.setAttribute('position',new THREE.BufferAttribute(_wSnowPos,3));
+var _wSnowCanvas=document.createElement('canvas');_wSnowCanvas.width=_wSnowCanvas.height=64;
+var _wSnowCtx=_wSnowCanvas.getContext('2d');var _wSnowGrad=_wSnowCtx.createRadialGradient(32,32,0,32,32,32);
+_wSnowGrad.addColorStop(0,'rgba(255,255,255,1)');_wSnowGrad.addColorStop(0.45,'rgba(255,255,255,0.75)');_wSnowGrad.addColorStop(1,'rgba(255,255,255,0)');
+_wSnowCtx.fillStyle=_wSnowGrad;_wSnowCtx.fillRect(0,0,64,64);
 var _wSnowMesh=new THREE.Points(_wSnowGeo,new THREE.PointsMaterial({
-  color:0xf2f7ff,size:0.22,transparent:true,opacity:0.82,depthWrite:false
+  color:0xf2f7ff,size:0.14,map:new THREE.CanvasTexture(_wSnowCanvas),alphaTest:0.01,transparent:true,opacity:0.65,depthWrite:false
 }));
 _wSnowMesh.frustumCulled=false;_wSnowMesh.visible=false;scene.add(_wSnowMesh);
 
