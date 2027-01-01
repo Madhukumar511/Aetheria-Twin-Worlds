@@ -151,7 +151,7 @@ if(IS_PHONE){
     'vec3 CustomToneMapping( vec3 color ) {\n'+
     '  vec3 c=ACESFilmicToneMapping(color);\n'+
     '  float l=dot(c,vec3(.2126,.7152,.0722));\n'+
-    '  c*=mix(vec3(.95,1.0,1.06),vec3(1.05,1.0,.93),smoothstep(.05,.7,l));\n'+
+    '  c*=mix(vec3(.98,1.0,1.03),vec3(1.05,1.0,.94),smoothstep(.05,.7,l));\n'+
     '  c=mix(vec3(l),c,1.05);\n'+
     '  return clamp(mix(c,c*c*(3.-2.*c),.18),0.,1.);\n'+
     '}');

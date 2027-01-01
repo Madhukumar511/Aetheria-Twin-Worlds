@@ -622,7 +622,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
   window.__grassTuftTex=grassTuftTex;
   var grassMat=new THREE.MeshStandardMaterial({
     map:grassTuftTex,alphaTest:0.38,side:THREE.DoubleSide,roughness:0.90,metalness:0,
-    emissive:new THREE.Color(0x2a460e),emissiveIntensity:0.28});
+    emissive:new THREE.Color(0x26320c),emissiveIntensity:0.18});
   grassMat.envMapIntensity=0.08; /* prevent cold blue sky HDRI from washing grass grey-blue */
   grassMat.onBeforeCompile=function(sh){
     sh.uniforms.uTime=grassUniform;
@@ -890,10 +890,10 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
       _gcP.set(wx,wy-0.06,wz);
       _gcEuler.set(0,h2*6.28318,0);
       _gcQ.setFromEuler(_gcEuler);
-      /* Lush sunlit emerald & warm meadow-gold palette (no dull grey!) */
-      var hue=0.185+h1*0.075;
-      var sat=0.38+h2*0.28;
-      var lit=0.68+h3*0.24;
+      /* Natural golden-olive meadow grass palette (no neon cyan-green clumps!) */
+      var hue=0.155+h1*0.058;
+      var sat=0.28+h2*0.20;
+      var lit=0.58+h3*0.20;
       _gcCol.setHSL(hue,sat,lit);
       grassCarpet.setColorAt(idx,_gcCol);
       didCol=true;

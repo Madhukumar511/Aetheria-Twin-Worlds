@@ -439,11 +439,12 @@
      is not double-darkened by the old material colour */
   MAT.rock.color.set(0xf2ece2);
   applyPBR(MAT.rock, rock, 1.05, 0.9);
-  MAT.rock.flatShading = true;
+  MAT.rock.flatShading = false;
   /* vertex-coloured twin for displaced rock geometry (moss/AO baked
      into vertex colours); shared MAT.rock stays safe for plain
      cylinders/boxes that have no colour attribute */
   MAT.scanRock = MAT.rock.clone();
+  MAT.scanRock.flatShading = false;
   MAT.scanRock.vertexColors = true;
   MAT.scanRock.userData.scanPBR = true;
 
@@ -505,11 +506,27 @@
       colors[i * 3 + 2] = base * (1 - moss * 0.5);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    geo.computeVertexNormals(); /* non-indexed: flat scan facets */
+    geo.computeVertexNormals();
+    /* Average normals across shared positions so non-indexed icosahedra shade smoothly */
+    var nrm = geo.attributes.normal;
+    var acc = Object.create(null);
+    for (var j = 0; j < pos.count; j++) {
+      var key = Math.round(pos.getX(j) * 1000) + ',' + Math.round(pos.getY(j) * 1000) + ',' + Math.round(pos.getZ(j) * 1000);
+      var a = acc[key];
+      if (!a) { a = [0, 0, 0]; acc[key] = a; }
+      a[0] += nrm.getX(j); a[1] += nrm.getY(j); a[2] += nrm.getZ(j);
+    }
+    for (var k = 0; k < pos.count; k++) {
+      var key2 = Math.round(pos.getX(k) * 1000) + ',' + Math.round(pos.getY(k) * 1000) + ',' + Math.round(pos.getZ(k) * 1000);
+      var b = acc[key2];
+      var len = Math.hypot(b[0], b[1], b[2]) || 1;
+      nrm.setXYZ(k, b[0] / len, b[1] / len, b[2] / len);
+    }
+    nrm.needsUpdate = true;
     geo.computeBoundingSphere();
     return geo;
   }
-  var rockLOD0 = scanRockGeo(SOFTWARE_GL ? 1 : (IS_DESKTOP ? 2 : 1), 11);
+  var rockLOD0 = scanRockGeo(SOFTWARE_GL ? 1 : 2, 11);
   var rockLOD1 = scanRockGeo(1, 23);
   var rockLOD2 = scanRockGeo(0, 37);
 
