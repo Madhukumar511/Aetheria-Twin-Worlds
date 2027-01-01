@@ -474,7 +474,7 @@ function glowSprite(color,scale,opacity){
     colliders.push({x:st[0],z:st[1],r:1.65});
   });
   /* signposts */
-  [[4.5,48,0.5],[-24,2,2.4],[riverX(0)-19,4.5,-1.2],[84,-30,0.9]].forEach(function(sp){
+  [[10.2,48,0.65],[-24,2,2.4],[riverX(0)-19,4.5,-1.2],[84,-30,0.9]].forEach(function(sp){
     var sy=heightAt(sp[0],sp[1]);
     scene.add(cyl(0.055,0.07,2.3,MAT.woodDark,sp[0],sy+1.15,sp[1],8));
     var board=box(1.35,0.26,0.05,MAT.wood,sp[0],sy+1.95,sp[1]);

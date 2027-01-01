@@ -3,11 +3,11 @@
   /* loading preview: painted valley backdrop so the first paint is
      sky/hills/meadow, never a black screen, while modules build */
   background:
-    radial-gradient(ellipse 90% 42% at 50% 108%,#5d7038 0%,#43582c 55%,transparent 72%),
-    radial-gradient(ellipse 70% 34% at 12% 96%,#6b7d42 0%,transparent 70%),
-    radial-gradient(ellipse 80% 38% at 88% 98%,#55683a 0%,transparent 70%),
-    linear-gradient(180deg,#a8c4d4 0%,#c8d4c2 38%,#8a9a68 62%,#5d7038 100%);
-  background-color:#8a9a68;font-family:Georgia,'Palatino Linotype',serif;color:#f3e9d2}
+    radial-gradient(ellipse 90% 42% at 50% 108%,#1e2918 0%,#12180e 58%,transparent 76%),
+    radial-gradient(ellipse 75% 36% at 15% 96%,#25301c 0%,transparent 72%),
+    radial-gradient(ellipse 80% 38% at 88% 98%,#1c2616 0%,transparent 72%),
+    linear-gradient(180deg,#0f1626 0%,#1c2638 36%,#4b3626 68%,#1a2214 100%);
+  background-color:#12100e;font-family:Georgia,'Palatino Linotype',serif;color:#f3e9d2}
   #game{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none}
   #game canvas{display:block;width:100%;height:100%}
   #vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 66%,rgba(10,6,2,.26) 100%);z-index:3}
@@ -139,7 +139,7 @@
   #modebar .btn.on{background:#a06a1e;border-color:#ffd75e;color:#fff8e6}
   #portalFade{position:fixed;inset:0;z-index:9;pointer-events:none;opacity:0;
     transition:opacity .55s ease;display:flex;align-items:center;justify-content:center;
-    background:radial-gradient(circle at center,rgba(190,240,255,.92) 0%,rgba(110,90,220,.75) 34%,rgba(8,6,24,.96) 78%)}
+    background:radial-gradient(circle at center,rgba(48,96,145,.88) 0%,rgba(42,32,96,.86) 38%,rgba(8,6,20,.96) 78%)}
   #portalFade .lab{font-size:clamp(26px,6vw,54px);letter-spacing:.34em;text-transform:uppercase;
     color:#fff;text-shadow:0 2px 24px rgba(90,200,255,.9);text-align:center;padding-left:.34em}
   #switchWheel{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;

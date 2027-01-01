@@ -136,6 +136,8 @@ try{
 }
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,IS_DESKTOP?1.75:1.0));
 renderer.setSize(innerWidth,innerHeight);
+renderer.setClearColor(0x141820,1);
+renderer.clear();
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.autoUpdate=false;
 renderer.shadowMap.needsUpdate=true;

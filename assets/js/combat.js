@@ -874,10 +874,11 @@ function ensureSwordAttached(){
   if(bones&&bones.rh){
     if(window.weaponMount.parent!==bones.rh){
       bones.rh.add(window.weaponMount);
-      window.weaponMount.position.set(0.01,-0.085,0.025);
+      /* Exact palm center between RightHandIndex1/Middle1/Ring1 (+0.040Y) */
+      window.weaponMount.position.set(0.008,0.052,0.002);
       /* Aim blade cleanly forward out of Wade's clenched right fist */
-      window.weaponMount.rotation.set(0,-Math.PI/2,Math.PI*0.08);
-      window.weaponMount.scale.setScalar(1.08);
+      window.weaponMount.rotation.set(0,-Math.PI/2,Math.PI*0.04);
+      window.weaponMount.scale.setScalar(0.95);
     }
     return;
   }

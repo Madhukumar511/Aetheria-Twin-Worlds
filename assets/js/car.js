@@ -435,8 +435,17 @@ window.__spawnRealParkedFleet=function(gtModel,coupeModel){
     }
   }
   var geo=new THREE.CircleGeometry(1,18);geo.rotateX(-Math.PI/2);
-  var mat=std({color:0x3d3428,transparent:true,opacity:0.32,roughness:0.95,metalness:0});
-  mat.envMapIntensity=0.04;
+  var pAlpha=canvasTex(128,128,function(g,w,h){
+    var gr=g.createRadialGradient(w/2,h/2,w*0.08,w/2,h/2,w*0.49);
+    gr.addColorStop(0,'rgba(255,255,255,0.85)');
+    gr.addColorStop(0.55,'rgba(255,255,255,0.32)');
+    gr.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle=gr;g.fillRect(0,0,w,h);
+  });
+  pAlpha.wrapS=pAlpha.wrapT=THREE.ClampToEdgeWrapping;
+  var mat=std({color:0x4a3e2e,alphaMap:pAlpha,transparent:true,opacity:0.14,roughness:0.65,metalness:0.05,
+    depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  mat.envMapIntensity=0.18;
   instanced(geo,mat,list,false);
 })();
 /* flowering vines on cabins and fences */
