@@ -412,9 +412,9 @@ function updateWeather(dt){
       rm.road.envMapIntensity=lerp(0.45,2.75,w);
     }
     if(rm.puddle){
-      rm.puddle.opacity=lerp(0.32,0.74,w);
-      rm.puddle.roughness=lerp(0.12,0.03,w);
-      rm.puddle.envMapIntensity=lerp(1.75,2.95,w);
+      rm.puddle.opacity=lerp(0.05,0.58,Math.max(0,(w-0.25)/0.75));
+      rm.puddle.roughness=lerp(0.16,0.03,w);
+      rm.puddle.envMapIntensity=lerp(1.2,2.85,w);
     }
     if(rm.streets){
       for(var si2=0;si2<rm.streets.length;si2++){

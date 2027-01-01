@@ -372,7 +372,7 @@ function fenceRun(x1,z1,x2,z2){
       colliders.push({x:sx,z:sz,r:1.45});
     });
     /* signposts at the junctions a traveller actually reaches */
-    [[-35.6,4.5,0.5],[2.5,53.5,-0.7],[-46,-31.5,2.4],
+    [[-35.6,4.5,0.5],[11.8,53.5,-0.7],[-46,-31.5,2.4],
      [-24,-11,1.2]].forEach(function(sg){
       var sx2=sg[0],sz2=sg[1],sy2=heightAt(sx2,sz2);
       var post=cyl(0.06,0.08,2.5,MAT.woodDark,sx2,sy2+1.25,sz2,7);

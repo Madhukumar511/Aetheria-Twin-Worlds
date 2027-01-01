@@ -147,11 +147,11 @@
   });
   wetAlpha.wrapS=wetAlpha.wrapT=THREE.ClampToEdgeWrapping;
   var wetMat=new THREE.MeshPhysicalMaterial({
-    color:0x1b222a,alphaMap:wetAlpha,transparent:true,opacity:0.42,
-    roughness:0.11,metalness:0.35,clearcoat:1.0,clearcoatRoughness:0.04,
+    color:0x4b5254,alphaMap:wetAlpha,transparent:true,opacity:0.06,
+    roughness:0.14,metalness:0.25,clearcoat:1.0,clearcoatRoughness:0.04,
     depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3
   });
-  wetMat.envMapIntensity=2.1;
+  wetMat.envMapIntensity=1.6;
   var wetMesh=instanced(wetGeo,wetMat,wetList,false);
   wetMesh.renderOrder=1;wetMesh.receiveShadow=false;
   window.__wetRoadMats={road:mat,puddle:wetMat,streets:[]};
