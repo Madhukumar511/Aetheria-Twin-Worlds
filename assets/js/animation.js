@@ -1525,6 +1525,7 @@ function onResize(){
   renderer.setSize(innerWidth,innerHeight);
   if(composer)composer.setSize(innerWidth,innerHeight);
   if(gradePass)gradePass.uniforms.uTexel.value.set(1/innerWidth,1/innerHeight);
+  if(window.__aetheriaFX)window.__aetheriaFX.resize();
 }
 window.addEventListener('resize',onResize);
 /* seamless streaming: distant districts/actors stop rendering,

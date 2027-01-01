@@ -393,7 +393,7 @@
   var MODULES = [
     'core', 'land', 'mapdesign', 'textures', 'scanned', 'world', 'vegetation', 'twiggy', 'buildings', 'characters',
     'animals', 'valley', 'car', 'roads', 'modes', 'city', 'collectibles', 'outer', 'forest',
-    'realism', 'deform', 'models', 'water', 'combat', 'boss-pack', 'rendering', 'state', 'sky',
+    'realism', 'deform', 'models', 'water', 'combat', 'boss-pack', 'rendering', 'state', 'sky', 'atmosphere',
     'physics', 'locomotion', 'animlib', 'toolbox', 'minimap', 'animation'
   ];
   /* QA/reporting only (window.AETHERIA_QA): never on the Ready
