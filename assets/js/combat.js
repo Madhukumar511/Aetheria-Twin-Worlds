@@ -627,12 +627,13 @@ window.__applyGenshinSword=function(dt,t){
     var sm=clamp(spd/2.6,0,1);
     var sph=t*(sm>0.15?4.6:2.2);
     var sn=Math.sin(sph),cs=Math.cos(sph);
-    /* Tilt whole body smoothly instead of bending spine/neck past anatomical limits */
-    b.hs.rotation.x=lerp(0.22,0.58,sm)+Math.sin(sph*0.5)*0.04;
-    b.hs.rotation.z=sn*0.06*sm;
-    _gsMulRot(b.sp1,0.06*sm,sn*0.10*sm,0,1);
-    _gsMulRot(b.sp2,0.04,sn*0.08*sm,0,1);
-    _gsMulRot(b.head,lerp(-0.14,-0.22,sm),0,0,1);
+    /* Tilt whole body smoothly forward (treading ~0.28 -> horizontal swim ~1.08 rad)
+       so Wade actually swims through water with zero neck stretching */
+    b.hs.rotation.x=lerp(0.28,1.08,sm)+Math.sin(sph*0.5)*0.04;
+    b.hs.rotation.z=sn*0.08*sm;
+    _gsMulRot(b.sp1,0.04*sm,sn*0.12*sm,0,1);
+    _gsMulRot(b.sp2,0.02,sn*0.08*sm,0,1);
+    _gsMulRot(b.head,lerp(-0.14,-0.32,sm),0,0,1);
     /* Smooth alternating arm pulls (moving) or gentle sculling (idle tread) */
     if(sm>0.15){
       _gsMulRot(b.la,-1.55+sn*0.95*sm,-0.15+cs*0.45*sm,-0.32-Math.max(0,cs)*0.38*sm,1);

@@ -367,7 +367,10 @@ $('switchBtn').addEventListener('click',function(){openSwitchWheel();});
   try{fpsOn=localStorage.getItem('aetheria_live_fps')==='1';}catch(err){}
   function applyFps(on){
     fpsOn=!!on;window.__liveFpsOn=fpsOn;
-    if(badge)badge.classList.toggle('on',fpsOn);
+    if(badge){
+      badge.classList.toggle('on',fpsOn);
+      if(fpsOn&&!badge.textContent)badge.textContent=(typeof __perf!=='undefined'&&__perf.fps)?(__perf.fps+' FPS · '+(__perf.ms||0).toFixed(0)+'ms'):'FPS …';
+    }
     if(fb){fb.textContent='Live FPS: '+(fpsOn?'ON':'OFF');fb.classList.toggle('on',fpsOn);}
     try{localStorage.setItem('aetheria_live_fps',fpsOn?'1':'0');}catch(err){}
   }
