@@ -35,13 +35,13 @@ function updateSun(){
   nightRayFactor=sstep(0.18,-0.08,sunDir.y);
   if(sky){
     sky.material.uniforms.sunPosition.value.copy(sunDir);
-    /* Kept strictly below blowout range so volumetric clouds & sun rays read clearly! */
-    sky.material.uniforms.rayleigh.value=lerp(1.9,1.05,dayFactor)+dusk*0.55+dawn*0.45+twilight*0.8;
-    sky.material.uniforms.turbidity.value=lerp(1.8,1.5,noon)+dusk*1.3+dawn*1.1;
+    /* Rich cinematic slate-blue zenith + warm peach horizon without milky white blowout */
+    sky.material.uniforms.rayleigh.value=lerp(2.75,1.95,dayFactor)+dusk*0.72+dawn*0.62+twilight*0.9;
+    sky.material.uniforms.turbidity.value=lerp(1.35,1.15,noon)+dusk*0.72+dawn*0.65;
     if(sky.material.uniforms.mieCoefficient)
-      sky.material.uniforms.mieCoefficient.value=0.0014+noon*0.0005+dusk*0.0022+dawn*0.0020;
+      sky.material.uniforms.mieCoefficient.value=0.00085+noon*0.0003+dusk*0.0012+dawn*0.0011;
     if(sky.material.uniforms.mieDirectionalG)
-      sky.material.uniforms.mieDirectionalG.value=lerp(0.75,0.82,goldenFactor);
+      sky.material.uniforms.mieDirectionalG.value=lerp(0.84,0.88,goldenFactor);
   }
   var isDay=sunDir.y>-0.04;
   var lightDir=isDay?sunDir:moonDir;
@@ -53,7 +53,7 @@ function updateSun(){
   sun.target.updateMatrixWorld();
   var overcast=(typeof gameMode!=='undefined'&&gameMode==='car')?1:0;
   if(isDay){
-    sun.intensity=(2.65+noon*0.55+dusk*0.35)*sstep(-0.04,0.20,sunDir.y)*(1-overcast*0.35);
+    sun.intensity=(2.65+noon*0.5+dusk*0.45)*sstep(-0.04,0.20,sunDir.y)*(1-overcast*0.35);
     sun.color.copy(tmpC.copy(cSunWarm).lerp(cSunNoon,sstep(0.08,0.58,sunDir.y)));
     if(dawn>0.01)sun.color.lerp(cSunDawn,dawn*0.65);
     if(overcast)sun.color.lerp(tmpC2.set(0xe4e0d4),0.55);
@@ -62,31 +62,30 @@ function updateSun(){
     sun.intensity=0.88+nightRayFactor*0.28;
     sun.color.copy(cMoon);
   }
-  /* Balanced RDR2 sky/earth bounce so shaded sides of trees, bushes & hero
-     catch soft sky reflection instead of turning into pitch-black silhouettes */
-  hemi.intensity=(0.24+lerp(0.68,0.56,goldenFactor)*dayFactor)*(1+overcast*0.35);
-  hemi.color.copy(tmpC.set(0x3a4f72).lerp(tmpC2.set(0xc6d4de),dayFactor))
-    .lerp(tmpC2.set(0xd8c6a6),dusk*0.42)
-    .lerp(tmpC2.set(0xd9aca2),dawn*0.45)
+  /* Cool sky fill / warm earth bounce so shaded foliage reads rich instead of flat grey */
+  hemi.intensity=(0.24+lerp(0.62,0.50,goldenFactor)*dayFactor)*(1+overcast*0.35);
+  hemi.color.copy(tmpC.set(0x3a4f72).lerp(tmpC2.set(0x9ab8d4),dayFactor))
+    .lerp(tmpC2.set(0xc9b08a),dusk*0.38)
+    .lerp(tmpC2.set(0xd2a195),dawn*0.42)
     .lerp(tmpC2.set(0x6e627e),twilight*0.48);
-  hemi.groundColor.copy(tmpC.set(0x1f2430).lerp(tmpC2.set(0x5a4c34),dayFactor));
-  amb.intensity=0.045+0.055*dayFactor+overcast*0.02;
-  /* Distinct fog colors per time phase (moody pearl-slate golden hour matching RDR2 refs) */
+  hemi.groundColor.copy(tmpC.set(0x1f2430).lerp(tmpC2.set(0x52442e),dayFactor));
+  amb.intensity=0.04+0.045*dayFactor+overcast*0.02;
+  /* Warm atmospheric horizon fog for volumetric depth */
   scene.fog.color.copy(cNight)
-    .lerp(cDay,dayFactor)
-    .lerp(cDusk,dusk*0.68)
-    .lerp(cDawn,dawn*0.62)
+    .lerp(tmpC.set(0xa6b9c6),dayFactor)
+    .lerp(tmpC2.set(0xbda688),dusk*0.72)
+    .lerp(cDawn,dawn*0.58)
     .lerp(cTwilight,twilight*0.58);
-  if(overcast)scene.fog.color.lerp(tmpC.set(0x9ea5a6),0.5*dayFactor);
+  if(overcast)scene.fog.color.lerp(tmpC.set(0x959ea2),0.5*dayFactor);
   if(!sky)scene.background=scene.fog.color;
-  /* Dense RDR2 atmospheric horizon fog dissolves far boxy trees seamlessly into mist */
-  scene.fog.near=SOFTWARE_GL?80:lerp(lerp(lerp(28,68,dayFactor),32,goldenFactor),52,overcast);
-  scene.fog.far=SOFTWARE_GL?260:lerp(lerp(lerp(165,295,dayFactor),185,goldenFactor),240,overcast);
-  /* auto exposure: clamped so sky NEVER clips to pure white! */
+  /* Atmospheric volumetric fog dissolves far forest canopies into warm haze */
+  scene.fog.near=SOFTWARE_GL?80:lerp(lerp(lerp(24,52,dayFactor),26,goldenFactor),44,overcast);
+  scene.fog.far=SOFTWARE_GL?260:lerp(lerp(lerp(145,235,dayFactor),158,goldenFactor),205,overcast);
+  /* auto exposure: balanced contrast so sky blue + golden clouds stay vibrant */
   var camFwd=camera.getWorldDirection(tmpC2v);
   var facing=camFwd.dot(sunDir);
   var sunFacing=Math.max(0,facing);
-  var exposureTarget=clamp(0.58+0.18*dayFactor+goldenFactor*0.04-sunFacing*0.07*dayFactor+(1-dayFactor)*0.16,0.52,0.82);
+  var exposureTarget=clamp(0.50+0.16*dayFactor+goldenFactor*0.03-sunFacing*0.06*dayFactor+(1-dayFactor)*0.18,0.48,0.72);
   exposureState=lerp(exposureState,exposureTarget,0.05);
   renderer.toneMappingExposure=exposureState;
   starMat.opacity=(1-dayFactor)*0.95;
@@ -95,18 +94,18 @@ function updateSun(){
   if(typeof starPoints!=='undefined')starPoints.position.set(P.pos.x,0,P.pos.z);
   if(sky)sky.position.set(P.pos.x,0,P.pos.z);
   moon.lookAt(camera.position);
-  /* Luminous golden sun glare (rich solar bloom without washing out the whole sky) */
-  var lowBoost=sstep(0.58,0.05,sunDir.y);
-  var glareAmt=dayFactor*sstep(0.20,0.88,facing)*(0.52+0.78*lowBoost);
-  if(glareAmt>0.01)glareAmt*=1-sunOcclusion()*0.55;
-  sunGlare.material.opacity=Math.min(0.54,glareAmt*0.44);
-  sunCore.material.opacity=Math.min(0.92,glareAmt*0.80);
-  sunGlare.scale.set(185+lowBoost*110,185+lowBoost*110,1);
+  /* Crisp golden sun disc + controlled corona (zero white sky washout) */
+  var lowBoost=sstep(0.55,0.05,sunDir.y);
+  var glareAmt=dayFactor*sstep(0.32,0.92,facing)*(0.42+0.62*lowBoost);
+  if(glareAmt>0.01)glareAmt*=1-sunOcclusion()*0.72;
+  sunGlare.material.opacity=Math.min(0.36,glareAmt*0.30);
+  sunCore.material.opacity=Math.min(0.78,glareAmt*0.66);
+  sunGlare.scale.set(130+lowBoost*75,130+lowBoost*75,1);
   sunGlare.position.copy(camera.position).addScaledVector(sunDir,1400);
   sunCore.position.copy(sunGlare.position);
-  var coreScale=46+lowBoost*28;
+  var coreScale=32+lowBoost*18;
   sunCore.scale.set(coreScale,coreScale,1);
-  sunGlare.material.color.copy(tmpC.copy(cSunWarm).lerp(tmpC2.set(0xfff4dc),
+  sunGlare.material.color.copy(tmpC.copy(cSunWarm).lerp(tmpC2.set(0xfff0c8),
     sstep(0.03,0.52,sunDir.y)));
   /* lanterns come on during golden hour/dusk/night */
   var lampOn=1-sstep(0.12,0.40,sunDir.y);

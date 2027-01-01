@@ -712,7 +712,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
 
   /* Static meadow tufts around spawn for extra close-up lushness */
   var tufts=[];tries=0;
-  var _tuftTarget=Math.round((IS_DESKTOP?3600:1250)*QF*DENS);
+  var _tuftTarget=Math.round((IS_DESKTOP?3600:850)*QF*DENS);
   var _carSpawnX=(typeof carState!=='undefined')?carState.x:-3.8;
   var _carSpawnZ=(typeof carState!=='undefined')?carState.z:50.2;
   while(tufts.length<_tuftTarget&&tries++<42000){
@@ -728,18 +728,18 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
       c:tmpCol.setHSL(0.14+rnd()*0.075,rr(0.24,0.42),rr(0.56,0.78)).clone()});
   }
   window.__grassA=instanced(starGeo,grassMat,tufts,false,
-    {maxDist:IS_DESKTOP?74:52,cell:90,grass:true});
+    {maxDist:IS_DESKTOP?74:44,cell:90,grass:true});
   window.__grassB=null;
   window.__grassCount=tufts.length;
 
   /* Infinite off-road grass carpet wrapping around player/car everywhere */
-  var CG_N=SOFTWARE_GL?22:(IS_DESKTOP?74:34);
-  var CG_CELL=SOFTWARE_GL?1.8:(IS_DESKTOP?1.08:1.32);
+  var CG_N=SOFTWARE_GL?22:(IS_DESKTOP?74:26);
+  var CG_CELL=SOFTWARE_GL?1.8:(IS_DESKTOP?1.08:1.48);
   var CG_TOTAL=CG_N*CG_N;
   var grassCarpet=new THREE.InstancedMesh(starGeo,grassMat,CG_TOTAL);
   grassCarpet.name='offroad-grass-carpet';
   grassCarpet.castShadow=false;
-  grassCarpet.receiveShadow=true;
+  grassCarpet.receiveShadow=IS_DESKTOP;
   grassCarpet.frustumCulled=false;
   var _gcQ=new THREE.Quaternion(),_gcP=new THREE.Vector3(),_gcS=new THREE.Vector3(),_gcM=new THREE.Matrix4();
   var _gcEuler=new THREE.Euler(),_gcCol=new THREE.Color();

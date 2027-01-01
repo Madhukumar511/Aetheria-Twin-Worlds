@@ -395,9 +395,17 @@
     var cols = willow ?
       [0x4f752f, 0x5c8438, 0x6b9440, 0x7aa34a, 0x86ae52, 0x749a44, 0x8eb858] :
       [0x3b612b, 0x487234, 0x55803d, 0x628f45, 0x709e4e, 0x598642, 0x7ba956, 0x4f7b3a];
-    var icoDetail = (IS_DESKTOP && !SOFTWARE_GL) ? 1 : 0;
+    var icoDetail = SOFTWARE_GL ? 0 : 1;
     blobs.forEach(function (b, i) {
-      parts.push({ geo: new THREE.IcosahedronGeometry(1, icoDetail),
+      var bg = new THREE.IcosahedronGeometry(1, icoDetail);
+      var bp = bg.attributes.position;
+      for (var vi = 0; vi < bp.count; vi++) {
+        var vx = bp.getX(vi), vy = bp.getY(vi), vz = bp.getZ(vi);
+        var lump = 1.0 + 0.14 * Math.sin(vx * 4.1 + i) * Math.cos(vy * 3.7 - vz * 2.9);
+        bp.setXYZ(vi, vx * lump, vy * (0.94 + 0.10 * lump), vz * lump);
+      }
+      bg.computeVertexNormals();
+      parts.push({ geo: bg,
         color: cols[i % cols.length],
         m: m4(b[0], b[1], b[2], i * 1.37, b[3], b[4], b[3] * (0.9 + (i % 3) * 0.08)) });
     });
@@ -406,8 +414,8 @@
   var nearGeos = [coniferGeo(false), coniferGeo(true),
     broadGeo(false), broadGeo(true)];
   var nearMat = new THREE.MeshStandardMaterial({ vertexColors: true,
-    roughness: 0.96, flatShading: true });
-  nearMat.envMapIntensity = 0.06;
+    roughness: 0.90, flatShading: false });
+  nearMat.envMapIntensity = 0.16;
   if (typeof patchLeafWind === 'function')
     patchLeafWind(nearMat, 0.005, 1.0);
   patchNear(nearMat, false);

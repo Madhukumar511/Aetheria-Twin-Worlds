@@ -1021,7 +1021,7 @@ function frame(ts){
      shadows at 20-30 Hz. Chunk culling + cast-distance streaming
      (updateStreaming) keep the per-frame shadow pass small. */
   if(!SOFTWARE_GL){
-    var shEvery=IS_DESKTOP?1:((typeof driving!=='undefined'&&driving)?2:3);
+    var shEvery=IS_DESKTOP?1:((typeof driving!=='undefined'&&driving)?3:5);
     renderer.shadowMap.needsUpdate=started?(frameCount%shEvery===0):(frameCount%20===0);
   }
   else if(frameCount%14===0)renderer.shadowMap.needsUpdate=true;
@@ -1056,7 +1056,7 @@ function frame(ts){
        frameCount>(IS_DESKTOP?200:95)&&!window.__modelsStreaming){
       __perf.evalAt=frameCount+(IS_DESKTOP?45:30);
       var ema=__perf.emaMs;
-      if(ema>(IS_DESKTOP?19.5:21.0)&&renderScale>qualityFloor){
+      if(ema>(IS_DESKTOP?19.5:18.5)&&renderScale>qualityFloor){
         __perf.slowEvals=(__perf.slowEvals||0)+1;
         if(__perf.slowEvals>=2){
           __perf.slowEvals=0;
@@ -1064,7 +1064,7 @@ function frame(ts){
           renderer.setPixelRatio(renderScale);
           if(composer)composer.setPixelRatio(renderScale);
           onResize();
-          __perf.cooldownUntil=frameCount+90;
+          __perf.cooldownUntil=frameCount+75;
           if(renderScale<=0.85){useBloom=false;setGrass(0.45);}
         }
       }else if(ema>0&&ema<15.8&&renderScale<qualityMaxScale){
@@ -1165,13 +1165,13 @@ function frame(ts){
       if(started&&!__perf.govReset){__perf.govReset=true;
         if(__drawScale<0.85){__drawScale=0.85;
           window.__drawScale=__drawScale;updateStreaming();}}
-      if(__perf.draws>__perf.budget.draws&&
-         __drawScale>(started?0.55:0.70)){
-        __drawScale=Math.max(started?0.55:0.70,__drawScale*0.84);
+      if(__perf.draws>180&&
+         __drawScale>(started?0.50:0.65)){
+        __drawScale=Math.max(started?0.50:0.65,__drawScale*0.84);
         window.__drawScale=__drawScale;
         updateStreaming();
-      }else if(__perf.draws<165&&__drawScale<1){
-        __drawScale=Math.min(1,__drawScale*1.10);
+      }else if(__perf.draws<150&&__drawScale<1){
+        __drawScale=Math.min(1,__drawScale*1.08);
         window.__drawScale=__drawScale;
         updateStreaming();
       }
