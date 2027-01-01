@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>AETHERIA — Twin Worlds</title>
-<link rel="stylesheet" href="assets/css/game.css?v=20270101b">
+<link rel="stylesheet" href="assets/css/game.css?v=20270101c">
 </head>
 <body class="prestart">
 <div id="game"></div>
@@ -146,6 +146,8 @@
     <option value="med">Quality: Medium</option>
     <option value="low">Quality: Low</option>
   </select>
+  <button class="btn" id="emoteBtn" type="button">✦ Emote</button>
+  <button class="btn" id="resetBtn" type="button">↺ Reset</button>
   <div id="perfLine" aria-label="Performance" title="Tap to toggle on-screen perf overlay (F3)">measuring…</div>
 </div>
 <div id="perfOverlay" hidden style="position:fixed;top:118px;left:12px;z-index:900;pointer-events:none;background:rgba(10,14,20,0.86);border:1px solid rgba(110,231,183,0.45);border-radius:8px;padding:8px 10px;font:600 11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:#f5f2e6;white-space:pre;min-width:190px;box-shadow:0 6px 20px rgba(0,0,0,0.4)">PERF</div>
@@ -163,18 +165,18 @@
 </div>
 <div id="nearMiss"><div class="big"></div><div class="small"></div></div>
 <div class="hud" id="joy"><div id="joyKnob"></div></div>
+<div class="hud" id="controlsUtil">
+  <button class="btn util-pill" id="swordBtn" type="button">EQUIP</button>
+  <button class="btn util-pill" id="lockBtn" type="button">LOCK</button>
+  <button class="btn util-pill" id="runBtn" type="button">RUN</button>
+</div>
 <div class="hud" id="controls">
-  <button class="btn ctrl-sm" id="emoteBtn" type="button">EMOTE</button>
-  <button class="btn ctrl-sm" id="swordBtn" type="button">EQUIP</button>
-  <button class="btn ctrl-sm" id="blockBtn" type="button">BLOCK</button>
-  <button class="btn ctrl-sm" id="dodgeBtn" type="button">DODGE</button>
-  <button class="btn ctrl-sm" id="runBtn" type="button">RUN</button>
-  <button class="btn ctrl-sm" id="resetBtn" type="button">RESET</button>
-  <button class="btn ctrl-sm" id="lockBtn" type="button">LOCK</button>
   <button class="btn ctrl-md" id="heavyBtn" type="button">HEAVY</button>
-  <button class="btn ctrl-md" id="actBtn" type="button">RIDE /<br>USE</button>
-  <button class="btn ctrl-lg" id="attackBtn" type="button">ATK</button>
+  <button class="btn ctrl-md" id="blockBtn" type="button">PARRY</button>
+  <button class="btn ctrl-md" id="dodgeBtn" type="button">DODGE</button>
   <button class="btn ctrl-md" id="jumpBtn" type="button">JUMP</button>
+  <button class="btn ctrl-sm" id="actBtn" type="button">USE</button>
+  <button class="btn ctrl-lg" id="attackBtn" type="button">ATK</button>
 </div>
 
 <div id="worldMapOverlay" role="dialog" aria-label="Aetheria World Map">

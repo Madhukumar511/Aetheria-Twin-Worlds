@@ -1125,16 +1125,22 @@ function _executeStrikeHit(kind){
     if(window.AETHERIA_AUDIO)window.AETHERIA_AUDIO.setState('boss',{manual:true,holdMs:2500});
     updateBossHUD();
   }
-  if(boss.state==='sleep'||boss.defeated)return;
-  var d=bossDist();
-  var reach=kind==='heavy'||kind==='airHeavy'?7.2:
-    kind==='thrust'?7.6:kind==='kick'?5.0:6.2;
-  if(d<reach){
-    var base=kind==='heavy'?105:kind==='airHeavy'?140:kind==='air'?68:
-      kind==='thrust'?85:kind==='uppercut'?90:kind==='kick'?42:
-      56+combat.combo*12;
-    if(boss.state==='stagger')base*=1.6;
-    damageBoss(base,kind==='heavy'||kind==='airHeavy'||combat.combo===3);
+  /* Hit ANY of the 4 live bosses within generous fair reach */
+  var reach=kind==='heavy'||kind==='airHeavy'?7.8:
+    kind==='thrust'?8.2:kind==='kick'?5.6:6.8;
+  var base=kind==='heavy'?112:kind==='airHeavy'?150:kind==='air'?74:
+    kind==='thrust'?92:kind==='uppercut'?96:kind==='kick'?48:
+    62+combat.combo*14;
+  if(boss.state!=='sleep'&&!boss.defeated&&bossDist()<reach){
+    damageBoss(boss.state==='stagger'?base*1.65:base,kind==='heavy'||kind==='airHeavy'||combat.combo===3);
+  }
+  if(window.__extraBosses&&window.__damageExtraBoss){
+    for(var ebi=0;ebi<window.__extraBosses.length;ebi++){
+      var eb=window.__extraBosses[ebi];
+      if(!eb.defeated&&Math.hypot(eb.x-P.pos.x,eb.z-P.pos.z)<reach){
+        window.__damageExtraBoss(eb,base,kind==='heavy'||kind==='airHeavy'||combat.combo===3);
+      }
+    }
   }
 }
 function startAttack(kind){
@@ -1143,7 +1149,7 @@ function startAttack(kind){
      of a swing queues the next combo hit seamlessly — zero dropped inputs! */
   if(combat.attack>0){
     var durNow=Math.max(0.05,combat.attackDur||0.42);
-    if(combat.attack<durNow*0.58)combat.bufferedAttack=kind;
+    if(combat.attack<durNow*0.64)combat.bufferedAttack=kind;
     return;
   }
   if(!combat.drawn&&kind!=='kick'){
@@ -1152,49 +1158,50 @@ function startAttack(kind){
   }
   combat.lastUseT=elapsed;
   combat.bufferedAttack=null;
-  if(boss.deathblowReady&&!boss.defeated&&bossDist()<10.5){
+  if(boss.deathblowReady&&!boss.defeated&&bossDist()<11.0){
     performDeathblow();
     return;
   }
-  var cost=kind==='heavy'?24:kind==='airHeavy'?28:
-    kind==='thrust'?16:kind==='uppercut'?18:kind==='kick'?10:12;
+  var cost=kind==='heavy'?22:kind==='airHeavy'?26:
+    kind==='thrust'?14:kind==='uppercut'?16:kind==='kick'?8:10;
   if(P.stamina<cost){toast('Exhausted','Stamina too low');return;}
   P.stamina-=cost;
   combat.attackKind=kind;
-  combat.attack=kind==='heavy'||kind==='airHeavy'?0.54:
-    kind==='thrust'?0.44:kind==='uppercut'?0.48:kind==='kick'?0.38:0.36;
+  combat.attack=kind==='heavy'||kind==='airHeavy'?0.50:
+    kind==='thrust'?0.40:kind==='uppercut'?0.44:kind==='kick'?0.34:0.32;
   combat.attackDur=combat.attack;
   if(kind==='light'){
     if(combat.comboTimer<=0||combat.comboInit){combat.combo=3;combat.comboInit=false;}
     combat.combo=(combat.combo+1)%4; /* forehand, backhand, 360 spin, lunge thrust */
-    combat.comboTimer=1.8;
+    combat.comboTimer=2.0;
   }
-  /* Soft auto-target facing magnet toward the boss within 18 m */
-  var bdNow=bossDist();
-  var la=(combat.lockOn||(!boss.defeated&&bdNow<18&&boss.state!=='sleep'))
-    ?Math.atan2(boss.x-P.pos.x,boss.z-P.pos.z):P.facing;
+  /* Magnetic auto-target facing toward nearest LIVE boss (all 4!) within 22 m */
+  var nb=window.__nearestLiveBoss?window.__nearestLiveBoss(22):null;
+  var la=nb?Math.atan2(nb.x-P.pos.x,nb.z-P.pos.z):
+    ((combat.lockOn&&!boss.defeated)?Math.atan2(boss.x-P.pos.x,boss.z-P.pos.z):P.facing);
   P.facing=la;
-  var lunge=P.grounded?(kind==='heavy'?6.0:kind==='thrust'?7.6:
-    kind==='kick'?3.8:(combat.combo===3?7.2:4.8)):3.0;
+  var lunge=P.grounded?(kind==='heavy'?6.8:kind==='thrust'?8.4:
+    kind==='kick'?4.4:(combat.combo===3?7.8:5.4)):3.4;
   if(kind==='uppercut'&&P.grounded){P.vy=3.8;P.grounded=false;
     if(typeof LOCO!=='undefined')LOCO.airT=0.02;}
   P.vel.x=Math.sin(la)*lunge;P.vel.z=Math.cos(la)*lunge;
   if(kind==='airHeavy'){P.vy=-14;P.grounded=false;}
   tone(kind==='heavy'?520:760+combat.combo*65,0.12,0.038,'sine');
-  /* Frame-synced strike trigger (replaces fragile setTimeout!) */
   combat.hitPending=true;
-  combat.hitAt=kind==='heavy'?0.42:kind==='thrust'?0.40:0.36;
+  combat.hitAt=kind==='heavy'?0.38:kind==='thrust'?0.36:0.30;
 }
 function startDodge(){
   if(combat.dodge>0||riding||driving)return;
-  if(P.stamina<18)return;
-  P.stamina-=18;
-  combat.dodge=0.42;combat.iframes=0.34;combat.attack=0;combat.hitPending=false;combat.bufferedAttack=null;
+  if(P.stamina<14)return;
+  P.stamina-=14;
+  combat.dodge=0.40;combat.iframes=0.38;combat.attack=0;combat.hitPending=false;combat.bufferedAttack=null;
+  combat.blocking=false;
   var da=P.facing;
-  if(combat.lockOn){
+  var nb=window.__nearestLiveBoss?window.__nearestLiveBoss(26):null;
+  if(combat.lockOn&&nb){
     var strafe=(keys.KeyA?1:0)-(keys.KeyD?1:0);
     var back=keys.KeyS?1:0;
-    da=Math.atan2(boss.x-P.pos.x,boss.z-P.pos.z)+strafe*1.35+back*Math.PI;
+    da=Math.atan2(nb.x-P.pos.x,nb.z-P.pos.z)+strafe*1.35+back*Math.PI;
   }
   combat.dodgeDirRel=da-P.facing;
   combat.dodgeAir=!P.grounded;
@@ -1419,6 +1426,7 @@ function updateCombat(dt,t){
     }
   }
   if(combat.hitStop>0){combat.hitStop-=dt;dt*=0.12;}
+  if(window.updateBossPack)window.updateBossPack(dt,t);
   var prevAtk=combat.attack;
   combat.attack=Math.max(0,combat.attack-dt);
   if(combat.hitPending&&combat.attack>0){
@@ -1730,6 +1738,55 @@ function updateCombat(dt,t){
   if(!glb){
     if(typeof showError==='function')
       showError('The Giant could not load — reload to retry.');
+    return;
+  }
+  var hasSkinned=false;
+  glb.traverse(function(o){if(o.isSkinnedMesh)hasSkinned=true;});
+  if(hasSkinned&&window.__extract49Rig){
+    glb.traverse(function(o){
+      if(o.isMesh){
+        o.castShadow=!SOFTWARE_GL;o.receiveShadow=true;
+        o.frustumCulled=false;
+        var m=o.material;
+        if(m){
+          m.roughness=0.80;m.metalness=0.16;m.envMapIntensity=0.45;
+          if(m.map)m.map.anisotropy=MAX_ANISO;
+          if(m.normalScale)m.normalScale.set(1.45,1.45);
+          m.needsUpdate=true;
+        }
+      }
+    });
+    var bob49=new THREE.Group();
+    glb.scale.setScalar(9.2);
+    glb.rotation.y=-Math.PI/2;
+    glb.position.y=4.6;
+    bob49.add(glb);
+    window.__boss49Rig=window.__extract49Rig(glb);
+    bossGroup.children.slice().forEach(function(ch){
+      if(!ch.isSprite)bossGroup.remove(ch);
+    });
+    bossFlames.forEach(function(fs,i){
+      var fa=i/bossFlames.length*6.283;
+      fs.position.set(Math.cos(fa)*rr(2.3,3.8),rr(6.4,9.4),Math.sin(fa)*rr(1.9,3.2));
+    });
+    bossGroup.add(bob49);
+    function dummyArm49(){
+      var sh=new THREE.Group();
+      var el=new THREE.Group();sh.add(el);sh.userData.el=el;return sh;
+    }
+    bossArmL=dummyArm49();bossArmR=dummyArm49();
+    bossHead=new THREE.Group();
+    var glow49=new THREE.PointLight(0x39ff7a,IS_DESKTOP?34:28,38,1.65);
+    glow49.visible=true;glow49.position.set(0,5.2,0);bossGroup.add(glow49);
+    var ao49=new THREE.Mesh(new THREE.CircleGeometry(3.8,28),
+      new THREE.MeshBasicMaterial({color:0x050403,transparent:true,opacity:0.5,depthWrite:false}));
+    ao49.rotation.x=-Math.PI/2;ao49.position.set(0,0.07,0);ao49.renderOrder=2;bossGroup.add(ao49);
+    deformRigs.boss=null;
+    bossGroup.name='emberfall-boss';
+    bossGroup.visible=true;
+    window.__bossModelLoaded=true;
+    window.__realBoss=true;
+    if(window.console)console.info('Emberfall Giant loaded with 49 real skeleton bones');
     return;
   }
   var bu=makeUniforms(['uArmL','uArmR','uArmXL','uArmXR','uElbL','uElbR',

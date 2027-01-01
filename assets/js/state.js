@@ -552,8 +552,10 @@ holdButton('attackBtn',function(){
 });
 holdButton('dodgeBtn',function(){if(!riding&&!driving)startDodge();});
 holdButton('blockBtn',function(){
-  if(!combat.drawn)return;
-  combat.blocking=true;combat.parryWindow=0.24;
+  if(riding||driving||skydiving)return;
+  if(!combat.drawn&&typeof window.setWeaponMode==='function')window.setWeaponMode('sword');
+  combat.attack=0;combat.hitPending=false;combat.bufferedAttack=null;
+  combat.blocking=true;combat.parryWindow=0.28;
   $('blockBtn').classList.add('on');
 },function(){
   combat.blocking=false;
@@ -563,10 +565,11 @@ holdButton('emoteBtn',function(){
   if(typeof animEmote==='function')animEmote(1);
 });
 holdButton('lockBtn',function(){
-  if(typeof boss==='undefined'||boss.defeated)return;
+  var nb=window.__nearestLiveBoss?window.__nearestLiveBoss(80):null;
+  if(!nb&&(typeof boss==='undefined'||boss.defeated))return;
   combat.lockOn=!combat.lockOn;
   var lb=$('lockBtn');if(lb)lb.classList.toggle('on',combat.lockOn);
-  toast(combat.lockOn?'LOCKED ON':'LOCK RELEASED','');
+  toast(combat.lockOn?'LOCKED ON':'LOCK RELEASED',nb&&!nb.isMain?nb.ref.name:'');
 });
 holdButton('heavyBtn',function(){
   if(riding||driving||skydiving)return;
