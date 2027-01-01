@@ -985,7 +985,7 @@ var __perf={fps:0,ms:16.7,cpuMs:0,gpuMs:'N/A',p95Ms:0,worstMs:0,spikes:0,draws:0
   tris:0,grassCount:0,scale:1,emaMs:0,evalAt:100,cooldownUntil:0,readoutAt:0,
   texMB:0,texCount:0,geoCount:0,width:0,height:0,quality:'auto',
   audio:'menu',water:null,texAt:0,heapMB:null,chunks:0,
-  visibleObjects:0,objectsAt:0,showOverlay:false,
+  visibleObjects:0,objectsAt:0,showOverlay:false,goodEvals:0,
   thermalActive:false,thermalBreachCount:0,thermalRecoverCount:0,thermalEvents:0,
   thermalFloor:SOFTWARE_GL?0.5:0.85,
   /* hard mobile budgets: reported next to measured actuals */
@@ -1038,9 +1038,9 @@ function _stepDynamicRes(ema){
           renderScale=qualityFloor;
           renderer.setPixelRatio(renderScale);
           if(composer)composer.setPixelRatio(renderScale);
-          onResize();
+          if(composer)onResize();
         }
-        if(renderScale>0.98){useBloom=IS_DESKTOP&&composer&&!__composerFailed;setGrass(IS_PHONE?0.85:1);}
+        if(renderScale>0.98){useBloom=IS_DESKTOP&&composer&&!__composerFailed;setGrass(IS_PHONE?0.60:1);}
         console.info('[Aetheria] Thermal emergency cleared; normal floor restored ('+qualityFloor.toFixed(2)+')');
         return 110;
       }
@@ -1058,24 +1058,27 @@ function _stepDynamicRes(ema){
   }else __perf.thermalBreachCount=0;
   var effFloor=__perf.thermalActive?Math.min(qualityFloor,thFloor):qualityFloor;
   if(ema>(IS_DESKTOP?19.5:18.5)&&renderScale>effFloor){
+    __perf.goodEvals=0;
     __perf.slowEvals=(__perf.slowEvals||0)+1;
     if(__perf.slowEvals>=2){
       __perf.slowEvals=0;
       renderScale=Math.max(effFloor,+(renderScale-0.06).toFixed(2));
       renderer.setPixelRatio(renderScale);
       if(composer)composer.setPixelRatio(renderScale);
-      onResize();
+      if(composer)onResize();
       if(renderScale<=0.85){useBloom=false;setGrass(0.45);}
       return 75;
     }
-  }else if(ema>0&&ema<15.8&&renderScale<qualityMaxScale){
+  }else if(ema>0&&ema<(IS_DESKTOP?15.8:17.2)&&renderScale<qualityMaxScale&&
+      (IS_DESKTOP||++__perf.goodEvals>=8)){
+    __perf.goodEvals=0;
     __perf.slowEvals=0;
     renderScale=Math.min(qualityMaxScale,+(renderScale+0.05).toFixed(2));
     renderer.setPixelRatio(renderScale);
     if(composer)composer.setPixelRatio(renderScale);
-    onResize();
+    if(composer)onResize();
     if(renderScale>0.98&&composer&&!__composerFailed){
-      useBloom=IS_DESKTOP;setGrass(IS_PHONE?0.85:1);}
+      useBloom=IS_DESKTOP;setGrass(IS_PHONE?0.60:1);}
     return 110;
   }else __perf.slowEvals=0;
   return 0;
