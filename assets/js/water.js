@@ -5,7 +5,7 @@
 /* ---------- water interaction: splashes, wakes, ripples ---------- */
 var waterFX={disturb:0,ripples:[],splashTimer:0,rippleCap:26,splashScale:1,reflEvery:2,foamScale:1,rippleInstanced:true,_lastSfxMs:0};
 (function initWaterFX(){
-  var ringGeo=new THREE.RingGeometry(0.80,1,32);ringGeo.rotateX(-Math.PI/2);
+  var ringGeo=new THREE.RingGeometry(0.68,1.0,32);ringGeo.rotateX(-Math.PI/2);
   var MAX_R=26;
   var opArr=new Float32Array(MAX_R);
   var colArr=new Float32Array(MAX_R*3);
@@ -16,16 +16,22 @@ var waterFX={disturb:0,ripples:[],splashTimer:0,rippleCap:26,splashScale:1,reflE
     vertexShader:[
       'attribute float aOpacity;',
       'attribute vec3 aColor;',
-      'varying float vOp;varying vec3 vCol;',
+      'varying float vOp;varying vec3 vCol;varying float vRad;',
       'void main(){',
-      ' vOp=aOpacity;vCol=aColor;',
+      ' vOp=aOpacity;vCol=aColor;vRad=length(position.xz);',
       ' vec4 wp=instanceMatrix*vec4(position,1.0);',
       ' gl_Position=projectionMatrix*viewMatrix*wp;',
       '}'
     ].join('\n'),
     fragmentShader:[
-      'varying float vOp;varying vec3 vCol;',
-      'void main(){if(vOp<0.005)discard;gl_FragColor=vec4(vCol,vOp);}'
+      'varying float vOp;varying vec3 vCol;varying float vRad;',
+      'void main(){',
+      ' float band=1.0-abs((vRad-0.84)/0.16);',
+      ' float soft=clamp(band,0.0,1.0);soft*=soft;',
+      ' float a=vOp*soft*0.42;',
+      ' if(a<0.005)discard;',
+      ' gl_FragColor=vec4(vCol,a);',
+      '}'
     ].join('\n')
   });
   var inst=new THREE.InstancedMesh(ringGeo,ringMat,MAX_R);
@@ -228,19 +234,29 @@ function updateWaterFX(dt){
   }else{
     waterFX.disturb=Math.max(0,waterFX.disturb-dt*0.35);
   }
-  /* drive the reflective water shader (world.js) */
+  /* drive the reflective water shader + physical Kelvin V-wake (world.js) */
   if(typeof waterUniforms!=='undefined'){
     waterUniforms.uTime.value=elapsed;
     waterUniforms.uDisturb.value=waterFX.disturb;
+    if(waterUniforms.uWakePos){
+      var wAct=(wetNow&&!inSmall&&P.speedNow>0.35);
+      if(wAct){
+        waterUniforms.uWakePos.value.set(P.pos.x,P.pos.z);
+        waterUniforms.uWakeDir.value.set(Math.sin(P.facing),Math.cos(P.facing));
+        waterUniforms.uWakeSpeed.value=lerp(waterUniforms.uWakeSpeed.value,Math.min(18,P.speedNow*(driving?1.35:riding?1.15:1.0)),Math.min(1,dt*8));
+      }else{
+        waterUniforms.uWakeSpeed.value*=Math.exp(-dt*2.4);
+      }
+    }
   }
 }
 
 /* ---------- planar reflection ----------
-   Desktop: 512px every 2nd frame. Phone auto/med: 384px every 4th frame.
+   Desktop: 512px every 2nd frame. Phone auto/med/high: 256px every 3rd frame.
    Low/software GL falls back cleanly to Fresnel sky+clouds+sun reflection. */
 var waterRefl=(function(){
   if(SOFTWARE_GL)return null;
-  var size=IS_DESKTOP?512:384;
+  var size=IS_DESKTOP?512:256;
   var rt=new THREE.WebGLRenderTarget(size,size,
     {type:IS_DESKTOP?THREE.HalfFloatType:THREE.UnsignedByteType,samples:0});
   rt.texture.minFilter=THREE.LinearFilter;
@@ -256,9 +272,8 @@ var waterRefl=(function(){
 })();
 function updateWaterReflection(){
   if(!waterRefl||typeof waterUniforms==='undefined')return;
-  /* Keep planar reflection off on phone low/med/auto until measured on a real phone */
   var qp=window.__qualityPreset||'auto';
-  if(IS_PHONE&&(qp==='low'||qp==='med'||qp==='auto')){
+  if(IS_PHONE&&qp==='low'){
     waterUniforms.uReflectOn.value=0;
     return;
   }
@@ -267,13 +282,13 @@ function updateWaterReflection(){
   var nowMs=performance.now();
   if(waterRefl.lastMs){
     var frameMs=nowMs-waterRefl.lastMs;
-    if(frameMs>(IS_DESKTOP?52:40)&&frameMs<30000)waterRefl.slow=Math.min(24,(waterRefl.slow||0)+1);
+    if(frameMs>(IS_DESKTOP?52:38)&&frameMs<30000)waterRefl.slow=Math.min(24,(waterRefl.slow||0)+1);
     else waterRefl.slow=Math.max(0,(waterRefl.slow||0)-2);
   }
   waterRefl.lastMs=nowMs;
   /* Reflect whenever near the river or lake (including shore overlooks) */
-  var lakeLim=IS_DESKTOP?125:95;
-  var rivLim=IS_DESKTOP?58:42;
+  var lakeLim=IS_DESKTOP?125:105;
+  var rivLim=IS_DESKTOP?58:48;
   var nearWater=(typeof lakeDist==='function'&&lakeDist(P.pos.x,P.pos.z)<lakeLim)||
     Math.abs(P.pos.x-riverX(P.pos.z))<rivLim;
   var on=(typeof gameMode==='undefined'||gameMode==='open')&&
@@ -281,7 +296,7 @@ function updateWaterReflection(){
     camera.position.y>-0.05&&nearWater;
   if(!on){waterUniforms.uReflectOn.value=0;return;}
   waterRefl.frame++;
-  var baseEvery=IS_DESKTOP?(waterFX.reflEvery||2):4;
+  var baseEvery=IS_DESKTOP?(waterFX.reflEvery||2):3;
   var every=waterRefl.slow>12?baseEvery+6:(waterRefl.slow>5?baseEvery+3:baseEvery);
   if(waterRefl.frame%every!==0)return;
   var R=waterRefl,vc=R.vcam;
