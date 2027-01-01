@@ -354,12 +354,15 @@ window.setActiveVehicle=function(kind,announce){
 window.summonVehicle=function(kind){
   window.setActiveVehicle(kind,false);
   var spec=VEHICLE_SPECS[kind]||VEHICLE_SPECS.gt;
+  var oldX=carState.x,oldZ=carState.z;
   var fwdX=Math.sin(P.facing),fwdZ=Math.cos(P.facing);
   var sx=P.pos.x+fwdX*4.8,sz=P.pos.z+fwdZ*4.8;
   carState.x=sx;carState.z=sz;carState.ry=P.facing+Math.PI/2;carState.speed=0;
   carGroup.position.set(sx,groundAt(sx,sz),sz);
   carGroup.rotation.y=carState.ry;
   carCollider.x=sx;carCollider.z=sz;
+  if(window.__setGrassHeroPad)window.__setGrassHeroPad(sx,sz);
+  else if(window.__refreshGrassNear){window.__refreshGrassNear(oldX,oldZ,4.9);window.__refreshGrassNear(sx,sz,4.9);}
   if(typeof spawnBurst==='function')spawnBurst(sx,groundAt(sx,sz)+0.4,sz,12,2.2,1.2,0xffe49a);
   if(typeof toast==='function')toast(spec.name+' delivered!','Press E beside it to drive');
   if(typeof tone==='function')tone(520,0.14,0.05,'triangle');
@@ -410,6 +413,7 @@ window.__spawnRealParkedFleet=function(gtModel,coupeModel){
     var col={x:sp.x,z:sp.z,r:1.7};
     colliders.push(col);
     window.__parkedCars.push({k:sp.k,x:sp.x,z:sp.z,ry:sp.ry,m:clone,col:col});
+    if(window.__refreshGrassNear)window.__refreshGrassNear(sp.x,sp.z,3.6);
   });
 };
 /* damp patches along the road: dark matte earth, not sky mirrors

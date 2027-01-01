@@ -828,6 +828,37 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
     var h=Math.sin(a*127.1+b*311.7)*43758.5453123;
     return h-Math.floor(h);
   }
+  var _gcMatDirty=false,_gcColDirty=false;
+  var _gcUploadStats={
+    gridN:CG_N,totalInstances:CG_TOTAL,
+    fullMatrixBytes:CG_TOTAL*16*4,fullColorBytes:CG_TOTAL*3*4,
+    lastMatrixBytes:0,lastColorBytes:0,
+    lastMatrixRanges:0,lastColorRanges:0,
+    lastDirtyCells:0,lastMode:'init',
+    steps:0,partialSteps:0,fullSteps:0,parkedRefreshes:0
+  };
+  var _gcLastCarSig='',_gcLastCarPts=[];
+  function _parkedCarSnapshot(){
+    var parked=window.__parkedCars||[];
+    var pts=[],sig=_carSpawnX.toFixed(1)+','+_carSpawnZ.toFixed(1);
+    for(var i=0;i<parked.length;i++){
+      var p=parked[i];
+      if(!p)continue;
+      var vis=(p.m?p.m.visible!==false:true);
+      if(!vis)continue;
+      pts.push({x:p.x,z:p.z,r:3.6});
+      sig+='|'+p.x.toFixed(1)+','+p.z.toFixed(1);
+    }
+    return {sig:sig,pts:pts,parked:parked};
+  }
+  function _markCellRange(idx,didCol){
+    grassCarpet.instanceMatrix.addUpdateRange(idx*16,16);
+    _gcMatDirty=true;
+    if(didCol&&grassCarpet.instanceColor){
+      grassCarpet.instanceColor.addUpdateRange(idx*3,3);
+      _gcColDirty=true;
+    }
+  }
   function _writeCarpetCell(cx,cz,parked){
     var rx=((cx%CG_N)+CG_N)%CG_N;
     var rz=((cz%CG_N)+CG_N)%CG_N;
@@ -849,6 +880,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
         if(Math.hypot(wx-parked[pci].x,wz-parked[pci].z)<3.4){ok=false;break;}
       }
     }
+    var didCol=false;
     if(!ok){
       _gcS.set(0,0,0);_gcP.set(wx,-20,wz);_gcQ.identity();
     }else{
@@ -864,60 +896,155 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
       var lit=0.68+h3*0.24;
       _gcCol.setHSL(hue,sat,lit);
       grassCarpet.setColorAt(idx,_gcCol);
+      didCol=true;
     }
     _gcM.compose(_gcP,_gcQ,_gcS);
     grassCarpet.setMatrixAt(idx,_gcM);
+    return {idx:idx,didCol:didCol};
+  }
+  function _finalizeGrassUpload(mode,dirtyCells,matBytes,colBytes,matRanges,colRanges){
+    if(_gcMatDirty){
+      grassCarpet.instanceMatrix.needsUpdate=true;
+      _gcMatDirty=false;
+    }
+    if(_gcColDirty&&grassCarpet.instanceColor){
+      grassCarpet.instanceColor.needsUpdate=true;
+      _gcColDirty=false;
+    }
+    _gcUploadStats.lastMode=mode;
+    _gcUploadStats.lastDirtyCells=dirtyCells;
+    _gcUploadStats.lastMatrixBytes=matBytes;
+    _gcUploadStats.lastColorBytes=colBytes;
+    _gcUploadStats.lastMatrixRanges=matRanges;
+    _gcUploadStats.lastColorRanges=colRanges;
+  }
+  function _refreshGrassNear(wx,wz,radius){
+    if(_gcLastX<-90000||isNaN(wx)||isNaN(wz))return 0;
+    var r=Math.max(CG_CELL,(radius||4.9)+CG_CELL);
+    var half=Math.floor(CG_N/2);
+    var minX=Math.max(_gcLastX-half,Math.floor((wx-r)/CG_CELL));
+    var maxX=Math.min(_gcLastX+half-1,Math.ceil((wx+r)/CG_CELL));
+    var minZ=Math.max(_gcLastZ-half,Math.floor((wz-r)/CG_CELL));
+    var maxZ=Math.min(_gcLastZ+half-1,Math.ceil((wz+r)/CG_CELL));
+    if(minX>maxX||minZ>maxZ)return 0;
+    var parked=window.__parkedCars||[];
+    var dirty=0,colDirty=0,matRanges=0,colRanges=0;
+    for(var cz=minZ;cz<=maxZ;cz++){
+      var rz=((cz%CG_N)+CG_N)%CG_N;
+      var rowBase=rz*CG_N;
+      for(var cx=minX;cx<=maxX;cx++){
+        var rx=((cx%CG_N)+CG_N)%CG_N;
+        var idx=rowBase+rx;
+        var res=_writeCarpetCell(cx,cz,parked);
+        _markCellRange(idx,res.didCol);
+        dirty++;matRanges++;
+        if(res.didCol){colDirty++;colRanges++;}
+      }
+    }
+    if(dirty>0){
+      _gcUploadStats.parkedRefreshes++;
+      _finalizeGrassUpload('parked-near',dirty,dirty*64,colDirty*12,matRanges,colRanges);
+    }
+    return dirty;
   }
   function updateGrassCarpet(px,pz,force){
     if(isNaN(px)||isNaN(pz))return;
     grassPlayerXZ.value.set(px,pz);
     var ix0=Math.round(px/CG_CELL),iz0=Math.round(pz/CG_CELL);
-    if(!force&&ix0===_gcLastX&&iz0===_gcLastZ)return;
-    var parked=window.__parkedCars||[];
+    var snap=_parkedCarSnapshot();
+    var carChanged=(snap.sig!==_gcLastCarSig);
+    if(!force&&ix0===_gcLastX&&iz0===_gcLastZ){
+      if(!carChanged)return;
+      /* Stationary parked-car exclusion refresh without player movement */
+      var dirty=0;
+      for(var oi=0;oi<_gcLastCarPts.length;oi++){
+        var op=_gcLastCarPts[oi];
+        dirty+=_refreshGrassNear(op.x,op.z,op.r);
+      }
+      for(var ni=0;ni<snap.pts.length;ni++){
+        var np=snap.pts[ni];
+        dirty+=_refreshGrassNear(np.x,np.z,np.r);
+      }
+      _gcLastCarSig=snap.sig;
+      _gcLastCarPts=snap.pts;
+      return;
+    }
+    var parked=snap.parked;
     var half=Math.floor(CG_N/2);
     var dxStep=ix0-_gcLastX,dzStep=iz0-_gcLastZ;
     var full=force||_gcLastX<-90000||Math.abs(dxStep)>=half||Math.abs(dzStep)>=half;
     _gcLastX=ix0;_gcLastZ=iz0;_gcLastWX=px;_gcLastWZ=pz;
+    _gcLastCarSig=snap.sig;_gcLastCarPts=snap.pts;
+    _gcUploadStats.steps++;
     if(full){
       for(var dz=-half;dz<half;dz++){
         for(var dx=-half;dx<half;dx++){
           _writeCarpetCell(ix0+dx,iz0+dz,parked);
         }
       }
+      grassCarpet.instanceMatrix.clearUpdateRanges();
+      if(grassCarpet.instanceColor)grassCarpet.instanceColor.clearUpdateRanges();
+      _gcMatDirty=true;
+      _gcColDirty=!!grassCarpet.instanceColor;
+      _gcUploadStats.fullSteps++;
+      _finalizeGrassUpload('full',CG_TOTAL,CG_TOTAL*64,grassCarpet.instanceColor?CG_TOTAL*12:0,1,grassCarpet.instanceColor?1:0);
     }else{
-      /* O(N) incremental ring-shift: ONLY update newly entered edge columns/rows!
-         Drops per-step CPU cost 32x on mobile & 70x on desktop -> zero movement hitch. */
-      if(dxStep>0){
-        for(var sdx=0;sdx<dxStep;sdx++){
-          var nx=ix0+half-1-sdx;
-          for(var rdz=-half;rdz<half;rdz++)_writeCarpetCell(nx,iz0+rdz,parked);
-        }
-      }else if(dxStep<0){
-        for(var sdx2=0;sdx2<-dxStep;sdx2++){
-          var nx2=ix0-half+sdx2;
-          for(var rdz2=-half;rdz2<half;rdz2++)_writeCarpetCell(nx2,iz0+rdz2,parked);
-        }
-      }
-      if(dzStep>0){
-        for(var sdz=0;sdz<dzStep;sdz++){
-          var nz=iz0+half-1-sdz;
-          for(var cdx=-half;cdx<half;cdx++)_writeCarpetCell(ix0+cdx,nz,parked);
-        }
-      }else if(dzStep<0){
-        for(var sdz2=0;sdz2<-dzStep;sdz2++){
-          var nz2=iz0-half+sdz2;
-          for(var cdx2=-half;cdx2<half;cdx2++)_writeCarpetCell(ix0+cdx2,nz2,parked);
+      /* O(N) ring-shift + partial GPU upload ranges (addUpdateRange):
+         rows emit one contiguous range (CG_N*16 floats); columns emit
+         per-cell ranges (16 floats each). Avoids full 64KB+12KB upload
+         every step on mobile (32x less data on single-axis step). */
+      var dirtyCells=0,colCells=0,matRanges=0,colRanges=0;
+      if(dxStep!==0){
+        var dSteps=Math.abs(dxStep);
+        for(var sdx=0;sdx<dSteps;sdx++){
+          var nx=(dxStep>0)?(ix0+half-1-sdx):(ix0-half+sdx);
+          for(var rdz=-half;rdz<half;rdz++){
+            var resC=_writeCarpetCell(nx,iz0+rdz,parked);
+            _markCellRange(resC.idx,resC.didCol);
+            dirtyCells++;matRanges++;
+            if(resC.didCol){colCells++;colRanges++;}
+          }
         }
       }
+      if(dzStep!==0){
+        var zSteps=Math.abs(dzStep);
+        for(var sdz=0;sdz<zSteps;sdz++){
+          var nz=(dzStep>0)?(iz0+half-1-sdz):(iz0-half+sdz);
+          var rowCol=false;
+          for(var cdx=-half;cdx<half;cdx++){
+            var resR=_writeCarpetCell(ix0+cdx,nz,parked);
+            if(resR.didCol)rowCol=true;
+          }
+          var rz=((nz%CG_N)+CG_N)%CG_N;
+          var rStart=rz*CG_N;
+          grassCarpet.instanceMatrix.addUpdateRange(rStart*16,CG_N*16);
+          _gcMatDirty=true;matRanges++;dirtyCells+=CG_N;
+          if(rowCol&&grassCarpet.instanceColor){
+            grassCarpet.instanceColor.addUpdateRange(rStart*3,CG_N*3);
+            _gcColDirty=true;colRanges++;colCells+=CG_N;
+          }
+        }
+      }
+      _gcUploadStats.partialSteps++;
+      _finalizeGrassUpload('partial',dirtyCells,dirtyCells*64,colCells*12,matRanges,colRanges);
     }
-    grassCarpet.instanceMatrix.needsUpdate=true;
-    if(grassCarpet.instanceColor)grassCarpet.instanceColor.needsUpdate=true;
+  }
+  function _setGrassHeroPad(x,z){
+    var ox=_carSpawnX,oz=_carSpawnZ;
+    _carSpawnX=x;_carSpawnZ=z;
+    var n1=_refreshGrassNear(ox,oz,4.9);
+    var n2=_refreshGrassNear(x,z,4.9);
+    _gcLastCarSig=_parkedCarSnapshot().sig;
+    return n1+n2;
   }
   updateGrassCarpet(0,58,true);
   scene.add(grassCarpet);
   window.__grassCarpet=grassCarpet;
   window.__grassCarpetCount=CG_TOTAL;
   window.__updateGrassCarpet=updateGrassCarpet;
+  window.__refreshGrassNear=_refreshGrassNear;
+  window.__setGrassHeroPad=_setGrassHeroPad;
+  window.__grassUploadStats=_gcUploadStats;
   window.__grassCount=tufts.length+CG_TOTAL;
 
 
