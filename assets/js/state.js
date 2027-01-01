@@ -466,21 +466,25 @@ window.addEventListener('keydown',function(e){
 window.addEventListener('keyup',function(e){keys[e.code]=false;
   if(e.code==='KeyB')combat.blocking=false;});
 
-var dragging=false,lastPX=0,lastPY=0;
+var dragging=false,dragId=null,lastPX=0,lastPY=0;
 renderer.domElement.addEventListener('pointerdown',function(e){
   if(!started)startGame();
-  dragging=true;lastPX=e.clientX;lastPY=e.clientY;
-  renderer.domElement.setPointerCapture(e.pointerId);
+  if(dragId!==null)return;
+  dragId=e.pointerId;dragging=true;lastPX=e.clientX;lastPY=e.clientY;
+  try{renderer.domElement.setPointerCapture(e.pointerId);}catch(err){}
 });
 renderer.domElement.addEventListener('pointermove',function(e){
-  if(!dragging)return;
+  if(!dragging||e.pointerId!==dragId)return;
   var dx=e.clientX-lastPX,dy=e.clientY-lastPY;
   lastPX=e.clientX;lastPY=e.clientY;
   camYaw-=dx*0.0052;
   camPitch=clamp(camPitch+dy*0.0042,-0.12,1.25);
 });
 ['pointerup','pointercancel'].forEach(function(ev){
-  renderer.domElement.addEventListener(ev,function(){dragging=false;});
+  renderer.domElement.addEventListener(ev,function(e){
+    if(e.pointerId!==dragId)return;
+    dragging=false;dragId=null;
+  });
 });
 renderer.domElement.addEventListener('mousedown',function(e){
   if(!started||!combat.drawn||riding||driving)return;
@@ -513,7 +517,7 @@ document.addEventListener('mousemove',function(e){
   }
 });
 
-/* dual-thumb virtual joystick with sprint-lock indicator */
+/* dual-thumb virtual joystick with deadzone, expo curve & omnidirectional sprint */
 (function joystick(){
   var joy=$('joy'),knob=$('joyKnob'),active=null;
   function setKnob(dx,dy,sprint){
@@ -532,12 +536,21 @@ document.addEventListener('mousemove',function(e){
     if(active===null||e.pointerId!==active)return;
     var r=joy.getBoundingClientRect();
     var dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
-    var len=Math.hypot(dx,dy),max=r.width/2-8;
-    if(len>max){dx*=max/len;dy*=max/len;}
-    var mag=len/Math.max(1,max);
-    var autoSprint=mag>0.92&&(-dy/Math.max(1,len))>0.55;
+    var len=Math.hypot(dx,dy),max=Math.max(1,r.width/2-8);
+    if(len>max){dx*=max/len;dy*=max/len;len=max;}
+    var rawMag=len/max;
+    var dz=0.10;
+    if(rawMag<dz){
+      setKnob(dx*0.5,dy*0.5,false);
+      joyVec.x=0;joyVec.y=0;keys.__joySprint=false;
+      return;
+    }
+    var nm=(rawMag-dz)/(1-dz);
+    var curve=Math.pow(nm,1.32);
+    var nx=dx/Math.max(1e-4,len),ny=dy/Math.max(1e-4,len);
+    var autoSprint=rawMag>0.90;
     setKnob(dx,dy,autoSprint||runToggle);
-    joyVec.x=dx/max;joyVec.y=-dy/max;
+    joyVec.x=nx*curve;joyVec.y=-ny*curve;
     keys.__joySprint=autoSprint;
   }
   joy.addEventListener('pointermove',move);
@@ -550,12 +563,22 @@ document.addEventListener('mousemove',function(e){
 })();
 function holdButton(id,on,off){
   var el=$(id);if(!el)return;
+  var pid=null;
   el.addEventListener('pointerdown',function(e){
     e.preventDefault();e.stopPropagation();
-    if(!started)startGame();on();
+    if(!started)startGame();
+    if(pid!==null)return;
+    pid=e.pointerId;
+    try{el.setPointerCapture(pid);}catch(err){}
+    if(navigator.vibrate)try{navigator.vibrate(10);}catch(err){}
+    on();
   });
-  ['pointerup','pointerleave','pointercancel'].forEach(function(ev){
-    el.addEventListener(ev,function(){if(off)off();});
+  ['pointerup','pointercancel'].forEach(function(ev){
+    el.addEventListener(ev,function(e){
+      if(pid!==null&&e.pointerId!==pid)return;
+      pid=null;
+      if(off)off();
+    });
   });
 }
 holdButton('jumpBtn',function(){jumpQueued=true;keys.Space=true;},
@@ -712,36 +735,42 @@ var qualityMaxScale=SOFTWARE_GL?0.5:(IS_DESKTOP?2.25:1.15),
     qualityThermalFloor=SOFTWARE_GL?0.5:0.85,
     renderScale=SOFTWARE_GL?0.5:Math.min(devicePixelRatio||1,IS_DESKTOP?1.75:1.0);
 function applyQuality(q){
-  /* Balanced crisp native presets: sharp pixels + cloud tiers + thermal emergency floor 0.85 */
+  /* Option A (Balanced Sharp): Auto stays smooth (1K PBR);
+     High/Ultra keep Wade crisp (>= 1.0x, up to 1.5x Ultra) and unlock 2K ground PBR. */
   if(q==='ultra'){renderTier.shadowScale=0.90;renderTier.mist=true;renderTier.ao=true;
-    qualityMaxScale=IS_DESKTOP?3.0:2.0;
+    qualityMaxScale=IS_DESKTOP?3.0:1.85;
     qualityFloor=IS_DESKTOP?1.5:1.15;
     renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?2.5:1.5);
     setShadow(2048);setGrass(1.0);useBloom=IS_DESKTOP;motionBlurOn=IS_DESKTOP;
-    if(window.__setCloudQuality)window.__setCloudQuality('high');}
-  if(q==='high'){renderTier.shadowScale=IS_DESKTOP?0.95:0.78;renderTier.mist=true;renderTier.ao=true;
+    if(window.__setCloudQuality)window.__setCloudQuality('high');
+    if(window.__setGroundPBRTier)window.__setGroundPBRTier(true);}
+  if(q==='high'){renderTier.shadowScale=IS_DESKTOP?0.95:0.80;renderTier.mist=true;renderTier.ao=true;
     qualityMaxScale=IS_DESKTOP?2.5:1.5;
     qualityFloor=IS_DESKTOP?1.25:1.0;
     renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?2.0:1.25);
     setShadow(IS_DESKTOP?2048:1536);setGrass(IS_DESKTOP?1.0:0.88);
     useBloom=IS_DESKTOP;motionBlurOn=false;
-    if(window.__setCloudQuality)window.__setCloudQuality('high');}
+    if(window.__setCloudQuality)window.__setCloudQuality('high');
+    if(window.__setGroundPBRTier)window.__setGroundPBRTier(true);}
   if(q==='med'){renderTier.shadowScale=IS_DESKTOP?0.9:0.68;renderTier.mist=true;renderTier.ao=true;
     qualityMaxScale=IS_DESKTOP?1.5:1.1;qualityFloor=IS_DESKTOP?0.90:0.78;
     renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.25:0.90);
     setShadow(IS_DESKTOP?2048:1024);setGrass(0.60);useBloom=IS_DESKTOP;motionBlurOn=false;
-    if(window.__setCloudQuality)window.__setCloudQuality('med');}
+    if(window.__setCloudQuality)window.__setCloudQuality('med');
+    if(window.__setGroundPBRTier)window.__setGroundPBRTier(false);}
   if(q==='low'){renderTier.shadowScale=IS_DESKTOP?1.0:0.72;renderTier.mist=false;renderTier.ao=false;
     qualityMaxScale=1.0;qualityFloor=0.68;renderScale=IS_DESKTOP?0.90:0.78;
     setShadow(512);setGrass(0.35);useBloom=false;motionBlurOn=false;
-    if(window.__setCloudQuality)window.__setCloudQuality('low');}
+    if(window.__setCloudQuality)window.__setCloudQuality('low');
+    if(window.__setGroundPBRTier)window.__setGroundPBRTier(false);}
   if(q==='auto'){renderTier.shadowScale=IS_DESKTOP?0.95:0.75;renderTier.mist=true;renderTier.ao=true;
     qualityMaxScale=IS_DESKTOP?2.25:1.15;
-    qualityFloor=IS_DESKTOP?1.0:0.70;
+    qualityFloor=IS_DESKTOP?1.0:0.78;
     renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.75:1.0);
     setShadow(IS_DESKTOP?2048:1024);setGrass(IS_DESKTOP?1.0:0.60);
     useBloom=IS_DESKTOP;motionBlurOn=false;
-    if(window.__setCloudQuality)window.__setCloudQuality(IS_DESKTOP?'high':'med');}
+    if(window.__setCloudQuality)window.__setCloudQuality(IS_DESKTOP?'high':'med');
+    if(window.__setGroundPBRTier)window.__setGroundPBRTier(false);}
   if(SOFTWARE_GL){renderScale=0.5;qualityMaxScale=0.5;qualityFloor=0.5;qualityThermalFloor=0.5;useBloom=false;
     if(window.__setCloudQuality)window.__setCloudQuality('low');}
   renderer.setPixelRatio(renderScale);

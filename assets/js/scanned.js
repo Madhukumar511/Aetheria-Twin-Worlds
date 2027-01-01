@@ -598,11 +598,12 @@
       [sand.normalMap, 'assets/textures/pbr/sand_normal.jpg', false],
       [MAT.stone && MAT.stone.normalMap, 'assets/textures/pbr/cobble_normal.jpg', false]
     ];
-    function runPhQueue(qi) {
+    var _curPBR2K = !IS_PHONE;
+    function runPhQueue(qi, use2K) {
       if (qi >= phQueue.length) return;
       var item = phQueue[qi];
-      if (!item[0]) { runPhQueue(qi + 1); return; }
-      var url = IS_PHONE ? item[1].replace('/pbr/', '/pbr/1k/') : item[1];
+      if (!item[0]) { runPhQueue(qi + 1, use2K); return; }
+      var url = use2K ? item[1] : item[1].replace('/pbr/', '/pbr/1k/');
       phLoader.load(url + phV, function (loaded) {
         if (loaded && loaded.image) {
           item[0].image = loaded.image;
@@ -611,14 +612,22 @@
           item[0].anisotropy = MAX_ANISO;
           item[0].needsUpdate = true;
         }
-        setTimeout(function () { runPhQueue(qi + 1); }, IS_DESKTOP ? 50 : 100);
+        setTimeout(function () { runPhQueue(qi + 1, use2K); }, IS_DESKTOP ? 50 : 90);
       }, undefined, function () {
-        setTimeout(function () { runPhQueue(qi + 1); }, 40);
+        setTimeout(function () { runPhQueue(qi + 1, use2K); }, 40);
       });
     }
-    setTimeout(function () { runPhQueue(0); }, IS_DESKTOP ? 80 : 160);
+    window.__setGroundPBRTier = function (want2K) {
+      var target = !IS_PHONE || !!want2K;
+      if (target === _curPBR2K) return target;
+      _curPBR2K = target;
+      window.__scanStats.polyHavenRes = target ? '2K' : '1K';
+      runPhQueue(0, target);
+      return target;
+    };
+    setTimeout(function () { runPhQueue(0, _curPBR2K); }, IS_DESKTOP ? 80 : 160);
     window.__photoPBRActive = true;
     window.__scanStats.polyHavenCC0 = true;
-    window.__scanStats.polyHavenRes = '2K';
+    window.__scanStats.polyHavenRes = _curPBR2K ? '2K' : '1K';
   }
 })();
