@@ -156,11 +156,11 @@
   /* 3 additional 49-bone bosses scattered across Aetheria (close enough to discover fast!) */
   var EXTRA_DEFS=[
     {id:'swamp-brute',name:'SWAMP BRUTE',file:'assets/models/swamp-brute.glb',kind:'brute',
-      x:-36,z:14,scale:4.8,hp:520,posture:100,color:0x34d399,dmg:14,reach:5.6,speed:3.6,aggro:26,yOff:2.25},
+      x:-36,z:14,scale:4.8,rotY:Math.PI,hp:520,posture:100,color:0x34d399,dmg:14,reach:5.6,speed:3.6,aggro:26,yOff:2.25},
     {id:'lava-golem',name:'LAVA GOLEM',file:'assets/models/lava-golem.glb',kind:'golem',
-      x:-74,z:-56,scale:5.8,hp:760,posture:120,color:0xff6a1a,dmg:18,reach:6.2,speed:2.9,aggro:28,yOff:2.75},
+      x:-74,z:-56,scale:5.8,rotY:Math.PI,hp:760,posture:120,color:0xff6a1a,dmg:18,reach:6.2,speed:2.9,aggro:28,yOff:2.75},
     {id:'frost-wyvern',name:'FROST WYVERN',file:'assets/models/frost-wyvern.glb',kind:'wyvern',
-      x:34,z:-46,scale:5.4,hp:680,posture:110,color:0x5ce1ff,dmg:16,reach:6.6,speed:4.2,aggro:30,yOff:3.8}
+      x:34,z:-46,scale:5.4,rotY:0,hp:680,posture:110,color:0x5ce1ff,dmg:16,reach:6.6,speed:4.2,aggro:30,yOff:3.8}
   ];
   window.__extraBosses=[];
   window.__activeExtraBoss=null;
@@ -173,11 +173,52 @@
     m.rotation.x=-Math.PI/2;m.renderOrder=4;scene.add(m);return m;
   }
 
-  function loadExtraBosses(){
+  function makeBossMixer(glb){
+    var anims=glb.userData&&glb.userData.__animations;
+    if(!anims||!anims.length)return null;
+    var mixer=new THREE.AnimationMixer(glb),acts={};
+    var once={attack:1,heavyslam:1,hit:1,roar:1,death:1};
+    anims.forEach(function(cl){
+      var k=String(cl.name||'').toLowerCase();
+      var ac=mixer.clipAction(cl);
+      if(once[k]){ac.setLoop(THREE.LoopOnce,1);ac.clampWhenFinished=true;}
+      acts[k]=ac;
+    });
+    if(acts.idle)acts.idle.play();
+    return {mixer:mixer,acts:acts,cur:'idle'};
+  }
+  function stepBossMixer(bm,state,hitFlash,defeated,dt){
+    if(!bm||!bm.acts)return;
+    var want='idle',fade=0.22,scale=1.0;
+    if(defeated&&bm.acts.death){want='death';fade=0.18;}
+    else if(hitFlash>0.35&&bm.acts.hit){want='hit';fade=0.06;scale=1.15;}
+    else if(state==='windup'){want=bm.acts.roar?'roar':'heavyslam';fade=0.16;scale=1.35;}
+    else if(state==='strike'){want=bm.acts.heavyslam?'heavyslam':'attack';fade=0.08;scale=1.55;}
+    else if(state==='chase'){want=bm.acts.walk?'walk':'run';fade=0.22;}
+    else if(state==='stagger'){want=bm.acts.hit?'hit':'idle';fade=0.12;}
+    if(!bm.acts[want])want='idle';
+    if(want!==bm.cur&&bm.acts[want]){
+      var pa=bm.acts[bm.cur],na=bm.acts[want];
+      na.reset().fadeIn(fade).play();
+      if(pa&&pa!==na)pa.fadeOut(fade);
+      bm.cur=want;
+    }
+    if(bm.acts[bm.cur])bm.acts[bm.cur].timeScale=scale;
+    bm.mixer.update(dt);
+  }
+
+  /* Sequential, idle-spaced background streaming: NEVER stalls Play or spawns 3 bosses at once! */
+  async function loadExtraBosses(){
     if(!THREE.GLTFLoader||typeof loadGLB!=='function')return;
-    EXTRA_DEFS.forEach(function(def){
-      loadGLB(def.file,1).then(function(glb){
-        if(!glb)return;
+    while(!(typeof started!=='undefined'&&started)){
+      await new Promise(function(r){setTimeout(r,500);});
+    }
+    await new Promise(function(r){setTimeout(r,3200);});
+    for(var i=0;i<EXTRA_DEFS.length;i++){
+      var def=EXTRA_DEFS[i];
+      try{
+        var glb=await loadGLB(def.file,1);
+        if(!glb)continue;
         glb.traverse(function(o){
           if(o.isMesh){
             o.castShadow=!SOFTWARE_GL;o.receiveShadow=true;
@@ -186,7 +227,9 @@
           }
         });
         glb.scale.setScalar(def.scale);
+        glb.rotation.y=def.rotY||0;
         var rig=extract49Rig(glb);
+        var bm=makeBossMixer(glb);
         var g=new THREE.Group();g.name='boss-'+def.id;
         glb.position.y=def.yOff;
         g.add(glb);
@@ -199,17 +242,19 @@
           new THREE.MeshBasicMaterial({color:0x050403,transparent:true,opacity:0.44,depthWrite:false}));
         ao.rotation.x=-Math.PI/2;ao.position.set(def.x,gy+0.06,def.z);scene.add(ao);
         var rec={
-          id:def.id,name:def.name,kind:def.kind,def:def,g:g,model:glb,rig:rig,ring:ring,ao:ao,
+          id:def.id,name:def.name,kind:def.kind,def:def,g:g,model:glb,rig:rig,bm:bm,ring:ring,ao:ao,
           x:def.x,z:def.z,ry:0,hp:def.hp,maxHp:def.hp,posture:0,maxPosture:def.posture,
           state:'idle',t:0,phase:0,flash:0,defeated:false,hitDone:false,staggerT:0,
           bones:rig.map.Hips?49:0
         };
         window.__extraBosses.push(rec);
-        if(window.console)console.info('Loaded 49-bone boss:',def.name,'bones=',rec.bones);
-      }).catch(function(){});
-    });
+        if(window.console)console.info('Streamed 49-bone boss:',def.name,'clips=',bm?Object.keys(bm.acts).length:0);
+      }catch(e){}
+      /* Yield generous breathing room between boss GLB parses & GPU uploads */
+      await new Promise(function(r){setTimeout(r,1600);});
+    }
   }
-  setTimeout(loadExtraBosses,1200);
+  loadExtraBosses();
 
   /* Returns the nearest LIVE boss (Emberfall Giant or one of the 3 new 49-bone bosses) */
   window.__nearestLiveBoss=function(maxDist){
@@ -256,16 +301,22 @@
   /* Per-frame update for all 4 bosses' 49-bone skeletons & extra boss AI */
   window.updateBossPack=function(dt,t){
     var cDt=Math.min(dt||0.016,0.05);
-    /* Drive Emberfall Giant's 49 real bones if loaded as SkinnedMesh */
-    if(window.__boss49Rig&&typeof boss!=='undefined'){
+    /* Drive Emberfall Giant's 8 real CC0 clips via AnimationMixer (fallback: 49-bone procedural) */
+    if(typeof boss!=='undefined'){
       var gd=Math.hypot(boss.x-P.pos.x,boss.z-P.pos.z);
       if(gd<95||boss.defeated){
-        var windDur=boss.attackKind==='flame'?0.85:boss.attackKind==='eruption'?0.95:0.72;
-        var bAtkU=boss.state==='windup'?clamp(boss.t/windDur,0,1):
-          boss.state==='strike'?clamp(boss.t/0.35,0,1):0;
-        var bSpd=boss.state==='chase'?2.6:0;
-        boss.__p49=(boss.__p49||0)+cDt*bSpd;
-        animate49Boss(window.__boss49Rig,'giant',boss.state,t,cDt,boss.__p49,bAtkU,boss.defeated,boss.flash||0);
+        if(window.__bossMixer&&window.__bossActions){
+          if(!window.__bossBM){window.__bossBM={mixer:window.__bossMixer,acts:window.__bossActions,cur:window.__bossActiveAnim||'idle'};}
+          stepBossMixer(window.__bossBM,boss.state,boss.flash||0,boss.defeated,cDt);
+          window.__bossActiveAnim=window.__bossBM.cur;
+        }else if(window.__boss49Rig){
+          var windDur=boss.attackKind==='flame'?0.85:boss.attackKind==='eruption'?0.95:0.72;
+          var bAtkU=boss.state==='windup'?clamp(boss.t/windDur,0,1):
+            boss.state==='strike'?clamp(boss.t/0.35,0,1):0;
+          var bSpd=boss.state==='chase'?2.6:0;
+          boss.__p49=(boss.__p49||0)+cDt*bSpd;
+          animate49Boss(window.__boss49Rig,'giant',boss.state,t,cDt,boss.__p49,bAtkU,boss.defeated,boss.flash||0);
+        }
       }
     }
 
@@ -327,11 +378,15 @@
       eb.g.rotation.y=eb.ry;
       if(eb.ao)eb.ao.position.set(eb.x,gy+0.06,eb.z);
       if(eb.ring)eb.ring.position.set(eb.x,gy+0.12,eb.z);
-      /* Animate 49 bones when within 75m */
+      /* Animate real CC0 clips (or articulated 49-bone wings for wyvern) within 75m */
       if(dist<75){
-        var au=eb.state==='windup'?clamp(eb.t/0.78,0,1):
-          eb.state==='strike'?clamp(eb.t/0.38,0,1):0;
-        animate49Boss(eb.rig,eb.kind,eb.state,t,cDt,eb.phase,au,eb.defeated,eb.flash);
+        if(eb.bm){
+          stepBossMixer(eb.bm,eb.state,eb.flash||0,eb.defeated,cDt);
+        }else{
+          var au=eb.state==='windup'?clamp(eb.t/0.78,0,1):
+            eb.state==='strike'?clamp(eb.t/0.38,0,1):0;
+          animate49Boss(eb.rig,eb.kind,eb.state,t,cDt,eb.phase,au,eb.defeated,eb.flash);
+        }
       }
     }
 

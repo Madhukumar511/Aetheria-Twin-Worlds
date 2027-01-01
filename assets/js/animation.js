@@ -554,20 +554,64 @@ function animateWorld(dt){
   if(window.__heroMixer&&window.__heroActions){
     var hActs=window.__heroActions;
     var hSpd=(driving||riding||skydiving)?0:(P.speedNow||0);
+    var hasFull=!!window.__heroHasCombatClips;
     var nextKey=hSpd>4.1?'run':(hSpd>0.35?'walk':'idle');
+    var wantFade=0.22;
+    var wantScale=1;
+    if(hasFull){
+      if(P.hp<=0&&hActs.death){nextKey='death';wantFade=0.14;}
+      else if(driving&&hActs.driving){nextKey='driving';wantFade=0.2;}
+      else if(combat.dodge>0&&hActs.dodge_roll){
+        nextKey='dodge_roll';wantFade=0.08;
+        wantScale=clamp((hActs.dodge_roll.getClip().duration||1.0)/0.42,1.6,3.0);
+      }else if(combat.hurt>0&&hActs.hit){nextKey='hit';wantFade=0.06;}
+      else if(window.weaponMode==='sword'&&combat.attack>0){
+        var ak=combat.attackKind||'light';
+        var cand=(ak==='airHeavy')?'sword_aerial':
+          (ak==='heavy')?'sword_heavy':
+          (combat.combo===1?'sword_light_b':combat.combo===2?'sword_light_c':combat.combo===3?'sword_light_d':'sword_light_a');
+        if(!hActs[cand])cand='sword_light_a';
+        if(hActs[cand]){
+          nextKey=cand;wantFade=0.07;
+          var cdur=hActs[cand].getClip().duration||0.45;
+          wantScale=clamp(cdur/Math.max(0.22,combat.attackDur||0.42),0.85,2.4);
+        }
+      }else if(window.weaponMode==='sword'&&combat.blocking&&hActs.sword_block){
+        nextKey='sword_block';wantFade=0.1;
+      }else if(!P.grounded&&!riding&&!skydiving){
+        nextKey=(P.vy>2.2&&hActs.jump_start)?'jump_start':(hActs.jump_loop?'jump_loop':nextKey);
+        wantFade=0.12;
+      }else if(typeof ANIM!=='undefined'&&ANIM.emote>0&&hActs.emote){
+        nextKey='emote';wantFade=0.18;
+      }else if(window.weaponMode&&window.weaponMode!=='sword'&&window.weaponMode!=='unarmed'&&hActs.pistol_idle){
+        nextKey=(combat.shootTimer>0&&hActs.pistol_shoot)?'pistol_shoot':'pistol_idle';
+        wantFade=0.14;
+      }else if(hSpd>6.8&&hActs.sprint){
+        nextKey='sprint';wantFade=0.2;wantScale=clamp(hSpd/7.2,0.85,1.38);
+      }else if(hSpd>3.6&&hActs.run){
+        nextKey='run';wantFade=0.2;wantScale=clamp(hSpd/5.0,0.78,1.35);
+      }else if(hSpd>0.35&&hActs.walk){
+        nextKey='walk';wantFade=0.2;wantScale=clamp(hSpd/1.85,0.72,1.55);
+      }else{
+        nextKey=(window.weaponMode==='sword'&&(combat.swordAlpha||0)>0.35&&hActs.sword_idle)?'sword_idle':'idle';
+        wantFade=0.24;
+      }
+    }else{
+      if(nextKey==='walk')wantScale=clamp(hSpd/1.75,0.72,1.55);
+      else if(nextKey==='run')wantScale=clamp(hSpd/5.2,0.78,1.38);
+    }
     if(!hActs[nextKey])nextKey='idle';
-    if(nextKey!==window.__heroActiveAnim&&hActs[nextKey]){
+    /* Retrigger same attack clip cleanly when chaining combos back-to-back */
+    var attackRestart=hasFull&&combat.attack>0&&combat.attack>(combat.attackDur||0.42)-0.04&&window.__heroAttackStamp!==combat.attackSeq;
+    if((nextKey!==window.__heroActiveAnim||attackRestart)&&hActs[nextKey]){
+      if(attackRestart)window.__heroAttackStamp=combat.attackSeq;
       var prevA=hActs[window.__heroActiveAnim],nextA=hActs[nextKey];
-      nextA.reset().fadeIn(0.24).play();
-      if(prevA)prevA.fadeOut(0.24);
+      nextA.reset().fadeIn(wantFade).play();
+      if(prevA&&prevA!==nextA)prevA.fadeOut(wantFade);
       window.__heroActiveAnim=nextKey;
     }
     var curA=hActs[window.__heroActiveAnim];
-    if(curA){
-      if(nextKey==='walk')curA.timeScale=clamp(hSpd/1.75,0.72,1.55);
-      else if(nextKey==='run')curA.timeScale=clamp(hSpd/5.2,0.78,1.38);
-      else curA.timeScale=1;
-    }
+    if(curA)curA.timeScale=wantScale;
     window.__heroMixer.update(Math.min(dt,0.05));
     if(window.__applyGenshinSword)window.__applyGenshinSword(Math.min(dt,0.05),t);
   }

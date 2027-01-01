@@ -596,6 +596,31 @@ window.__applyGenshinSword=function(dt,t){
   b.hs.rotation.z=0;
   b.hs.rotation.y=baseYaw;
 
+  /* When real retargeted Quaternius CC0 clips are playing via AnimationMixer,
+     DO NOT overwrite Mixamo-flipped bone axes with legacy Euler guesses!
+     Keep only subtle turn-banking, hat flutter, and horse-riding saddle pose. */
+  if(window.__heroHasCombatClips){
+    if(move01>0.08&&!riding&&!driving&&!skydiving){
+      b.hs.rotation.z=_gsAnim.turnBank*0.42;
+    }
+    _gsMulRot(b.hat,-move01*0.06+Math.sin(t*3.6)*0.018,0,Math.sin(t*2.3)*0.02,1);
+    if(_gsAnim.rideW>0.02){
+      var rw2=_gsAnim.rideW,hs2=(typeof horseState!=='undefined')?horseState:{speed:0,phase:0};
+      var gal2=clamp((hs2.speed||0)/11,0,1),rb2=Math.sin(hs2.phase||0)*0.07*gal2;
+      _gsMulRot(b.hips,0.10*gal2-rb2*0.5,0,0,rw2);
+      _gsMulRot(b.sp1,0.12+0.26*gal2+rb2,0,-_gsAnim.turnBank*0.35,rw2);
+      _gsMulRot(b.lul,-1.18,0,-0.46,rw2);_gsMulRot(b.ll,1.22,0,0,rw2);
+      _gsMulRot(b.rul,-1.18,0,0.46,rw2);_gsMulRot(b.rl,1.22,0,0,rw2);
+      _gsMulRot(b.la,-0.78-0.16*gal2,0.28,-0.22,rw2);_gsMulRot(b.lf,-0.85,0,0,rw2);
+      _gsMulRot(b.ra,-0.78-0.16*gal2,-0.28,0.22,rw2);_gsMulRot(b.rf,-0.85,0,0,rw2);
+    }
+    if(swordGroup){
+      swordGroup.rotation.z=lerp(swordGroup.rotation.z,
+        (window.weaponMode==='sword'&&combat.blocking)?0.25:0,Math.min(1,cDt*10));
+    }
+    return;
+  }
+
   /* 1. Ambient breathing + subtle hat bob + coat wind wave (ALL states) */
   var breath=Math.sin(t*2.15)*(1-move01*0.45);
   _gsMulRot(b.sp1,breath*0.024,0,0,1);
@@ -1170,6 +1195,7 @@ function startAttack(kind){
   combat.attack=kind==='heavy'||kind==='airHeavy'?0.50:
     kind==='thrust'?0.40:kind==='uppercut'?0.44:kind==='kick'?0.34:0.32;
   combat.attackDur=combat.attack;
+  combat.attackSeq=(combat.attackSeq||0)+1;
   if(kind==='light'){
     if(combat.comboTimer<=0||combat.comboInit){combat.combo=3;combat.comboInit=false;}
     combat.combo=(combat.combo+1)%4; /* forehand, backhand, 360 spin, lunge thrust */
@@ -1717,15 +1743,15 @@ function updateCombat(dt,t){
    stays dark. Flame sprites + arena lights stay. --- */
 (async function loadBossModel(){
   if(!THREE.GLTFLoader||typeof loadGLB!=='function')return;
-  /* Start streaming the HD 53.5k-vert boss right after modules finish
-     so Emberfall Giant is ready before the player reaches the arena. */
-  var waitStart=Date.now();
+  /* Defer 4.7 MB boss download until game starts (or player nears arena)
+     so loading screen & first playable frames stay buttery smooth. */
   for(;;){
-    var modReady=!!window.__modulesReady;
     var startedNow=(typeof started!=='undefined'&&started);
-    if(modReady||startedNow||Date.now()-waitStart>1200)break;
-    await new Promise(function(r){setTimeout(r,180);});
+    var nearArena=(typeof P!=='undefined'&&Math.hypot(boss.x-P.pos.x,boss.z-P.pos.z)<140);
+    if(startedNow||nearArena)break;
+    await new Promise(function(r){setTimeout(r,450);});
   }
+  await new Promise(function(r){setTimeout(r,2200);});
   var glb=null;
   for(var attempt=0;attempt<8&&!glb;attempt++){
     glb=(typeof loadHeroGLB==='function')
@@ -1762,6 +1788,22 @@ function updateCombat(dt,t){
     glb.position.y=4.6;
     bob49.add(glb);
     window.__boss49Rig=window.__extract49Rig(glb);
+    var bAnims=glb.userData&&glb.userData.__animations;
+    if(bAnims&&bAnims.length){
+      var bMixer=new THREE.AnimationMixer(glb);
+      var bActs={};
+      var bOnce={attack:1,heavyslam:1,hit:1,roar:1,death:1};
+      bAnims.forEach(function(cl){
+        var k=String(cl.name||'').toLowerCase();
+        var ac=bMixer.clipAction(cl);
+        if(bOnce[k]){ac.setLoop(THREE.LoopOnce,1);ac.clampWhenFinished=true;}
+        bActs[k]=ac;
+      });
+      if(bActs.idle)bActs.idle.play();
+      window.__bossMixer=bMixer;
+      window.__bossActions=bActs;
+      window.__bossActiveAnim='idle';
+    }
     bossGroup.children.slice().forEach(function(ch){
       if(!ch.isSprite)bossGroup.remove(ch);
     });
@@ -1786,7 +1828,7 @@ function updateCombat(dt,t){
     bossGroup.visible=true;
     window.__bossModelLoaded=true;
     window.__realBoss=true;
-    if(window.console)console.info('Emberfall Giant loaded with 49 real skeleton bones');
+    if(window.console)console.info('Emberfall Giant loaded with 49 bones &',(bAnims?bAnims.length:0),'CC0 clips');
     return;
   }
   var bu=makeUniforms(['uArmL','uArmR','uArmXL','uArmXR','uElbL','uElbR',

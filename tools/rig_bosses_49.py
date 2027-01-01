@@ -73,54 +73,58 @@ def build_49_bones(kind, mn, mx):
         return (cx + lat * span, y, cz + fwd * d)
 
     is_wyv = (kind == 'wyvern')
+    # Hand height matches actual A-pose monsters (fists hang to ~0.32..0.38)
+    hand_y = 0.86 if is_wyv else (0.34 if kind in ('golem', 'brute') else 0.42)
+    elbow_y = 0.78 if is_wyv else (0.54 if kind in ('golem', 'brute') else 0.58)
+    hand_x = 0.44 if is_wyv else (0.43 if kind == 'golem' else 0.42)
     # 49 named bones matching standard humanoid/creature hierarchy
     bones = [
-        ('Hips',           -1, pt(0.00, 0.44 if not is_wyv else 0.40)),
-        ('Spine',           0, pt(0.00, 0.54)),
-        ('Spine1',          1, pt(0.00, 0.64)),
-        ('Spine2',          2, pt(0.00, 0.74)),
-        ('Neck',            3, pt(0.00, 0.82)),
-        ('Head',            4, pt(0.00, 0.90, 0.04 if is_wyv else 0.0)),
-        ('Jaw',             5, pt(0.00, 0.87, 0.14)),
+        ('Hips',           -1, pt(0.00, 0.46 if not is_wyv else 0.40)),
+        ('Spine',           0, pt(0.00, 0.55)),
+        ('Spine1',          1, pt(0.00, 0.65)),
+        ('Spine2',          2, pt(0.00, 0.75)),
+        ('Neck',            3, pt(0.00, 0.83)),
+        ('Head',            4, pt(0.00, 0.91, 0.04 if is_wyv else 0.0)),
+        ('Jaw',             5, pt(0.00, 0.88, 0.14)),
         ('Crest',           5, pt(0.00, 0.98, -0.02)),
         # Left arm / wing (8..19 = 12 bones)
-        ('LeftShoulder',    3, pt(-0.10, 0.76)),
-        ('LeftArm',         8, pt(-0.20, 0.74 if not is_wyv else 0.68)),
-        ('LeftForeArm',     9, pt(-0.33, 0.60 if not is_wyv else 0.78)),
-        ('LeftHand',       10, pt(-0.44, 0.48 if not is_wyv else 0.86)),
-        ('LeftDigit1A',    11, pt(-0.46, 0.44 if not is_wyv else 0.90)),
-        ('LeftDigit1B',    12, pt(-0.48, 0.41 if not is_wyv else 0.93)),
-        ('LeftDigit2A',    11, pt(-0.47, 0.43 if not is_wyv else 0.88)),
-        ('LeftDigit2B',    14, pt(-0.49, 0.39 if not is_wyv else 0.91)),
-        ('LeftDigit3A',    11, pt(-0.46, 0.42 if not is_wyv else 0.82)),
-        ('LeftDigit3B',    16, pt(-0.48, 0.38 if not is_wyv else 0.78)),
-        ('LeftDigit4A',    11, pt(-0.44, 0.42 if not is_wyv else 0.74)),
-        ('LeftDigit4B',    18, pt(-0.46, 0.38 if not is_wyv else 0.68)),
+        ('LeftShoulder',    3, pt(-0.11, 0.77)),
+        ('LeftArm',         8, pt(-0.22, 0.74 if not is_wyv else 0.68)),
+        ('LeftForeArm',     9, pt(-0.33, elbow_y)),
+        ('LeftHand',       10, pt(-hand_x, hand_y)),
+        ('LeftDigit1A',    11, pt(-hand_x - 0.02, hand_y - 0.04 if not is_wyv else 0.90)),
+        ('LeftDigit1B',    12, pt(-hand_x - 0.03, hand_y - 0.07 if not is_wyv else 0.93)),
+        ('LeftDigit2A',    11, pt(-hand_x - 0.01, hand_y - 0.05 if not is_wyv else 0.88)),
+        ('LeftDigit2B',    14, pt(-hand_x - 0.02, hand_y - 0.08 if not is_wyv else 0.91)),
+        ('LeftDigit3A',    11, pt(-hand_x + 0.01, hand_y - 0.05 if not is_wyv else 0.82)),
+        ('LeftDigit3B',    16, pt(-hand_x + 0.00, hand_y - 0.08 if not is_wyv else 0.78)),
+        ('LeftDigit4A',    11, pt(-hand_x + 0.02, hand_y - 0.04 if not is_wyv else 0.74)),
+        ('LeftDigit4B',    18, pt(-hand_x + 0.01, hand_y - 0.07 if not is_wyv else 0.68)),
         # Right arm / wing (20..31 = 12 bones)
-        ('RightShoulder',   3, pt(0.10, 0.76)),
-        ('RightArm',       20, pt(0.20, 0.74 if not is_wyv else 0.68)),
-        ('RightForeArm',   21, pt(0.33, 0.60 if not is_wyv else 0.78)),
-        ('RightHand',      22, pt(0.44, 0.48 if not is_wyv else 0.86)),
-        ('RightDigit1A',   23, pt(0.46, 0.44 if not is_wyv else 0.90)),
-        ('RightDigit1B',   24, pt(0.48, 0.41 if not is_wyv else 0.93)),
-        ('RightDigit2A',   23, pt(0.47, 0.43 if not is_wyv else 0.88)),
-        ('RightDigit2B',   26, pt(0.49, 0.39 if not is_wyv else 0.91)),
-        ('RightDigit3A',   23, pt(0.46, 0.42 if not is_wyv else 0.82)),
-        ('RightDigit3B',   28, pt(0.48, 0.38 if not is_wyv else 0.78)),
-        ('RightDigit4A',   23, pt(0.44, 0.42 if not is_wyv else 0.74)),
-        ('RightDigit4B',   30, pt(0.46, 0.38 if not is_wyv else 0.68)),
+        ('RightShoulder',   3, pt(0.11, 0.77)),
+        ('RightArm',       20, pt(0.22, 0.74 if not is_wyv else 0.68)),
+        ('RightForeArm',   21, pt(0.33, elbow_y)),
+        ('RightHand',      22, pt(hand_x, hand_y)),
+        ('RightDigit1A',   23, pt(hand_x + 0.02, hand_y - 0.04 if not is_wyv else 0.90)),
+        ('RightDigit1B',   24, pt(hand_x + 0.03, hand_y - 0.07 if not is_wyv else 0.93)),
+        ('RightDigit2A',   23, pt(hand_x + 0.01, hand_y - 0.05 if not is_wyv else 0.88)),
+        ('RightDigit2B',   26, pt(hand_x + 0.02, hand_y - 0.08 if not is_wyv else 0.91)),
+        ('RightDigit3A',   23, pt(hand_x - 0.01, hand_y - 0.05 if not is_wyv else 0.82)),
+        ('RightDigit3B',   28, pt(hand_x - 0.00, hand_y - 0.08 if not is_wyv else 0.78)),
+        ('RightDigit4A',   23, pt(hand_x - 0.02, hand_y - 0.04 if not is_wyv else 0.74)),
+        ('RightDigit4B',   30, pt(hand_x - 0.01, hand_y - 0.07 if not is_wyv else 0.68)),
         # Left leg (32..36 = 5 bones)
-        ('LeftUpLeg',       0, pt(-0.14, 0.41)),
-        ('LeftLeg',        32, pt(-0.15, 0.23)),
-        ('LeftFoot',       33, pt(-0.15, 0.08)),
-        ('LeftToeBase',    34, pt(-0.15, 0.02, 0.10)),
-        ('LeftClaw',       35, pt(-0.15, 0.01, 0.16)),
+        ('LeftUpLeg',       0, pt(-0.13, 0.43)),
+        ('LeftLeg',        32, pt(-0.14, 0.24)),
+        ('LeftFoot',       33, pt(-0.14, 0.08)),
+        ('LeftToeBase',    34, pt(-0.14, 0.02, 0.10)),
+        ('LeftClaw',       35, pt(-0.14, 0.01, 0.16)),
         # Right leg (37..41 = 5 bones)
-        ('RightUpLeg',      0, pt(0.14, 0.41)),
-        ('RightLeg',       37, pt(0.15, 0.23)),
-        ('RightFoot',      38, pt(0.15, 0.08)),
-        ('RightToeBase',   39, pt(0.15, 0.02, 0.10)),
-        ('RightClaw',      40, pt(0.15, 0.01, 0.16)),
+        ('RightUpLeg',      0, pt(0.13, 0.43)),
+        ('RightLeg',       37, pt(0.14, 0.24)),
+        ('RightFoot',      38, pt(0.14, 0.08)),
+        ('RightToeBase',   39, pt(0.14, 0.02, 0.10)),
+        ('RightClaw',      40, pt(0.14, 0.01, 0.16)),
         # Tail / Waist armor / Shoulder plates (42..48 = 7 bones -> total 49!)
         ('Tail1',           0, pt(0.00, 0.38, -0.14)),
         ('Tail2',          42, pt(0.00, 0.28, -0.24)),
@@ -163,7 +167,6 @@ def rig_glb(src, dst, kind):
     cx, cz = 0.5 * (mn[0] + mx[0]), 0.5 * (mn[2] + mx[2])
 
     bones = build_49_bones(kind, mn, mx)
-    # Precompute bone segments (parent->child) for clean smooth distance skinning
     segs = []
     for i, (nm, par, pos) in enumerate(bones):
         if par >= 0:
@@ -171,44 +174,104 @@ def rig_glb(src, dst, kind):
         else:
             segs.append((i, pos, pos))
 
-    # Candidate bone subsets keep limbs cleanly separated (no coat/arm tearing)
+    # Smooth distance-based weights across anatomical bone groups with NO hard cliffs
+    # Only deform bones appropriate for each anatomy (humanoids never bind to Tail/Armor/Core)
     is_wyv = (kind == 'wyvern')
     j_buf = bytearray(len(verts) * 4)
     w_buf = bytearray(len(verts) * 16)
-    arm_cut_x = 0.16 * span
-    inv_sigma2 = 1.0 / ((0.14 * h) ** 2)
+    inv_sigma2 = 1.0 / ((0.085 * h) ** 2)
 
+    ARM_L = (9, 10, 11)
+    ARM_R = (21, 22, 23)
+    WING_L = (9, 10, 11, 12, 14, 16, 18)
+    WING_R = (21, 22, 23, 24, 26, 28, 30)
+    LEG_L = (32, 33, 34, 35)
+    LEG_R = (37, 38, 39, 40)
+    TORSO = (0, 1, 2, 3, 4, 5, 8, 20)
+    TAIL = (42, 43, 44, 45)
+
+    raw_weights = []
     for vi, v in enumerate(verts):
         yn = (v[1] - mn[1]) / h
         lat = (v[2] - cz) / span if z_arms else (v[0] - cx) / span
         fwd = (v[0] - cx) / w if z_arms else (v[2] - cz) / d
 
-        if is_wyv and yn > 0.52 and abs(lat) > 0.16:
-            cands = (8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19) if lat < 0 else (20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31)
-        elif abs(lat) > 0.18 and yn > 0.36 and yn < 0.84:
-            cands = (8, 9, 10, 11, 12, 14, 16, 18) if lat < 0 else (20, 21, 22, 23, 24, 26, 28, 30)
-        elif yn < 0.42:
-            if is_wyv and fwd < -0.18:
-                cands = (0, 42, 43, 44, 45)
+        if is_wyv:
+            if yn > 0.50 and abs(lat) > 0.14:
+                cands = WING_L if lat < 0 else WING_R
+            elif yn < 0.42 and fwd < -0.18:
+                cands = (0,) + TAIL
+            elif yn < 0.46:
+                cands = (0,) + (LEG_L if lat <= 0 else LEG_R)
             else:
-                cands = (0, 32, 33, 34, 35, 36) if lat <= 0 else (0, 37, 38, 39, 40, 41)
-        elif yn > 0.80:
-            cands = (3, 4, 5, 6, 7)
+                cands = TORSO + (WING_L if lat < -0.05 else (WING_R if lat > 0.05 else ()))
         else:
-            cands = (0, 1, 2, 3, 4, 46, 47, 48)
+            # Strict anatomical separation: feet/ankles (yn < 0.25) NEVER bind to arms;
+            # wide hanging fists (|lat| > 0.22 and yn >= 0.25) NEVER bind to legs!
+            if yn < 0.25:
+                cands = LEG_L if lat <= 0 else LEG_R
+            elif abs(lat) > 0.22 and yn <= 0.86:
+                cands = ARM_L if lat < 0 else ARM_R
+            elif yn < 0.42:
+                cands = (0,) + (LEG_L if lat <= 0 else LEG_R)
+            elif yn > 0.80 and abs(lat) < 0.18:
+                cands = (3, 4, 5)
+            else:
+                side_arm = (8, 9, 10) if lat < 0 else (20, 21, 22)
+                cands = TORSO + (side_arm if abs(lat) > 0.08 else ())
 
         scored = []
         for bi in cands:
             _, a, b = segs[bi]
             d2 = dist2_seg(v, a, b)
-            scored.append((math.exp(-d2 * inv_sigma2) + 1e-6, bi))
+            scored.append((math.exp(-d2 * inv_sigma2) + 1e-8, bi))
         scored.sort(reverse=True)
         top = scored[:4]
-        while len(top) < 4:
-            top.append((0.0, top[0][1]))
         s = sum(x[0] for x in top) or 1.0
-        j0, j1, j2, j3 = top[0][1], top[1][1], top[2][1], top[3][1]
-        w0, w1, w2, w3 = top[0][0] / s, top[1][0] / s, top[2][0] / s, top[3][0] / s
+        raw_weights.append({bi: w_val / s for w_val, bi in top})
+
+    # 3-pass mesh-edge Laplacian weight smoothing (kills single-triangle spikes!)
+    if 'indices' in prim:
+        idx_acc = gltf['accessors'][prim['indices']]
+        idx_bv = gltf['bufferViews'][idx_acc['bufferView']]
+        idx_off = idx_bv.get('byteOffset', 0) + idx_acc.get('byteOffset', 0)
+        ic = idx_acc['count']
+        fmt = '<I' if idx_acc['componentType'] == 5125 else '<H'
+        isz = 4 if idx_acc['componentType'] == 5125 else 2
+        adj = [set() for _ in range(len(verts))]
+        for t in range(0, ic, 3):
+            a = struct.unpack_from(fmt, blob, idx_off + t * isz)[0]
+            b = struct.unpack_from(fmt, blob, idx_off + (t + 1) * isz)[0]
+            c = struct.unpack_from(fmt, blob, idx_off + (t + 2) * isz)[0]
+            adj[a].add(b); adj[a].add(c)
+            adj[b].add(a); adj[b].add(c)
+            adj[c].add(a); adj[c].add(b)
+        for _ in range(3):
+            nxt = []
+            for vi in range(len(verts)):
+                nbrs = adj[vi]
+                if not nbrs:
+                    nxt.append(raw_weights[vi])
+                    continue
+                acc_d = {}
+                for bi, wv in raw_weights[vi].items():
+                    acc_d[bi] = acc_d.get(bi, 0.0) + wv * 0.50
+                inv_n = 0.50 / len(nbrs)
+                for nb in nbrs:
+                    for bi, wv in raw_weights[nb].items():
+                        acc_d[bi] = acc_d.get(bi, 0.0) + wv * inv_n
+                top4 = sorted(acc_d.items(), key=lambda kv: -kv[1])[:4]
+                st = sum(wv for _, wv in top4) or 1.0
+                nxt.append({bi: wv / st for bi, wv in top4})
+            raw_weights = nxt
+
+    for vi, wd in enumerate(raw_weights):
+        top = sorted(wd.items(), key=lambda kv: -kv[1])[:4]
+        while len(top) < 4:
+            top.append((top[0][0], 0.0))
+        s = sum(x[1] for x in top) or 1.0
+        j0, j1, j2, j3 = top[0][0], top[1][0], top[2][0], top[3][0]
+        w0, w1, w2, w3 = top[0][1] / s, top[1][1] / s, top[2][1] / s, top[3][1] / s
         struct.pack_into('<4B', j_buf, vi * 4, j0, j1, j2, j3)
         struct.pack_into('<4f', w_buf, vi * 16, w0, w1, w2, w3)
 

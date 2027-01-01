@@ -101,7 +101,11 @@ async function fetchGLB(url,timeoutMs,onProgress,bypassCache){
         if(onProgress)onProgress(1);
         var epath=full.slice(0,full.lastIndexOf('/')+1);
         var egltf=await new THREE.GLTFLoader().parseAsync(early,epath);
-        return egltf&&egltf.scene?egltf.scene:null;
+        if(egltf&&egltf.scene){
+          if(egltf.animations&&egltf.animations.length)egltf.scene.userData.__animations=egltf.animations;
+          return egltf.scene;
+        }
+        return null;
       }
       window.__wadeBytes=null; /* fall through to a fresh fetch */
     }
@@ -136,7 +140,11 @@ async function fetchGLB(url,timeoutMs,onProgress,bypassCache){
     if(timer)clearTimeout(timer);
     var path=full.slice(0,full.lastIndexOf('/')+1);
     var gltf=await new THREE.GLTFLoader().parseAsync(buf,path);
-    return gltf&&gltf.scene?gltf.scene:null;
+    if(gltf&&gltf.scene){
+      if(gltf.animations&&gltf.animations.length)gltf.scene.userData.__animations=gltf.animations;
+      return gltf.scene;
+    }
+    return null;
   }catch(e){
     if(timer)clearTimeout(timer);
     throw e;
@@ -691,13 +699,19 @@ function releaseHeroGate(){
             hs.scale.setScalar(1.0);
             var hMixer=new THREE.AnimationMixer(hs);
             var hActs={};
+            var ONCE={sword_light_a:1,sword_light_b:1,sword_light_c:1,sword_light_d:1,
+              sword_heavy:1,sword_aerial:1,dodge_roll:1,jump_start:1,jump_land:1,
+              hit:1,death:1,pistol_shoot:1,emote:1};
             rGltf.animations.forEach(function(clip){
               var k=String(clip.name||'').toLowerCase();
-              if(k==='idle'||k==='walk'||k==='run')hActs[k]=hMixer.clipAction(clip);
+              var act=hMixer.clipAction(clip);
+              if(ONCE[k]){act.setLoop(THREE.LoopOnce,1);act.clampWhenFinished=true;}
+              hActs[k]=act;
             });
             if(hActs.idle){hActs.idle.play();window.__heroActiveAnim='idle';}
             window.__heroMixer=hMixer;
             window.__heroActions=hActs;
+            window.__heroHasCombatClips=!!(hActs.sword_light_a&&hActs.dodge_roll);
             window.__heroRigged=true;
             window.__realWade=true;
             var rigH=dummyCharRig();
@@ -708,7 +722,7 @@ function releaseHeroGate(){
             scene.remove(player.root);rigH.root.visible=true;
             scene.add(rigH.root);player=rigH;
             riggedOK=true;
-            if(window.console)console.info('Wade 58-bone rigged GLB in (15 coat/scabbard bones, 30.3k tris):',Object.keys(hActs));
+            if(window.console)console.info('Wade 58-bone rigged GLB in ('+rGltf.animations.length+' CC0 clips):',Object.keys(hActs));
           }
         }catch(re){if(window.console)console.warn('wade-rigged fallback to wade.glb',re&&re.message);}
       }
@@ -753,6 +767,7 @@ function releaseHeroGate(){
        right after Ready, before/while the player taps Play. */
     for(var hw=0;hw<240&&!window.__modulesReady;hw++)
       await new Promise(function(r){setTimeout(r,250);});
+    await new Promise(function(r){setTimeout(r,450);});
     if(!swapHorse(await loadHeroGLB('assets/models/horse.glb',3))){
       if(typeof showError==='function')
         showError('Ember is still on her way…');
@@ -776,17 +791,17 @@ function releaseHeroGate(){
          blocked the main thread >30 s in the audit right after
          Play, competing with hero-water seeding. Non-essential
          models (Nova/car/trees/buildings) wait for a quieter
-         window there; real GPUs stream right after Play. */
-      var until=Date.now()+(SOFTWARE_GL?120000:12000);
+         window there; real GPUs stream smoothly after Play. */
+      var until=Date.now()+(SOFTWARE_GL?120000:14000);
       var startedAt=0;
       while(Date.now()<until){
         if(typeof started!=='undefined'&&started){
           if(!startedAt)startedAt=Date.now();
-          if(IS_DESKTOP||(!SOFTWARE_GL&&Date.now()-startedAt>900)||Date.now()-startedAt>25000)return;
+          if(IS_DESKTOP||(!SOFTWARE_GL&&Date.now()-startedAt>1800)||Date.now()-startedAt>25000)return;
         }
         if(window.__readyAt&&Date.now()-window.__readyAt>
-           (SOFTWARE_GL?60000:(IS_DESKTOP?1200:3000)))return;
-        await new Promise(function(r){setTimeout(r,150);});
+           (SOFTWARE_GL?60000:(IS_DESKTOP?1800:5000)))return;
+        await new Promise(function(r){setTimeout(r,200);});
       }
     })();
     function swapNova(glb){

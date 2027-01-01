@@ -1367,11 +1367,8 @@
     if (forestWarmed || typeof renderer === 'undefined' || !renderer.compile) return;
     forestWarmed = true;
     try {
-      /* Genshin-style PSO/shader pre-warm: compile every hidden forest
-         material once during startup so walking into trees never freezes
-         the GPU on first approach. */
-      var warmScene = new THREE.Scene();
-      warmScene.fog = scene.fog;
+      /* Frame-paced PSO/shader pre-warm: compile 1 forest material per frame
+         so startup & first steps into the woods never hitch the GPU. */
       var samples = [nearTiles[0], canopyTiles[0], impostorMeshes[0]];
       var fSeen = {};
       for (var wi = 0; wi < floorTiles.length; wi++) {
@@ -1379,24 +1376,32 @@
         var fk = fm.userData.forestTile && fm.userData.forestTile.kind;
         if (fk && !fSeen[fk]) { fSeen[fk] = true; samples.push(fm); }
       }
-      var restore = [];
-      for (var si2 = 0; si2 < samples.length; si2++) {
-        var sm = samples[si2];
-        if (!sm) continue;
-        restore.push({ m: sm, p: sm.parent, v: sm.visible });
-        sm.visible = true;
-        warmScene.add(sm);
+      var warmScene = new THREE.Scene();
+      warmScene.fog = scene.fog;
+      var q = samples.filter(Boolean), qi = 0;
+      function warmNext() {
+        if (qi >= q.length) return;
+        var sm = q[qi++];
+        var prevP = sm.parent, prevV = sm.visible;
+        try {
+          sm.visible = true;
+          warmScene.add(sm);
+          if (renderer.compileAsync) {
+            renderer.compileAsync(warmScene, camera).catch(function () {});
+          } else {
+            renderer.compile(warmScene, camera);
+          }
+          warmScene.remove(sm);
+        } catch (e) {}
+        sm.visible = prevV;
+        if (prevP) prevP.add(sm);
+        if (qi < q.length) requestAnimationFrame(function () { setTimeout(warmNext, 45); });
       }
-      renderer.compile(warmScene, camera);
-      for (var ri = 0; ri < restore.length; ri++) {
-        var it = restore[ri];
-        it.m.visible = it.v;
-        if (it.p) it.p.add(it.m);
-      }
+      requestAnimationFrame(warmNext);
     } catch (e) { /* keep gameplay safe on unusual GL drivers */ }
   }
   window.__warmForestShaders = warmForestShaders;
-  setTimeout(warmForestShaders, 250);
+  setTimeout(warmForestShaders, 900);
 
   var lastMistUpdate = -999;
   window.updateForest = function (nowMs) {
