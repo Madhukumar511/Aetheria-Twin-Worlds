@@ -57,6 +57,7 @@ function updateSun(){
   var overcast=(typeof gameMode!=='undefined'&&gameMode==='car')?1:0;
   if(isDay){
     sun.intensity=(2.65+noon*0.5+dusk*0.45)*sstep(-0.04,0.20,sunDir.y)*(1-overcast*0.35);
+    if(IS_PHONE)sun.intensity*=1.15;
     sun.color.copy(tmpC.copy(cSunWarm).lerp(cSunNoon,sstep(0.08,0.58,sunDir.y)));
     if(dawn>0.01)sun.color.lerp(cSunDawn,dawn*0.65);
     if(overcast)sun.color.lerp(tmpC2.set(0xe4e0d4),0.55);
@@ -67,6 +68,7 @@ function updateSun(){
   }
   /* Cool sky fill / warm earth bounce so shaded foliage reads rich instead of flat grey */
   hemi.intensity=(0.24+lerp(0.62,0.50,goldenFactor)*dayFactor)*(1+overcast*0.35);
+  if(IS_PHONE)hemi.intensity*=0.8;
   hemi.color.copy(tmpC.set(0x3a4f72).lerp(tmpC2.set(0x9ab8d4),dayFactor))
     .lerp(tmpC2.set(0xc9b08a),dusk*0.38)
     .lerp(tmpC2.set(0xd2a195),dawn*0.42)
@@ -88,7 +90,7 @@ function updateSun(){
   var camFwd=camera.getWorldDirection(tmpC2v);
   var facing=camFwd.dot(sunDir);
   var sunFacing=Math.max(0,facing);
-  var exposureTarget=clamp(0.54+0.18*dayFactor+goldenFactor*0.04-sunFacing*0.05*dayFactor+(1-dayFactor)*0.16,0.50,0.78);
+  var exposureTarget=clamp(0.54+0.18*dayFactor+goldenFactor*0.04-sunFacing*0.05*dayFactor+(1-dayFactor)*0.16,IS_PHONE?0.60:0.50,0.78);
   exposureState=lerp(exposureState,exposureTarget,0.05);
   renderer.toneMappingExposure=exposureState;
   starMat.opacity=(1-dayFactor)*0.95;
