@@ -612,17 +612,17 @@ var waterMat=new THREE.ShaderMaterial({
     ' vec3 body=mix(uShallowColor,uDeepColor,deepF);',
     ' float caust=wnoise(p*1.8+vec2(t*0.42,-t*0.28))*wnoise(p*2.2+vec2(-t*0.34,t*0.38));',
     ' float caustMask=(1.0-smoothstep(0.08,1.3,max(depth,0.0)))*smoothstep(0.26,0.62,caust)*uDay;',
-    ' body+=uSunColor*caustMask*0.28;',
+    ' body+=uSunColor*caustMask*0.12;',
     ' body*=0.34+0.66*uDay;',
     ' vec3 col=mix(body,refl,reflAmt);',
     /* Crisp wide-sparkle GGX sun shimmer ribbon across wavelets (matches WWM Photo 1!) */
     ' vec3 hv=normalize(viewDir+sDirW);',
     ' float NdotH=max(dot(n,hv),0.0);',
-    ' col+=uSunColor*(pow(NdotH,520.0)*9.5+pow(NdotH,90.0)*1.35+pow(NdotH,18.0)*0.22)*uDay;',
+    ' col+=uSunColor*(pow(NdotH,260.0)*2.2+pow(NdotH,90.0)*0.45+pow(NdotH,18.0)*0.10)*uDay;',
     /* Subtle natural shoreline foam + crisp Kelvin V-wake & ripple crest foam */
     ' float foamBand=1.0-smoothstep(0.02,0.34,depth);',
     ' float lace=0.5+0.5*sin(depth*28.0-t*2.1+wnoise(p*2.2+t*0.14)*4.5);',
-    ' float foam=clamp((foamBand*smoothstep(0.45,0.88,lace)*0.38+actFoam+wakeFoam+'
+    ' float foam=clamp((foamBand*smoothstep(0.45,0.88,lace)*0.20+actFoam+wakeFoam+'
     +' smoothstep(0.03,0.11,abs(ripH))*0.42)*(0.45+0.55*uDay)*uFoamStrength,0.0,0.92);',
     ' col=mix(col,mix(vec3(0.84,0.90,0.96),vec3(0.97,0.98,1.0),uDay),foam);',
     ' float alpha=edge*clamp(mix(0.42,0.98,deepF)+reflAmt*0.34+foam,0.0,0.99);',
