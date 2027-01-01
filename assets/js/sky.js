@@ -95,18 +95,18 @@ function updateSun(){
   if(typeof starPoints!=='undefined')starPoints.position.set(P.pos.x,0,P.pos.z);
   if(sky)sky.position.set(P.pos.x,0,P.pos.z);
   moon.lookAt(camera.position);
-  /* Controlled sun glare (soft pearl-gold glow without washing out the sky) */
-  var lowBoost=sstep(0.56,0.05,sunDir.y);
-  var glareAmt=dayFactor*sstep(0.28,0.92,facing)*(0.38+0.68*lowBoost);
-  if(glareAmt>0.01)glareAmt*=1-sunOcclusion()*0.82;
-  sunGlare.material.opacity=Math.min(0.32,glareAmt*0.28);
-  sunCore.material.opacity=Math.min(0.72,glareAmt*0.62);
-  sunGlare.scale.set(145+lowBoost*90,145+lowBoost*90,1);
+  /* Luminous golden sun glare (rich solar bloom without washing out the whole sky) */
+  var lowBoost=sstep(0.58,0.05,sunDir.y);
+  var glareAmt=dayFactor*sstep(0.20,0.88,facing)*(0.52+0.78*lowBoost);
+  if(glareAmt>0.01)glareAmt*=1-sunOcclusion()*0.55;
+  sunGlare.material.opacity=Math.min(0.54,glareAmt*0.44);
+  sunCore.material.opacity=Math.min(0.92,glareAmt*0.80);
+  sunGlare.scale.set(185+lowBoost*110,185+lowBoost*110,1);
   sunGlare.position.copy(camera.position).addScaledVector(sunDir,1400);
   sunCore.position.copy(sunGlare.position);
-  var coreScale=36+lowBoost*24;
+  var coreScale=46+lowBoost*28;
   sunCore.scale.set(coreScale,coreScale,1);
-  sunGlare.material.color.copy(tmpC.copy(cSunWarm).lerp(tmpC2.set(0xfff0c8),
+  sunGlare.material.color.copy(tmpC.copy(cSunWarm).lerp(tmpC2.set(0xfff4dc),
     sstep(0.03,0.52,sunDir.y)));
   /* lanterns come on during golden hour/dusk/night */
   var lampOn=1-sstep(0.12,0.40,sunDir.y);

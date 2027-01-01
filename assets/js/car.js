@@ -145,8 +145,8 @@ var carFlames=[],carTailGlow=null,carStreak=null,carFlameLight=null;
     if(steerable)carSteerWheels.push(pivot);
     return pivot;
   }
-  wheel(-0.88,1.52,true);wheel(0.88,1.52,true);
-  wheel(-0.9,-1.55,false);wheel(0.9,-1.55,false);
+  wheel(-0.98,1.52,true);wheel(0.98,1.52,true);
+  wheel(-1.00,-1.55,false);wheel(1.00,-1.55,false);
   /* wheel-arch shadow discs + wet-look ground reflection */
   var refl=new THREE.Mesh(new THREE.PlaneGeometry(2.5,5.4),
     std({color:0x1c1a16,transparent:true,opacity:0.22,roughness:0.95,metalness:0}));
@@ -276,11 +276,11 @@ colliders.push(carCollider);
 
 /* ---------- multi-vehicle REAL GLB fleet (zero box cars!) ---------- */
 var VEHICLE_SPECS={
-  gt:    {name:'Rosso Corsa GT',       glb:'gt',    color:0xa80b12, caliper:0xe8b83a, metalness:0.82, rough:0.16, clearcoat:1.0, lift:0.0,  maxSpeed:38, torque:14.2, offroad:0.68, drift:0.32},
-  muscle:{name:'Sapphire Interceptor', glb:'coupe', color:0x0f3d9c, caliper:0xff3b30, metalness:0.86, rough:0.15, clearcoat:1.0, lift:0.0,  maxSpeed:36, torque:17.2, offroad:0.72, drift:0.24},
-  suv:   {name:'Desert Rally GT',      glb:'gt',    color:0x6e6440, caliper:0xff8a1e, metalness:0.55, rough:0.30, clearcoat:0.75,lift:0.14, maxSpeed:33, torque:16.0, offroad:0.96, drift:0.42},
-  hyper: {name:'Obsidian Apex Hyper',  glb:'gt',    color:0x10141a, caliper:0xff9c1a, metalness:0.90, rough:0.12, clearcoat:1.0, lift:-0.03,maxSpeed:44, torque:16.8, offroad:0.60, drift:0.30},
-  sedan: {name:'Pearl Drift Spec',     glb:'coupe', color:0xedf2f7, caliper:0x22e8ff, metalness:0.74, rough:0.16, clearcoat:1.0, lift:-0.01,maxSpeed:34, torque:14.6, offroad:0.70, drift:0.18}
+  gt:    {name:'Rosso Corsa GT',       glb:'gt',    color:0xd01422, caliper:0xe8b83a, metalness:0.78, rough:0.15, clearcoat:1.0, lift:0.035, maxSpeed:38, torque:14.2, offroad:0.68, drift:0.32},
+  muscle:{name:'Sapphire Interceptor', glb:'coupe', color:0x1448b5, caliper:0xff3b30, metalness:0.84, rough:0.14, clearcoat:1.0, lift:0.035, maxSpeed:36, torque:17.2, offroad:0.72, drift:0.24},
+  suv:   {name:'Desert Rally GT',      glb:'gt',    color:0x7c7048, caliper:0xff8a1e, metalness:0.55, rough:0.28, clearcoat:0.78,lift:0.16,  maxSpeed:33, torque:16.0, offroad:0.96, drift:0.42},
+  hyper: {name:'Obsidian Apex Hyper',  glb:'gt',    color:0x141a24, caliper:0xff9c1a, metalness:0.90, rough:0.12, clearcoat:1.0, lift:0.025, maxSpeed:44, torque:16.8, offroad:0.60, drift:0.30},
+  sedan: {name:'Pearl Drift Spec',     glb:'coupe', color:0xf0f4f8, caliper:0x22e8ff, metalness:0.74, rough:0.15, clearcoat:1.0, lift:0.03,  maxSpeed:34, torque:14.6, offroad:0.70, drift:0.18}
 };
 window.__carSpec=VEHICLE_SPECS.gt;
 window.__activeVehicle='gt';
@@ -329,7 +329,7 @@ window.setActiveVehicle=function(kind,announce){
     }
   });
   if(targetModel){
-    targetModel.position.y=spec.lift||0;
+    targetModel.position.y=0;
     applyVehicleLivery(targetModel,spec);
     carWheels=['wheelFL','wheelFR','wheelRL','wheelRR'].map(function(n){
       return typeof nodeByName==='function'?nodeByName(targetModel,n+'_spin'):null;}).filter(Boolean);

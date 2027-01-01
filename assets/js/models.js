@@ -816,8 +816,65 @@ function releaseHeroGate(){
     await nextFrame();
     /* --- swap supercar body, keep lights/cones/reflection --- */
     if(M.supercar){
-      prepModel(M.supercar,1.5);
-      if(M['supercar-coupe'])prepModel(M['supercar-coupe'],1.5);
+      prepModel(M.supercar,1.85);
+      if(M['supercar-coupe'])prepModel(M['supercar-coupe'],1.85);
+      /* Flush widebody wheel stance + larger meaty tires/rims + crisp PBR materials
+         so wheels are never hidden inside the fenders or flattened into dull grey. */
+      function enhanceCarWheelsAndPBR(root,isGT){
+        if(!root||root.userData.__wheelsEnhanced)return;
+        root.userData.__wheelsEnhanced=true;
+        var frontX=isGT?0.99:0.96, rearX=isGT?1.015:0.985;
+        var sx=isGT?1.24:1.18, sr=isGT?1.09:1.07;
+        var dy=isGT?0.033:0.026;
+        ['wheelFL','wheelFR','wheelRL','wheelRR'].forEach(function(wn){
+          var isLeft=wn.indexOf('L')>=0,isFront=wn.indexOf('F')>=0;
+          var targetX=(isLeft?-1:1)*(isFront?frontX:rearX);
+          var piv=nodeByName(root,wn+'_suspension')||nodeByName(root,wn+'_steer');
+          if(piv){
+            piv.position.x=targetX;
+            piv.position.y+=dy;
+            piv.userData.baseY=piv.position.y;
+          }
+          var sp=nodeByName(root,wn+'_spin');
+          if(sp)sp.scale.set(sx,sr,sr);
+        });
+        root.traverse(function(o){
+          if(!o.isMesh)return;
+          o.castShadow=!SOFTWARE_GL;
+          o.receiveShadow=true;
+          var mats=Array.isArray(o.material)?o.material:[o.material];
+          mats.forEach(function(m){
+            if(!m)return;
+            if(m.map)m.map.anisotropy=MAX_ANISO;
+            if(m.name==='Tire'){
+              m.color.setHex(0x282a2e);m.roughness=0.90;m.metalness=0.02;m.envMapIntensity=0.45;
+            }else if(m.name==='RimDark'){
+              m.color.setHex(0x98a2b0);m.roughness=0.18;m.metalness=0.96;m.envMapIntensity=2.35;
+            }else if(m.name==='Chrome'){
+              m.color.setHex(0xf0f4f8);m.roughness=0.08;m.metalness=1.0;m.envMapIntensity=2.7;
+            }else if(m.name==='BrakeDisc'){
+              m.color.setHex(0xcbd2da);m.roughness=0.28;m.metalness=0.92;m.envMapIntensity=1.9;
+            }else if(m.name==='Caliper'){
+              m.color.setHex(0xe82128);m.roughness=0.30;m.metalness=0.45;m.envMapIntensity=1.6;
+            }else if(m.name==='MirrorGlass'){
+              m.roughness=0.02;m.metalness=1.0;m.envMapIntensity=2.9;
+            }else if(m.name==='TailLight'){
+              m.emissiveIntensity=Math.max(m.emissiveIntensity||0,2.8);
+            }else if(m.name==='HeadLight'){
+              m.emissiveIntensity=Math.max(m.emissiveIntensity||0,1.25);
+            }else if(m.name==='Paint'){
+              m.envMapIntensity=2.45;
+              if('clearcoat' in m){m.clearcoat=1;m.clearcoatRoughness=0.03;}
+              m.roughness=0.15;m.metalness=0.78;
+            }else if(m.name==='Glass'){
+              m.envMapIntensity=2.8;m.roughness=0.04;
+            }
+          });
+        });
+      }
+      enhanceCarWheelsAndPBR(M.supercar,!!M['supercar-gt']);
+      if(M['supercar-coupe']&&M['supercar-coupe']!==M.supercar)
+        enhanceCarWheelsAndPBR(M['supercar-coupe'],false);
       /* hide the WHOLE procedural car, wheel pivot groups included */
       carGroup.children.slice().forEach(function(ch){
         if(carLightCones.indexOf(ch)>=0||carFlames.indexOf(ch)>=0||
@@ -837,12 +894,6 @@ function releaseHeroGate(){
       }
       if(typeof window.setActiveVehicle==='function')
         window.setActiveVehicle(window.__activeVehicle||'gt',false);
-      /* GT GLB: 62 prims in articulated pivots. mergeStaticGroup
-         never merged it (root prims < its 25-mesh threshold,
-         pivots excluded by name) so every prim drew separately.
-         __mergeCarGT (animation.js) vertex-colour-merges each
-         pivot's opaque trim into one mesh, keeping Paint/Glass/
-         lights separate; interior LODs off beyond 25 m. */
       if(typeof window.__mergeCarGT==='function')
         window.__mergeCarGT(M.supercar);
       else if(typeof mergeStaticGroup==='function')
@@ -851,9 +902,6 @@ function releaseHeroGate(){
         return nodeByName(M.supercar,n+'_spin');}).filter(Boolean);
       carSteerWheels=['wheelFL','wheelFR'].map(function(n){
         return nodeByName(M.supercar,n+'_steer');}).filter(Boolean);
-      /* OnMars3D-style rig: separate pivots for suspension travel,
-         steering, spin, doors, hood; interior is LOD-toggleable.
-         See assets/CAR.md for the workflow + inspection checklist. */
       window.__carRig={
         suspension:['wheelFL','wheelFR','wheelRL','wheelRR'].map(function(n){
           var nd=nodeByName(M.supercar,n+'_suspension');
@@ -870,31 +918,31 @@ function releaseHeroGate(){
           var mats=Array.isArray(o.material)?o.material:[o.material];
           mats.forEach(function(m){
             if(m.name==='TailLight'){carTailMat=m;
-              m.emissiveIntensity=Math.max(m.emissiveIntensity||0,2.6);}
+              m.emissiveIntensity=Math.max(m.emissiveIntensity||0,2.8);}
             if(m.name==='HeadLight')carHeadMat=m;
-            if(m.name==='Paint'){m.envMapIntensity=2.05;
-              if('clearcoat' in m){m.clearcoat=1;m.clearcoatRoughness=0.04;}
-              m.roughness=Math.min(m.roughness==null?0.3:m.roughness,0.3);
+            if(m.name==='Paint'){m.envMapIntensity=2.45;
+              if('clearcoat' in m){m.clearcoat=1;m.clearcoatRoughness=0.03;}
+              m.roughness=0.15;
               if(window.__carRig&&window.__carRig.paintMats.indexOf(m)<0)
                 window.__carRig.paintMats.push(m);}
-            if(m.name==='Glass'){m.envMapIntensity=2.6;
-              m.roughness=Math.min(m.roughness==null?0.08:m.roughness,0.08);}
+            if(m.name==='Glass'){m.envMapIntensity=2.8;
+              m.roughness=Math.min(m.roughness==null?0.08:m.roughness,0.04);}
           });
         }
       });
       /* adjustable paint / dust / wear (toolbar + console) */
       window.AETHERIA_GT={
-        paint:'#9e0b0f',dust:0,wear:0,
+        paint:'#c8121f',dust:0,wear:0,
         apply:function(){
           var base=new THREE.Color(this.paint);
           var dusty=new THREE.Color(0x9a8468);
           var col=base.clone().lerp(dusty,this.dust*0.55);
           (window.__carRig?window.__carRig.paintMats:[]).forEach(function(m){
             m.color.copy(col);
-            m.roughness=0.16+this.dust*0.5+this.wear*0.25;
+            m.roughness=0.15+this.dust*0.5+this.wear*0.25;
             if('clearcoat' in m){
               m.clearcoat=Math.max(0,1-this.dust*0.8-this.wear*0.5);
-              m.clearcoatRoughness=0.04+this.wear*0.3;}
+              m.clearcoatRoughness=0.03+this.wear*0.3;}
           }.bind(this));
         },
         setPaint:function(hex){this.paint=hex;this.apply();},

@@ -578,9 +578,12 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
   var grassPlayerXZ={value:new THREE.Vector2(0,0)};
   var grassInteractorXZ={value:new THREE.Vector2(0,0)};
   var grassInteractorR={value:1.8};
+  var grassCarXZ={value:new THREE.Vector2(-3.8,50.2)};
+  var grassCarDir={value:new THREE.Vector2(Math.sin(-2.48),Math.cos(-2.48))};
+  var grassCarHalf={value:new THREE.Vector2(1.52,3.05)};
   var grassSunDir={value:new THREE.Vector3(0.45,0.75,0.35)};
-  var grassFadeIn=SOFTWARE_GL?18:(IS_DESKTOP?32:22);
-  var grassFadeOut=SOFTWARE_GL?26:(IS_DESKTOP?52:36);
+  var grassFadeIn=SOFTWARE_GL?18:(IS_DESKTOP?34:28);
+  var grassFadeOut=SOFTWARE_GL?26:(IS_DESKTOP?56:46);
   var grassTuftTex=texGrassBlade;
   if(THREE.TextureLoader){
     grassTuftTex=new THREE.TextureLoader().load('assets/textures/grass_tuft.png'+(window.AETHERIA_ASSET_V||''),function(tx){
@@ -605,10 +608,13 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
     sh.uniforms.uPlayerXZ=grassPlayerXZ;
     sh.uniforms.uInteractorXZ=grassInteractorXZ;
     sh.uniforms.uInteractorR=grassInteractorR;
+    sh.uniforms.uCarXZ=grassCarXZ;
+    sh.uniforms.uCarDir=grassCarDir;
+    sh.uniforms.uCarHalf=grassCarHalf;
     sh.uniforms.uSunDir=grassSunDir;
     sh.uniforms.uFadeIn={value:grassFadeIn};
     sh.uniforms.uFadeOut={value:grassFadeOut};
-    sh.vertexShader='uniform float uTime;\nuniform vec2 uPlayerXZ;\nuniform vec2 uInteractorXZ;\nuniform float uInteractorR;\nuniform float uFadeIn;\nuniform float uFadeOut;\nvarying float vGrassH;\nvarying vec3 vGrassWP;\n'+
+    sh.vertexShader='uniform float uTime;\nuniform vec2 uPlayerXZ;\nuniform vec2 uInteractorXZ;\nuniform float uInteractorR;\nuniform vec2 uCarXZ;\nuniform vec2 uCarDir;\nuniform vec2 uCarHalf;\nuniform float uFadeIn;\nuniform float uFadeOut;\nvarying float vGrassH;\nvarying vec3 vGrassWP;\n'+
       sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n'+
       'vec3 gCenter=vec3(instanceMatrix[3][0],instanceMatrix[3][1],instanceMatrix[3][2]);\n'+
@@ -618,11 +624,11 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
       'float bend=pow(clamp(uv.y,0.0,1.0),1.65);\n'+
       'vGrassH=clamp(uv.y,0.0,1.0);\n'+
       /* ONLY grass near us moves in the wind! Distant grass stays calm. */
-      'float nearWind=1.0-smoothstep(10.0,26.0,gDist);\n'+
+      'float nearWind=1.0-smoothstep(10.0,28.0,gDist);\n'+
       'float swayPh=gCenter.x*0.36+gCenter.z*0.29;\n'+
       'transformed.x+=sin(uTime*2.15+swayPh)*bend*0.21*nearWind;\n'+
       'transformed.z+=cos(uTime*1.65+swayPh*1.25)*bend*0.14*nearWind;\n'+
-      /* Interactive parting/flattening when Wade or the car moves over grass! */
+      /* Interactive parting/flattening around Wade */
       'vec2 toBlade=gCenter.xz-uInteractorXZ;\n'+
       'float iDist=length(toBlade);\n'+
       'float push=1.0-smoothstep(0.0,uInteractorR,iDist);\n'+
@@ -632,6 +638,20 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
       '  transformed.x+=pDir.x*pAmt;\n'+
       '  transformed.z+=pDir.y*pAmt;\n'+
       '  transformed.y-=push*0.42*bend;\n'+
+      '}\n'+
+      /* Hard oriented-box exclusion around the car body & wheels (parked OR driving!) */
+      'vec2 dc=gCenter.xz-uCarXZ;\n'+
+      'float clz=dc.x*uCarDir.x+dc.y*uCarDir.y;\n'+
+      'float clx=dc.x*uCarDir.y-dc.y*uCarDir.x;\n'+
+      'float cax=abs(clx)-uCarHalf.x;\n'+
+      'float caz=abs(clz)-uCarHalf.y;\n'+
+      'float cEdge=max(cax,caz);\n'+
+      'if(cEdge<0.0){\n'+
+      '  transformed=vec3(0.0);\n'+
+      '}else if(cEdge<0.95){\n'+
+      '  float cp=1.0-cEdge/0.95;\n'+
+      '  transformed.y*=1.0-cp*0.80;\n'+
+      '  transformed.xz*=1.0-cp*0.45;\n'+
       '}\n'+
       'vGrassWP=(instanceMatrix*vec4(transformed,1.0)).xyz;');
     /* Deep root AO + golden-hour backlit translucency along blade tips (RDR2 look) */
@@ -654,11 +674,13 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
           'diffuseColor.rgb+=diffuseColor.rgb*rimCol*gBack*gTip*(0.85+0.65*gWarm);\n'+
           'diffuseColor.rgb+=vec3(0.32,0.22,0.05)*gBack*gTip*gWarm*0.55;');
   };
-  grassMat.customProgramCacheKey=function(){return 'grassImgInteractive2';};
+  grassMat.customProgramCacheKey=function(){return 'grassImgCarClear3';};
   grassMat.userData.uniform=grassUniform;
   window.__grassUniform=grassUniform;
   window.__grassInteractorXZ=grassInteractorXZ;
   window.__grassInteractorR=grassInteractorR;
+  window.__grassCarXZ=grassCarXZ;
+  window.__grassCarDir=grassCarDir;
   window.__grassSunDir=grassSunDir;
 
   /* Build one 3-plane crossed star-tuft geometry (6 tris, upward normals) */
@@ -690,11 +712,14 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
 
   /* Static meadow tufts around spawn for extra close-up lushness */
   var tufts=[];tries=0;
-  var _tuftTarget=Math.round((IS_DESKTOP?3600:850)*QF*DENS);
+  var _tuftTarget=Math.round((IS_DESKTOP?3600:1250)*QF*DENS);
+  var _carSpawnX=(typeof carState!=='undefined')?carState.x:-3.8;
+  var _carSpawnZ=(typeof carState!=='undefined')?carState.z:50.2;
   while(tufts.length<_tuftTarget&&tries++<42000){
     var ga=rr(0,6.28),grad2=Math.pow(rnd(),0.78)*185;
     var gx=Math.cos(ga)*grad2,gz=Math.sin(ga)*grad2,gh=heightAt(gx,gz);
     if(gh<0.18||gh>22||Math.abs(gx-riverX(gz))<5.8||pathDist(gx,gz)<1.8||Math.hypot(gx-145,gz-95)<84)continue;
+    if(Math.hypot(gx-_carSpawnX,gz-_carSpawnZ)<4.9)continue;
     var gbio=biomeAt(gx,gz);
     if(gbio!=='G'&&gbio!=='L'&&gbio!=='D')continue;
     var gs=rr(0.82,1.52);
@@ -703,18 +728,18 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
       c:tmpCol.setHSL(0.14+rnd()*0.075,rr(0.24,0.42),rr(0.56,0.78)).clone()});
   }
   window.__grassA=instanced(starGeo,grassMat,tufts,false,
-    {maxDist:IS_DESKTOP?74:44,cell:90,grass:true});
+    {maxDist:IS_DESKTOP?74:52,cell:90,grass:true});
   window.__grassB=null;
   window.__grassCount=tufts.length;
 
   /* Infinite off-road grass carpet wrapping around player/car everywhere */
-  var CG_N=SOFTWARE_GL?22:(IS_DESKTOP?74:26);
-  var CG_CELL=SOFTWARE_GL?1.8:(IS_DESKTOP?1.08:1.55);
+  var CG_N=SOFTWARE_GL?22:(IS_DESKTOP?74:34);
+  var CG_CELL=SOFTWARE_GL?1.8:(IS_DESKTOP?1.08:1.32);
   var CG_TOTAL=CG_N*CG_N;
   var grassCarpet=new THREE.InstancedMesh(starGeo,grassMat,CG_TOTAL);
   grassCarpet.name='offroad-grass-carpet';
   grassCarpet.castShadow=false;
-  grassCarpet.receiveShadow=IS_DESKTOP;
+  grassCarpet.receiveShadow=true;
   grassCarpet.frustumCulled=false;
   var _gcQ=new THREE.Quaternion(),_gcP=new THREE.Vector3(),_gcS=new THREE.Vector3(),_gcM=new THREE.Matrix4();
   var _gcEuler=new THREE.Euler(),_gcCol=new THREE.Color();
@@ -729,6 +754,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
     var ix0=Math.round(px/CG_CELL),iz0=Math.round(pz/CG_CELL);
     if(!force&&ix0===_gcLastX&&iz0===_gcLastZ)return;
     _gcLastX=ix0;_gcLastZ=iz0;
+    var parked=window.__parkedCars||[];
     var half=Math.floor(CG_N/2);
     var idx=0;
     for(var dz=-half;dz<half;dz++){
@@ -745,6 +771,12 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
         else if(Math.hypot(wx-145,wz-95)<84)ok=false;   /* Neon City */
         else if(Math.hypot(wx+40,wz+14)<24)ok=false;    /* Dustfall Town */
         else if(Math.hypot(wx+132,wz+2)<35)ok=false;    /* Emberfall Arena */
+        else if(Math.hypot(wx-_carSpawnX,wz-_carSpawnZ)<4.7)ok=false; /* Hero car gravel pad */
+        else if(parked.length){
+          for(var pci=0;pci<parked.length;pci++){
+            if(Math.hypot(wx-parked[pci].x,wz-parked[pci].z)<3.4){ok=false;break;}
+          }
+        }
         if(!ok){
           _gcS.set(0,0,0);_gcP.set(wx,-20,wz);_gcQ.identity();
         }else{

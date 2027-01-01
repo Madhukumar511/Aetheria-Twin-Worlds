@@ -105,7 +105,7 @@ window.AETHERIA_IS_DESKTOP=IS_DESKTOP;
 var container=document.getElementById('game');
 var renderer;
 try{
-  renderer=new THREE.WebGLRenderer({antialias:!IS_APK,
+  renderer=new THREE.WebGLRenderer({antialias:!SOFTWARE_GL,
     powerPreference:'high-performance',stencil:false});
 }catch(e){
   window.__webglFailed=true;window.__webglError=e;
@@ -116,7 +116,7 @@ try{
     'WebGL could not start — enable hardware acceleration, then try again.';
   throw e;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,IS_DESKTOP?1.75:1.15));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,IS_DESKTOP?2.0:1.5));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.autoUpdate=false;

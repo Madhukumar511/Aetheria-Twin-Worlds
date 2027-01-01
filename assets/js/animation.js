@@ -164,8 +164,9 @@ function animateWorld(dt){
   var suspension=driving?Math.sin(elapsed*23)*0.008*clamp(P.speedNow/20,0,1)
     +(pathDist(carState.x,carState.z)>4.2&&gameMode==='open'
       ?Math.sin(elapsed*31)*0.02*clamp(P.speedNow/16,0,1):0):0;
+  var carLift=(window.__carSpec&&window.__carSpec.lift)||0;
   carGroup.position.set(carState.x,
-    (driving?P.pos.y:heightAt(carState.x,carState.z))+suspension,carState.z);
+    (driving?P.pos.y:heightAt(carState.x,carState.z))+carLift+suspension,carState.z);
   carGroup.rotation.y=carState.ry;
   var cSin=Math.sin(carState.ry),cCos=Math.cos(carState.ry);
   var gAhead=groundAt(carState.x+cSin*2,carState.z+cCos*2);
@@ -194,7 +195,7 @@ function animateWorld(dt){
     var rig=window.__carRig;
     carDyn.bounceV+=(-carDyn.bounce*55-carDyn.bounceV*7)*dt;
     carDyn.bounce+=carDyn.bounceV*dt;
-    var corners=[[-0.855,1.52],[0.855,1.52],[-0.845,-1.55],[0.845,-1.55]];
+    var corners=[[-0.99,1.52],[0.99,1.52],[-1.015,-1.55],[1.015,-1.55]];
     rig.suspension.forEach(function(nd,i){
       var lx=corners[i][0],lz=corners[i][1];
       var wx=carState.x+lx*cCos+lz*cSin;
@@ -541,13 +542,12 @@ function animateWorld(dt){
   updateCombat(dt,t);
   if(window.__updateGrassCarpet)window.__updateGrassCarpet(P.pos.x,P.pos.z);
   if(window.__grassInteractorXZ){
-    if(driving&&typeof carState!=='undefined'){
-      window.__grassInteractorXZ.value.set(carState.x,carState.z);
-      if(window.__grassInteractorR)window.__grassInteractorR.value=3.45;
-    }else{
-      window.__grassInteractorXZ.value.set(P.pos.x,P.pos.z);
-      if(window.__grassInteractorR)window.__grassInteractorR.value=1.85;
-    }
+    window.__grassInteractorXZ.value.set(P.pos.x,P.pos.z);
+    if(window.__grassInteractorR)window.__grassInteractorR.value=driving?0.1:1.65;
+  }
+  if(window.__grassCarXZ&&window.__grassCarDir&&typeof carState!=='undefined'){
+    window.__grassCarXZ.value.set(carState.x,carState.z);
+    window.__grassCarDir.value.set(Math.sin(carState.ry),Math.cos(carState.ry));
   }
   if(window.__grassSunDir&&typeof sunDir!=='undefined')window.__grassSunDir.value.copy(sunDir);
   updateDeform(dt);
@@ -1021,7 +1021,7 @@ function frame(ts){
      shadows at 20-30 Hz. Chunk culling + cast-distance streaming
      (updateStreaming) keep the per-frame shadow pass small. */
   if(!SOFTWARE_GL){
-    var shEvery=IS_DESKTOP?1:((typeof driving!=='undefined'&&driving)?3:6);
+    var shEvery=IS_DESKTOP?1:((typeof driving!=='undefined'&&driving)?2:3);
     renderer.shadowMap.needsUpdate=started?(frameCount%shEvery===0):(frameCount%20===0);
   }
   else if(frameCount%14===0)renderer.shadowMap.needsUpdate=true;
@@ -1524,7 +1524,7 @@ window.__mergeCarGT=function(root){
   var utils=THREE.BufferGeometryUtils;
   if(!utils||!utils.mergeGeometries)return;
   var KEEP={Paint:1,Glass:1,HeadLight:1,TailLight:1,Plate:1,
-    ScreenGlow:1};
+    ScreenGlow:1,Chrome:1,RimDark:1,Caliper:1,MirrorGlass:1,ExhaustDark:1};
   var trimMat=new THREE.MeshStandardMaterial({vertexColors:true,
     metalness:0.55,roughness:0.42,envMapIntensity:1.25});
   trimMat.name='GTTrimMerged';

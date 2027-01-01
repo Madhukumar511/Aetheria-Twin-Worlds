@@ -66,7 +66,7 @@ var mistSprites=[],godRaySprites=[];
       ' gl_FragColor=vec4(uColor,a);',
       '}'
     ].join('\n');
-    var rayN=IS_DESKTOP?18:4;
+    var rayN=IS_DESKTOP?18:6;
     for(var ri=0;ri<rayN;ri++){
       var rm=new THREE.ShaderMaterial({
         uniforms:{uColor:{value:new THREE.Color(0xffdf9e)},uOpacity:{value:0},uTime:{value:0},uPhase:{value:ri*1.91}},
@@ -74,10 +74,10 @@ var mistSprites=[],godRaySprites=[];
         transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:IS_DESKTOP?THREE.DoubleSide:THREE.FrontSide
       });
       var rMesh=new THREE.Mesh(coneGeo,rm);
-      rMesh.userData={offA:rr(-0.95,0.95),dist:rr(22,92),yOff:rr(12,26),baseOp:rr(0.14,0.26),shimmer:rr(0.32,0.72),scaleW:rr(0.75,1.55),scaleH:rr(0.85,1.45)};
+      rMesh.userData={offA:rr(-0.95,0.95),dist:rr(22,92),yOff:rr(12,26),baseOp:rr(0.18,0.32),shimmer:rr(0.32,0.72),scaleW:rr(0.85,1.65),scaleH:rr(0.9,1.55)};
       scene.add(rMesh);godRaySprites.push(rMesh);
     }
-    /* Lightweight single-quad screen-space crepuscular ray burst + dboss dual-falloff halo & 4-ring lens flare */
+    /* Single-quad screen-space crepuscular sun bloom, tree shafts & Dboss chromatic lens flare */
     var crepMat=new THREE.ShaderMaterial({
       uniforms:{
         uLightUV:{value:new THREE.Vector2(0.5,0.75)},
@@ -98,29 +98,43 @@ var mistSprites=[],godRaySprites=[];
         ' d.x*=uAspect;',
         ' float dist=length(d);',
         ' float ang=atan(d.y,d.x);',
-        ' float r1=pow(0.5+0.5*sin(ang*14.0+uTime*0.18),3.0);',
-        ' float r2=pow(0.5+0.5*cos(ang*23.0-uTime*0.12),4.0);',
-        ' float r3=pow(0.5+0.5*sin(ang*7.0+uTime*0.07),2.0);',
-        ' float rays=(r1*0.52+r2*0.32+r3*0.38);',
-        ' float falloff=exp(-dist*2.15)*(1.0-smoothstep(0.55,1.45,dist));',
-        ' float halo=exp(-dist*5.2)*0.34+exp(-dist*18.0)*0.52;',
-        ' vec3 rayTint=mix(uColor,vec3(1.0,0.58,0.28),uGolden*uIsSun*0.65);',
-        ' vec3 outCol=rayTint*(rays*falloff+halo)*uIntensity;',
+        ' float r1=pow(0.5+0.5*sin(ang*12.0+uTime*0.14),2.6);',
+        ' float r2=pow(0.5+0.5*cos(ang*21.0-uTime*0.10),3.4);',
+        ' float r3=pow(0.5+0.5*sin(ang*6.0+uTime*0.06),1.8);',
+        ' float rays=(r1*0.58+r2*0.36+r3*0.42);',
+        ' float falloff=exp(-dist*1.65)*(1.0-smoothstep(0.55,1.65,dist));',
+        ' float bloom=exp(-dist*3.1)*0.40+exp(-dist*9.5)*0.56+exp(-dist*26.0)*0.78;',
+        ' vec3 rayTint=mix(mix(uColor,vec3(1.0,0.96,0.88),0.45),vec3(1.0,0.68,0.34),uGolden*uIsSun*0.52);',
+        ' vec3 coreTint=mix(vec3(1.0,0.98,0.94),vec3(1.0,0.84,0.58),uGolden*uIsSun*0.45);',
+        ' vec3 outCol=(rayTint*rays*falloff*0.95+coreTint*bloom)*uIntensity;',
         ' if(uIsSun>0.5){',
         '   vec2 toCenter=vec2(0.5)-uLightUV;',
-        '   float flareStr=clamp(uIntensity*(1.15+uGolden*0.55),0.0,0.55);',
+        '   float flareStr=clamp(uIntensity*(1.35+uGolden*0.45),0.0,0.95);',
+        /* Signature Dboss big soft emerald-cyan orb + violet chromatic fringe on opposite side */
+        '   vec2 orbP=uLightUV+toCenter*1.32;',
+        '   float orbD=length((vUv-orbP)*vec2(uAspect,1.0));',
+        '   float orbBody=smoothstep(0.24,0.06,orbD)*0.22;',
+        '   float tOrb1=(orbD-0.145)/0.055;',
+        '   float tOrb2=(orbD-0.215)/0.065;',
+        '   float orbTealRing=exp(-tOrb1*tOrb1)*0.42;',
+        '   float orbVioletRing=exp(-tOrb2*tOrb2)*0.28;',
+        '   outCol+=vec3(0.20,0.78,0.62)*(orbBody+orbTealRing)*flareStr;',
+        '   outCol+=vec3(0.62,0.34,0.88)*orbVioletRing*flareStr;',
+        /* Secondary chromatic ghost rings along sun->center axis */
         '   for(int i=1;i<=4;i++){',
         '     float fi=float(i);',
-        '     vec2 gp=uLightUV+toCenter*(fi*0.42);',
+        '     vec2 gp=uLightUV+toCenter*(fi*0.46);',
         '     float gd=length((vUv-gp)*vec2(uAspect,1.0));',
-        '     float ring=smoothstep(0.055,0.0,abs(gd-(0.035+fi*0.018)));',
-        '     vec3 gc=i==1?vec3(0.35,0.65,1.0):(i==2?vec3(1.0,0.55,0.25):(i==3?vec3(0.4,1.0,0.75):vec3(0.75,0.45,1.0)));',
-        '     outCol+=gc*ring*flareStr*0.18;',
+        '     float disc=smoothstep(0.06+fi*0.015,0.0,gd)*0.12;',
+        '     float tr=(gd-(0.04+fi*0.024))/0.018;',
+        '     float ring=exp(-tr*tr)*0.22;',
+        '     vec3 gc=i==1?vec3(0.32,0.72,1.0):(i==2?vec3(1.0,0.58,0.24):(i==3?vec3(0.28,0.95,0.68):vec3(0.76,0.42,1.0)));',
+        '     outCol+=gc*(ring+disc)*flareStr*0.65;',
         '   }',
         ' }',
         ' float lum=max(outCol.r,max(outCol.g,outCol.b));',
         ' if(lum<0.002)discard;',
-        ' gl_FragColor=vec4(min(outCol,vec3(0.72)),1.0);',
+        ' gl_FragColor=vec4(min(outCol,vec3(0.95)),1.0);',
         '}'
       ].join('\n'),
       transparent:true,depthTest:false,depthWrite:false,blending:THREE.AdditiveBlending
@@ -195,7 +209,7 @@ function updateVolumetricMist(dt,t){
       _rayProj.copy(camera.position).addScaledVector(lDir,1200).project(camera);
       camera.getWorldDirection(tmpC2v);
       var facingL=tmpC2v.dot(lDir);
-      if(facingL<=0.06||_rayProj.z>1.0){
+      if(facingL<=0.04||_rayProj.z>1.15){
         cq.visible=false;
       }else{
         cq.visible=true;
@@ -205,9 +219,9 @@ function updateVolumetricMist(dt,t){
         cmu.uGolden.value=goldenFactor;
         cmu.uIsSun.value=isSunRay?1.0:0.0;
         cmu.uTime.value=t;
-        var occ=(typeof sunOcclusion==='function'&&isSunRay)?(1-sunOcclusion()*0.38):1;
-        var cAmt=sstep(0.06,0.68,facingL)*(isSunRay?(0.20+dawnDusk*0.26):0.20)*occ;
-        cmu.uIntensity.value=Math.min(0.40,cAmt*(wAct==='fog'?1.25:1.0));
+        var occ=(typeof sunOcclusion==='function'&&isSunRay)?(1-sunOcclusion()*0.28):1;
+        var cAmt=sstep(0.04,0.62,facingL)*(isSunRay?(0.48+dawnDusk*0.30):0.28)*occ;
+        cmu.uIntensity.value=Math.min(0.78,cAmt*(wAct==='fog'?1.2:1.0));
       }
     }
   }
