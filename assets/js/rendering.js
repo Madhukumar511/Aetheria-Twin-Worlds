@@ -64,29 +64,29 @@ var mistSprites=[],godRaySprites=[],volFogLayers=[];
       'void main(){',
       ' float dist=length(vWP.xz-cameraPosition.xz);',
       /* Keep clear right around Wade so foreground grass & car stay razor sharp */
-      ' float nearFade=smoothstep(18.0,62.0,dist);',
-      ' float farFade=1.0-smoothstep(175.0,295.0,dist);',
+      ' float nearFade=smoothstep(38.0,96.0,dist);',
+      ' float farFade=1.0-smoothstep(165.0,270.0,dist);',
       ' vec2 np=vWP.xz*0.011+vec2(uTime*0.012+uSeed,uTime*0.007-uSeed*0.5);',
       ' float wisp=vnoise(np)*0.62+vnoise(np*2.3-vec2(uTime*0.016,0.0))*0.38;',
-      ' float density=smoothstep(0.28,0.82,wisp)*nearFade*farFade;',
+      ' float density=smoothstep(0.36,0.88,wisp)*nearFade*farFade;',
       ' float a=density*uOpacity;',
       ' if(a<0.004)discard;',
       ' vec3 vDir=normalize(vWP-cameraPosition);',
       ' float sunScatter=pow(max(dot(vDir,normalize(uSunDir)),0.0),3.2);',
-      ' vec3 col=mix(uFogCol,uSunCol,sunScatter*0.52);',
+      ' vec3 col=mix(uFogCol,uSunCol,sunScatter*0.48);',
       ' gl_FragColor=vec4(col,a);',
       '}'
     ].join('\n');
-    var vfGeo=new THREE.PlaneGeometry(580,580,1,1);
+    var vfGeo=new THREE.PlaneGeometry(540,540,1,1);
     vfGeo.rotateX(-Math.PI/2);
-    [1.6,3.8,6.6].forEach(function(fy,idx){
+    [0.55,1.35,2.25].forEach(function(fy,idx){
       var vfm=new THREE.ShaderMaterial({
         uniforms:{
-          uFogCol:{value:new THREE.Color(0xc8baa0)},
+          uFogCol:{value:new THREE.Color(0xb8ab94)},
           uSunCol:{value:new THREE.Color(0xffdfa8)},
           uSunDir:{value:new THREE.Vector3(0.5,0.2,0.5)},
           uTime:{value:0},
-          uOpacity:{value:0.16-idx*0.032},
+          uOpacity:{value:0.085-idx*0.022},
           uSeed:{value:idx*7.3}
         },
         vertexShader:vfVS,fragmentShader:vfFS,
@@ -94,9 +94,10 @@ var mistSprites=[],godRaySprites=[],volFogLayers=[];
       });
       var vMesh=new THREE.Mesh(vfGeo,vfm);
       vMesh.position.set(0,fy,0);
+      vMesh.visible=false;
       vMesh.frustumCulled=false;
       vMesh.renderOrder=3+idx;
-      vMesh.userData={baseY:fy,baseOp:0.20-idx*0.042};
+      vMesh.userData={baseY:fy,baseOp:0.095-idx*0.026};
       scene.add(vMesh);
       volFogLayers.push(vMesh);
     });
@@ -234,22 +235,22 @@ function updateVolumetricMist(dt,t){
       if(m.position.z>235)m.position.z=-235;
     }
   }
-  /* Update drifting horizontal Volumetric Fog Layers around player */
+  /* Update drifting horizontal Volumetric Fog Layers around player (gameplay only) */
   if(volFogLayers.length){
     var isSunFog=sunDir.y>0.02;
-    var vfAmt=renderTier.mist?(0.58+dawnDusk*0.85+(1-dayFactor)*0.32)*wBoost:0;
+    var vfAmt=(typeof started!=='undefined'&&started&&renderTier.mist)?(0.55+dawnDusk*0.80+(1-dayFactor)*0.30)*wBoost:0;
     for(var vi=0;vi<volFogLayers.length;vi++){
       var vf=volFogLayers[vi],vfu=vf.material.uniforms;
-      vf.visible=vfAmt>0.05;
+      vf.visible=vfAmt>0.04;
       if(vf.visible){
         vf.position.x=P.pos.x;
         vf.position.z=P.pos.z;
-        vf.position.y=Math.max(0.9,P.pos.y*0.35)+vf.userData.baseY;
+        vf.position.y=Math.max(0.4,P.pos.y*0.2)+vf.userData.baseY;
         vfu.uFogCol.value.copy(scene.fog.color);
         vfu.uSunCol.value.copy(isSunFog?sun.color:_rayMoonCol);
         vfu.uSunDir.value.copy(isSunFog?sunDir:moonDir);
         vfu.uTime.value=t;
-        vfu.uOpacity.value=Math.min(0.32,vf.userData.baseOp*vfAmt);
+        vfu.uOpacity.value=Math.min(0.16,vf.userData.baseOp*vfAmt);
       }
     }
   }

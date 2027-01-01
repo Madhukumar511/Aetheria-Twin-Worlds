@@ -508,22 +508,46 @@ window.fireGun=function(){
 var _gsQ=new THREE.Quaternion(),_gsE=new THREE.Euler(0,0,0,'YXZ');
 var _gsQ2=new THREE.Quaternion(),_gsBaseQ=new THREE.Quaternion();
 var _gsBoneCache=null;
+var _gsAnim={prevFacing:0,turnBank:0,airW:0,landDip:0,wasGrounded:true,rideW:0,aimW:0,coatWave:0,hurtW:0,emoteT:0};
 function _gsGetBones(){
   if(_gsBoneCache&&_gsBoneCache.root===player.root&&_gsBoneCache.rh)return _gsBoneCache;
   if(!player||!player.root)return null;
-  var rh=player.root.getObjectByName('RightHand');
+  var r=player.root,rh=r.getObjectByName('RightHand');
   if(!rh)return null;
+  var coat=[];
+  ['CoatBackUpper','CoatBackLower','CoatBackLeftUpper','CoatBackLeftLower',
+   'CoatBackRightUpper','CoatBackRightLower','CoatSideLeftUpper','CoatSideLeftLower',
+   'CoatSideRightUpper','CoatSideRightLower','CoatFrontLeftUpper','CoatFrontLeftLower',
+   'CoatFrontRightUpper','CoatFrontRightLower'].forEach(function(nm){
+    var nd=r.getObjectByName(nm);
+    if(nd)coat.push({b:nd,lower:nm.indexOf('Lower')>=0,back:nm.indexOf('Back')>=0,
+      side:nm.indexOf('Side')>=0,left:nm.indexOf('Left')>=0});
+  });
   _gsBoneCache={
-    root:player.root,
-    hs:player.root.children[0]||null,
-    hips:player.root.getObjectByName('Hips'),
-    sp1:player.root.getObjectByName('Spine1'),
-    sp2:player.root.getObjectByName('Spine2'),
-    ra:player.root.getObjectByName('RightArm'),
-    rf:player.root.getObjectByName('RightForeArm'),
+    root:r,hs:r.children[0]||null,
+    hips:r.getObjectByName('Hips'),
+    sp:r.getObjectByName('Spine'),
+    sp1:r.getObjectByName('Spine1'),
+    sp2:r.getObjectByName('Spine2'),
+    neck:r.getObjectByName('Neck'),
+    head:r.getObjectByName('Head'),
+    hat:r.getObjectByName('HatTip'),
+    ls:r.getObjectByName('LeftShoulder'),
+    la:r.getObjectByName('LeftArm'),
+    lf:r.getObjectByName('LeftForeArm'),
+    lh:r.getObjectByName('LeftHand'),
+    rs:r.getObjectByName('RightShoulder'),
+    ra:r.getObjectByName('RightArm'),
+    rf:r.getObjectByName('RightForeArm'),
     rh:rh,
-    la:player.root.getObjectByName('LeftArm'),
-    lf:player.root.getObjectByName('LeftForeArm')
+    lul:r.getObjectByName('LeftUpLeg'),
+    ll:r.getObjectByName('LeftLeg'),
+    lfoot:r.getObjectByName('LeftFoot'),
+    rul:r.getObjectByName('RightUpLeg'),
+    rl:r.getObjectByName('RightLeg'),
+    rfoot:r.getObjectByName('RightFoot'),
+    scab:r.getObjectByName('SwordScabbard'),
+    coat:coat
   };
   return _gsBoneCache;
 }
@@ -536,8 +560,6 @@ function _gsMulRot(bone,rx,ry,rz,w){
   bone.quaternion.multiply(_gsQ2);
 }
 function _gsEaseSlash(u){
-  /* Iconic Genshin curve: crisp anticipation (0..0.18), explosive snap whip
-     (0.18..0.46), overshoot hold (0.46..0.68), smooth spring settle (0.68..1) */
   if(u<0.18){var a=u/0.18;return -0.28*Math.sin(a*Math.PI*0.5);}
   if(u<0.46){var b=(u-0.18)/0.28;return -0.28+1.38*(1-Math.pow(1-b,3));}
   if(u<0.68){var c=(u-0.46)/0.22;return 1.10-0.10*c;}
@@ -546,88 +568,224 @@ function _gsEaseSlash(u){
 window.__applyGenshinSword=function(dt,t){
   var b=_gsGetBones();
   if(!b||!b.hs)return;
-  /* Always restore base hs.rotation.y unless spinning cleave is active */
   var baseYaw=Math.PI;
-  var vis=combat.swordAlpha||0;
-  if(driving||riding||skydiving||window.weaponMode!=='sword'){
-    b.hs.rotation.y=baseYaw;
+  var cDt=Math.min(dt||0.016,0.05);
+  var spd=(typeof P!=='undefined'&&P.speedNow)||0;
+  var move01=clamp(spd/5.5,0,1.25);
+
+  /* Smooth turn banking delta */
+  var face=(typeof P!=='undefined'&&P.facing)||0;
+  var dFace=((face-_gsAnim.prevFacing+Math.PI*3)%(Math.PI*2))-Math.PI;
+  _gsAnim.prevFacing=face;
+  var targetBank=clamp((dFace/Math.max(0.008,cDt))*0.045*clamp(spd/3.5,0,1),-0.22,0.22);
+  _gsAnim.turnBank=lerp(_gsAnim.turnBank,targetBank,Math.min(1,cDt*8.5));
+
+  /* Smooth landing dip spring */
+  var grounded=(typeof P==='undefined')?true:!!P.grounded;
+  if(!_gsAnim.wasGrounded&&grounded)_gsAnim.landDip=clamp(Math.abs((P.vy||0))/10,0.25,1.0);
+  _gsAnim.wasGrounded=grounded;
+  _gsAnim.landDip=lerp(_gsAnim.landDip,0,Math.min(1,cDt*7.5));
+  _gsAnim.airW=lerp(_gsAnim.airW,(grounded||riding||driving||skydiving)?0:1,Math.min(1,cDt*11));
+  _gsAnim.rideW=lerp(_gsAnim.rideW,riding?1:0,Math.min(1,cDt*10));
+  var gunMode=window.weaponMode&&window.weaponMode!=='sword'&&window.weaponMode!=='unarmed';
+  _gsAnim.aimW=lerp(_gsAnim.aimW,(gunMode&&!riding&&!driving&&!skydiving)?1:0,Math.min(1,cDt*10));
+  _gsAnim.hurtW=lerp(_gsAnim.hurtW,(combat.hurt>0)?1:0,Math.min(1,cDt*12));
+
+  /* Always reset model pitch/roll before layering active poses */
+  b.hs.rotation.x=0;
+  b.hs.rotation.z=0;
+  b.hs.rotation.y=baseYaw;
+
+  /* 1. Ambient breathing + subtle hat bob + coat wind wave (ALL states) */
+  var breath=Math.sin(t*2.15)*(1-move01*0.45);
+  _gsMulRot(b.sp1,breath*0.024,0,0,1);
+  _gsMulRot(b.sp2,breath*0.018,Math.sin(t*0.9)*0.018,0,1);
+  _gsMulRot(b.head,-breath*0.018,Math.sin(t*0.65)*0.032*(1-move01),0,1);
+  _gsMulRot(b.hat,-move01*0.08+Math.sin(t*3.8)*0.022,0,Math.sin(t*2.4)*0.025,1);
+  var coatSpeed=clamp((riding?(horseState.speed||0):spd)/8,0,1.25);
+  for(var ci=0;ci<b.coat.length;ci++){
+    var cb=b.coat[ci];
+    var wave=Math.sin(t*(2.2+coatSpeed*4.2)+ci*0.85)*(0.035+coatSpeed*0.095);
+    var billow=coatSpeed*(cb.lower?0.34:0.18)+(cb.back?coatSpeed*0.16:0)+_gsAnim.landDip*0.26;
+    if(cb.side){
+      _gsMulRot(cb.b,billow*0.45,0,(cb.left?1:-1)*(billow*0.55+wave*0.8),1);
+    }else{
+      _gsMulRot(cb.b,cb.back?(billow+wave):(-billow*0.28+wave*0.4),0,wave*0.25,1);
+    }
+  }
+  if(b.scab)_gsMulRot(b.scab,coatSpeed*0.14+Math.sin(t*5.5)*0.02*move01,0,_gsAnim.turnBank*0.45,1);
+
+  /* 2. Driving in car — seated steering posture on real 58 bones */
+  if(driving){
+    var st=(typeof carState!=='undefined'?carState.steer:0)||0;
+    _gsMulRot(b.hips,0.08,0,0,1);
+    _gsMulRot(b.sp1,0.12,0,-st*0.08,1);
+    _gsMulRot(b.la,-1.08,0.22+st*0.28,-0.16,1);
+    _gsMulRot(b.lf,-0.65,0,0,1);
+    _gsMulRot(b.ra,-1.08,-0.22+st*0.28,0.16,1);
+    _gsMulRot(b.rf,-0.65,0,0,1);
+    _gsMulRot(b.lul,-1.35,0,-0.14,1);_gsMulRot(b.ll,1.25,0,0,1);
+    _gsMulRot(b.rul,-1.35,0,0.14,1);_gsMulRot(b.rl,1.25,0,0,1);
     return;
   }
-  if(combat.attack>0){
+
+  /* 3. Horse riding — full 58-bone seated rider with gallop counter-bounce & reins */
+  if(_gsAnim.rideW>0.02){
+    var rw=_gsAnim.rideW;
+    var hs=(typeof horseState!=='undefined')?horseState:{speed:0,phase:0};
+    var gal=clamp((hs.speed||0)/11,0,1);
+    var rBounce=Math.sin(hs.phase||0)*0.075*gal;
+    _gsMulRot(b.hips,0.10*gal-rBounce*0.5,0,0,rw);
+    _gsMulRot(b.sp1,0.12+0.30*gal+rBounce,0,-_gsAnim.turnBank*0.4,rw);
+    _gsMulRot(b.sp2,0.08+0.14*gal-rBounce*0.5,0,0,rw);
+    _gsMulRot(b.head,-0.14*gal-rBounce*0.4,0,0,rw);
+    /* Legs straddle saddle with bent knees in stirrups */
+    _gsMulRot(b.lul,-1.18,0,-0.46,rw);_gsMulRot(b.ll,1.22,0,0,rw);_gsMulRot(b.lfoot,-0.18,0,0,rw);
+    _gsMulRot(b.rul,-1.18,0,0.46,rw);_gsMulRot(b.rl,1.22,0,0,rw);_gsMulRot(b.rfoot,-0.18,0,0,rw);
+    /* Both hands hold reins forward */
+    _gsMulRot(b.la,-0.78-0.18*gal,0.28,-0.22,rw);_gsMulRot(b.lf,-0.85,0,0,rw);
+    _gsMulRot(b.ra,-0.78-0.18*gal,-0.28,0.22,rw);_gsMulRot(b.rf,-0.85,0,0,rw);
+    return;
+  }
+
+  /* 4. Sprint forward lean + banking roll into turns */
+  if(move01>0.05&&!skydiving){
+    _gsMulRot(b.sp1,0.11*move01,0,-_gsAnim.turnBank*0.55,1);
+    _gsMulRot(b.sp2,0.06*move01,0,-_gsAnim.turnBank*0.45,1);
+    b.hs.rotation.z=_gsAnim.turnBank*0.52;
+  }
+
+  /* 5. Jump / Fall / Shock-Absorbing Landing Crouch */
+  if(_gsAnim.airW>0.02){
+    var aw=_gsAnim.airW;
+    var vy=(typeof P!=='undefined'&&P.vy)||0;
+    var rising=clamp(vy/7,-1,1);
+    _gsMulRot(b.sp1,0.16-rising*0.10,0,0,aw);
+    _gsMulRot(b.lul,-0.62-Math.max(0,rising)*0.32,0,-0.10,aw);
+    _gsMulRot(b.ll,0.92+Math.max(0,rising)*0.28,0,0,aw);
+    _gsMulRot(b.rul,-0.32-Math.max(0,rising)*0.18,0,0.10,aw);
+    _gsMulRot(b.rl,0.68,0,0,aw);
+    _gsMulRot(b.la,-0.45-Math.max(0,-rising)*0.55,0,-0.38,aw);
+    _gsMulRot(b.ra,-0.45-Math.max(0,-rising)*0.55,0,0.38,aw);
+  }
+  if(_gsAnim.landDip>0.02){
+    var ld=_gsAnim.landDip;
+    _gsMulRot(b.hips,0.22*ld,0,0,ld);
+    _gsMulRot(b.sp1,0.26*ld,0,0,ld);
+    _gsMulRot(b.lul,-0.55*ld,0,0,ld);_gsMulRot(b.ll,0.88*ld,0,0,ld);
+    _gsMulRot(b.rul,-0.55*ld,0,0,ld);_gsMulRot(b.rl,0.88*ld,0,0,ld);
+  }
+
+  /* 6. Dodge / Combat Somersault Roll */
+  if(combat.dodge>0){
+    var du=clamp(1-combat.dodge/0.42,0,1);
+    var dw=Math.sin(du*Math.PI);
+    b.hs.rotation.x=du*Math.PI*2;
+    _gsMulRot(b.sp1,0.65,0,0,dw);
+    _gsMulRot(b.sp2,0.45,0,0,dw);
+    _gsMulRot(b.lul,-1.25,0,0,dw);_gsMulRot(b.ll,1.55,0,0,dw);
+    _gsMulRot(b.rul,-1.25,0,0,dw);_gsMulRot(b.rl,1.55,0,0,dw);
+    _gsMulRot(b.la,-0.85,0.45,0,dw);_gsMulRot(b.ra,-0.85,-0.45,0,dw);
+    return;
+  }
+
+  /* 7. Hurt Recoil */
+  if(_gsAnim.hurtW>0.02){
+    var hw=_gsAnim.hurtW;
+    _gsMulRot(b.sp1,-0.32,0.18,0.10,hw);
+    _gsMulRot(b.head,-0.25,0.22,0,hw);
+    _gsMulRot(b.la,-0.35,0,-0.45,hw);
+    _gsMulRot(b.ra,-0.35,0,0.45,hw);
+  }
+
+  /* 8. Two-handed Tactical Gun Aiming */
+  if(_gsAnim.aimW>0.02&&window.weaponMode!=='sword'){
+    var gm=_gsAnim.aimW;
+    var isPistol=window.weaponMode==='pistol';
+    _gsMulRot(b.sp1,0.06,-0.18,0,gm);
+    _gsMulRot(b.ra,-1.48,0.10,0.08,gm);
+    _gsMulRot(b.rf,-0.12,0,0,gm);
+    _gsMulRot(b.la,isPistol?-1.38:-1.32,isPistol?0.42:0.55,-0.15,gm);
+    _gsMulRot(b.lf,isPistol?-0.35:-0.62,0,0,gm);
+    return;
+  }
+
+  /* 9. Sword Combat — full-body legs lunge, torso twist, shoulder whip, coat follow-through */
+  var vis=combat.swordAlpha||0;
+  if(window.weaponMode==='sword'&&combat.attack>0){
     var dur=Math.max(0.05,combat.attackDur||0.42);
     var u=clamp(1-combat.attack/dur,0,1);
     var s=_gsEaseSlash(u);
     var w=u<0.78?1.0:(1-(u-0.78)/0.22);
     var kind=combat.attackKind||'light';
     var spin=0;
+    /* Athletic wide lunge stance on every swing */
+    _gsMulRot(b.lul,-0.35*w,0,-0.08*w,w);_gsMulRot(b.ll,0.48*w,0,0,w);
+    _gsMulRot(b.rul,0.24*w,0,0.08*w,w);_gsMulRot(b.rl,0.22*w,0,0,w);
     if(kind==='heavy'){
-      /* Genshin Charged Double-Cleave: deep windup -> blazing wide sweep */
       spin=lerp(-0.45,Math.PI*2+0.2,clamp((u-0.12)/0.58,0,1));
-      _gsMulRot(b.sp1,0.18*w,-0.45*s,0,w);
+      _gsMulRot(b.sp1,0.22*w,-0.48*s,0,w);
       _gsMulRot(b.ra,-1.35+0.25*s,0.55*s-0.35,-0.55,w);
       _gsMulRot(b.rf,-0.45+0.3*s,0,0,w);
       _gsMulRot(b.rh,0.25*s,-0.25,0.25*s,w);
       _gsMulRot(b.la,-0.45*w,0.45*w,0,w);
     }else if(kind==='airHeavy'){
-      /* Genshin Plunging Attack: blade locked straight down */
-      _gsMulRot(b.sp1,0.35*w,0,0,w);
+      _gsMulRot(b.sp1,0.38*w,0,0,w);
       _gsMulRot(b.ra,-2.1*w,0,0.15*w,w);
       _gsMulRot(b.rf,-0.2*w,0,0,w);
       _gsMulRot(b.rh,0.95*w,0,0,w);
     }else if(combat.combo===0){
-      /* Hit 1: high-right diagonal forehand whip */
-      _gsMulRot(b.sp1,0.14*s,-0.42*s+0.22,0.08*s,w);
-      _gsMulRot(b.sp2,0.08*s,-0.32*s+0.15,0,w);
+      _gsMulRot(b.sp1,0.16*s,-0.44*s+0.22,0.08*s,w);
+      _gsMulRot(b.sp2,0.09*s,-0.34*s+0.15,0,w);
       _gsMulRot(b.ra,-1.55+1.95*s,-0.45+1.15*s,-0.52+0.88*s,w);
       _gsMulRot(b.rf,-0.55+0.42*s,0,0,w);
       _gsMulRot(b.rh,-0.35+0.95*s,0.25*s,0.18*s,w);
       _gsMulRot(b.la,0.35*s,0.35*w,0,w);
     }else if(combat.combo===1){
-      /* Hit 2: snappy rising backhand cross-slash */
-      _gsMulRot(b.sp1,0.10*w,0.48*s-0.25,-0.10*s,w);
-      _gsMulRot(b.sp2,0.05*w,0.35*s-0.18,0,w);
+      _gsMulRot(b.sp1,0.12*w,0.50*s-0.25,-0.10*s,w);
+      _gsMulRot(b.sp2,0.06*w,0.36*s-0.18,0,w);
       _gsMulRot(b.ra,-0.15-1.55*s,0.75-1.45*s,0.55-0.95*s,w);
       _gsMulRot(b.rf,-0.75+0.55*s,0,0,w);
       _gsMulRot(b.rh,0.45-0.85*s,-0.35*s,-0.20*s,w);
       _gsMulRot(b.la,0.25*s,0.25*w,0,w);
     }else if(combat.combo===2){
-      /* Hit 3: iconic 360-degree spinning horizontal cleave */
       spin=lerp(0,Math.PI*2,clamp((u-0.08)/0.62,0,1));
-      _gsMulRot(b.sp1,0.20*w,0.35*s,0,w);
+      _gsMulRot(b.sp1,0.22*w,0.38*s,0,w);
       _gsMulRot(b.ra,-1.28*w,0.55*s-0.25,-0.75*w,w);
       _gsMulRot(b.rf,-0.28*w,0,0,w);
       _gsMulRot(b.rh,0.18*w,-0.32*w,0,w);
       _gsMulRot(b.la,-0.65*w,0.55*w,0,w);
     }else{
-      /* Hit 4: piercing dash lunge thrust finisher */
-      _gsMulRot(b.sp1,0.34*s,-0.22*s,0,w);
-      _gsMulRot(b.sp2,0.20*s,0.12*s,0,w);
+      _gsMulRot(b.sp1,0.36*s,-0.24*s,0,w);
+      _gsMulRot(b.sp2,0.22*s,0.14*s,0,w);
       _gsMulRot(b.ra,-1.45*s+0.25*(1-s),0.10*s,-0.15*w,w);
       _gsMulRot(b.rf,-0.85*(1-clamp(s,0,1)),0,0,w);
       _gsMulRot(b.rh,0.75*clamp(s,0,1),0,0,w);
       _gsMulRot(b.la,0.45*s,0.25*w,0,w);
     }
     b.hs.rotation.y=baseYaw+spin;
-    /* Subtle blade whip pitch during swing */
-    if(swordGroup){
-      swordGroup.rotation.z=lerp(0.0,kind==='airHeavy'?-1.1:(combat.combo===3?0.22:-0.18),w);
-    }
-  }else if(combat.blocking){
-    b.hs.rotation.y=baseYaw;
-    /* Tight diagonal Sekiro/Genshin guard stance */
-    _gsMulRot(b.sp1,0.12,0.28,0,0.85);
-    _gsMulRot(b.ra,-1.18,0.62,0.32,0.92);
-    _gsMulRot(b.rf,-1.05,0,0,0.92);
-    _gsMulRot(b.rh,-0.15,0.48,0.52,0.92);
+    if(swordGroup)swordGroup.rotation.z=lerp(0.0,kind==='airHeavy'?-1.1:(combat.combo===3?0.22:-0.18),w);
+  }else if(window.weaponMode==='sword'&&combat.blocking){
+    _gsMulRot(b.sp1,0.14,0.28,0,0.88);
+    _gsMulRot(b.ra,-1.18,0.62,0.32,0.94);
+    _gsMulRot(b.rf,-1.05,0,0,0.94);
+    _gsMulRot(b.rh,-0.15,0.48,0.52,0.94);
+    _gsMulRot(b.la,-0.45,0.22,0,0.65);
     if(swordGroup)swordGroup.rotation.z=0.35;
-  }else{
-    b.hs.rotation.y=baseYaw;
-    if(vis>0.05){
-      /* Relaxed Genshin ready carry angle behind hip when sword is materialized */
-      _gsMulRot(b.ra,-0.12*vis,0.08*vis,0,vis);
-      _gsMulRot(b.rf,-0.28*vis,0,0,vis);
-    }
-    if(swordGroup)swordGroup.rotation.z=lerp(swordGroup.rotation.z,0,Math.min(1,dt*10));
+  }else if(window.weaponMode==='sword'&&vis>0.05){
+    _gsMulRot(b.ra,-0.14*vis,0.08*vis,0,vis);
+    _gsMulRot(b.rf,-0.32*vis,0,0,vis);
+    if(swordGroup)swordGroup.rotation.z=lerp(swordGroup.rotation.z,0,Math.min(1,cDt*10));
+  }else if(swordGroup){
+    swordGroup.rotation.z=lerp(swordGroup.rotation.z,0,Math.min(1,cDt*10));
+  }
+
+  /* 10. Friendly Wave / Emote on real 58 bones */
+  if(typeof ANIM!=='undefined'&&ANIM.emote>0){
+    var ew=clamp(ANIM.emote*2,0,1);
+    _gsMulRot(b.ra,-2.2,0,0.25+Math.sin(t*9.5)*0.32,ew);
+    _gsMulRot(b.rf,-0.45,0,Math.sin(t*9.5)*0.22,ew);
+    _gsMulRot(b.head,0.08,0,Math.sin(t*3.2)*0.12,ew);
   }
 };
 function ensureSwordAttached(){

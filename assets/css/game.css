@@ -68,8 +68,8 @@
     align-items:center;justify-content:space-between;text-align:center;
     padding:calc(9vh + env(safe-area-inset-top,0px)) 20px
       calc(34px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
-    background:linear-gradient(180deg,rgba(8,10,8,.42) 0%,transparent 30%,
-      transparent 58%,rgba(8,8,5,.62) 100%);pointer-events:none;
+    background:linear-gradient(180deg,rgba(8,10,14,.58) 0%,rgba(8,10,14,.18) 34%,
+      rgba(8,10,14,.18) 62%,rgba(8,8,5,.78) 100%);pointer-events:none;
     opacity:1;transform:none;
     transition:opacity .7s cubic-bezier(.22,.61,.36,1),transform .75s cubic-bezier(.22,.61,.36,1),visibility 0s linear .75s}
   #start.fade-out{opacity:0;transform:scale(1.045);visibility:hidden;pointer-events:none}

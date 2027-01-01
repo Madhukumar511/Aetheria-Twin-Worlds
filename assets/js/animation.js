@@ -558,14 +558,14 @@ function animateWorld(dt){
     if(!hActs[nextKey])nextKey='idle';
     if(nextKey!==window.__heroActiveAnim&&hActs[nextKey]){
       var prevA=hActs[window.__heroActiveAnim],nextA=hActs[nextKey];
-      nextA.reset().fadeIn(0.18).play();
-      if(prevA)prevA.fadeOut(0.18);
+      nextA.reset().fadeIn(0.24).play();
+      if(prevA)prevA.fadeOut(0.24);
       window.__heroActiveAnim=nextKey;
     }
     var curA=hActs[window.__heroActiveAnim];
     if(curA){
-      if(nextKey==='walk')curA.timeScale=clamp(hSpd/1.85,0.65,1.65);
-      else if(nextKey==='run')curA.timeScale=clamp(hSpd/5.4,0.75,1.45);
+      if(nextKey==='walk')curA.timeScale=clamp(hSpd/1.75,0.72,1.55);
+      else if(nextKey==='run')curA.timeScale=clamp(hSpd/5.2,0.78,1.38);
       else curA.timeScale=1;
     }
     window.__heroMixer.update(Math.min(dt,0.05));

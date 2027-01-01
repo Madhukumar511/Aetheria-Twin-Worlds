@@ -787,45 +787,45 @@ function updateDeform(dt){
       var lg=horse.legs[li];
       var hv=hu.uHips.value,kv=hu.uKnees.value,fv=hu.uFets.value;
       hv.setComponent(li,clamp(damp(hv.getComponent(li),
-        clamp(lg.hip.rotation.x,-0.95,0.95),36,dt),
-        hv.getComponent(li)-14*dt,hv.getComponent(li)+14*dt));
+        clamp(lg.hip.rotation.x,-0.95,0.95),20,dt),
+        hv.getComponent(li)-11*dt,hv.getComponent(li)+11*dt));
       kv.setComponent(li,clamp(damp(kv.getComponent(li),
-        clamp(lg.knee.rotation.x,-1.6,1.9),36,dt),
-        kv.getComponent(li)-18*dt,kv.getComponent(li)+18*dt));
+        clamp(lg.knee.rotation.x,-1.6,1.9),22,dt),
+        kv.getComponent(li)-14*dt,kv.getComponent(li)+14*dt));
       fv.setComponent(li,clamp(damp(fv.getComponent(li),
-        clamp(lg.fet.rotation.x,-1.2,1.2),36,dt),
-        fv.getComponent(li)-18*dt,fv.getComponent(li)+18*dt));
+        clamp(lg.fet.rotation.x,-1.2,1.2),22,dt),
+        fv.getComponent(li)-14*dt,fv.getComponent(li)+14*dt));
     }
-    jointU(hu,'uNeckPitch',horse.neck.rotation.x*0.72,-0.7,0.9,22,6,dt);
-    jointU(hu,'uHeadPitch',horse.head.rotation.x*0.8,-0.7,0.8,22,6,dt);
+    jointU(hu,'uNeckPitch',horse.neck.rotation.x*0.72,-0.7,0.9,14,5,dt);
+    jointU(hu,'uHeadPitch',horse.head.rotation.x*0.8,-0.7,0.8,14,5,dt);
     jointU(hu,'uHeadYaw',headTurn+horse.head.rotation.y*0.6,
-      -0.85,0.85,22,6,dt);
-    jointU(hu,'uTailSway',horse.tail.rotation.z,-0.8,0.8,20,8,dt);
-    jointU(hu,'uTailLift',horse.tail.rotation.x-0.1,0,1.1,20,6,dt);
+      -0.85,0.85,14,5,dt);
+    jointU(hu,'uTailSway',horse.tail.rotation.z,-0.8,0.8,12,6,dt);
+    jointU(hu,'uTailLift',horse.tail.rotation.x-0.1,0,1.1,12,5,dt);
     jointU(hu,'uEarL',horse.ears[0].rotation.x+0.1-gallop*0.35,
-      -0.9,0.6,26,14,dt);
+      -0.9,0.6,18,10,dt);
     jointU(hu,'uEarR',horse.ears[1].rotation.x+0.1-gallop*0.35,
-      -0.9,0.6,26,14,dt);
-    hu.uBreath.value=Math.sin(t*(hSpeed>1?2.6:1.25))*0.012
-      *(hSpeed>1?1.5:1);
-    jointU(hu,'uSpine',Math.sin(horseState.phase)*0.16*gallop,
-      -0.2,0.2,24,6,dt);
-    jointU(hu,'uTurnBend',headTurn*0.34,-0.35,0.35,22,5,dt);
+      -0.9,0.6,18,10,dt);
+    hu.uBreath.value=Math.sin(t*(hSpeed>1?2.4:1.15))*0.015
+      *(hSpeed>1?1.45:1);
+    jointU(hu,'uSpine',Math.sin(horseState.phase)*0.18*gallop,
+      -0.22,0.22,16,5,dt);
+    jointU(hu,'uTurnBend',headTurn*0.38,-0.38,0.38,14,4.5,dt);
     hu.uGallop.value=gallop;
-    jointU(hu,'uLeap',riding&&!P.grounded?-P.vy*0.035:0,
-      -0.3,0.34,20,5,dt);
+    jointU(hu,'uLeap',riding&&!P.grounded?-P.vy*0.038:0,
+      -0.32,0.36,14,4.5,dt);
     var hTilt=terrainTilt(horseState.x,horseState.z,0.5);
     var hSin=Math.sin(horseState.ry),hCos=Math.cos(horseState.ry);
     deformState.horseTilt.x=damp(deformState.horseTilt.x,
-      hTilt.pitch*hCos-hTilt.roll*hSin,6,dt);
+      hTilt.pitch*hCos-hTilt.roll*hSin,5.5,dt);
     deformState.horseTilt.z=damp(deformState.horseTilt.z,
-      hTilt.pitch*hSin+hTilt.roll*hCos,6,dt);
-    horseBobY=damp(horseBobY,horse.body.position.y,16,dt);
+      hTilt.pitch*hSin+hTilt.roll*hCos,5.5,dt);
+    horseBobY=damp(horseBobY,horse.body.position.y,12,dt);
     h.bob.position.y=horseBobY;
     h.bob.rotation.x=damp(h.bob.rotation.x,
-      horse.body.rotation.x+deformState.horseTilt.x*0.7,10,dt);
+      horse.body.rotation.x+deformState.horseTilt.x*0.7,8.5,dt);
     h.bob.rotation.z=damp(h.bob.rotation.z,
-      deformState.horseTilt.z*0.7,10,dt);
+      deformState.horseTilt.z*0.7,8.5,dt);
   }
   /* --- Emberfall Giant (choreographed multi-attack animations + crack pulse) --- */
   if(deformRigs.boss&&typeof boss!=='undefined'){
