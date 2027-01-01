@@ -472,6 +472,7 @@ function animateWorld(dt){
           P.inWater?0xbfe0e8:0xd8c49a);
         if(P.inWater){
           noiseBurst(0.18,820,0.05);
+          if(window.__pushWaterRipple)window.__pushWaterRipple(hx2,hz2,0.75+hGal*0.5,true);
           if(window.AETHERIA_WATER)window.AETHERIA_WATER.impact({
             type:'horse-hoof',x:hx2,z:hz2,speed:hSpeed,
             radius:0.85,strength:0.45+hGal*0.5});
@@ -646,10 +647,7 @@ function animateWorld(dt){
         typeof goldenFactor!=='undefined'?goldenFactor:0;
     if(gradePass.uniforms.uGrain){
       gradePass.uniforms.uTime.value=t;
-      /* faint film grain always (softens aliasing like video),
-         stronger at driving speed */
-      gradePass.uniforms.uGrain.value=motionBlurOn?
-        (driving?0.028+clamp(P.speedNow/34,0,1)*0.03:0.009):0.004;
+      gradePass.uniforms.uGrain.value=0;
     }
   }
   updateModes(dt,t);

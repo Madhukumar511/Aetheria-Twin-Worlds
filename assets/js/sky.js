@@ -78,28 +78,29 @@ function updateSun(){
     .lerp(cTwilight,twilight*0.58);
   if(overcast)scene.fog.color.lerp(tmpC.set(0x959ea2),0.5*dayFactor);
   if(!sky)scene.background=scene.fog.color;
-  /* Atmospheric volumetric fog dissolves far forest canopies into warm haze */
-  scene.fog.near=SOFTWARE_GL?80:lerp(lerp(lerp(24,52,dayFactor),26,goldenFactor),44,overcast);
-  scene.fog.far=SOFTWARE_GL?260:lerp(lerp(lerp(145,235,dayFactor),158,goldenFactor),205,overcast);
+  /* Clean aerial perspective — foreground & mid-ground razor crisp, mountains softly hazy */
+  scene.fog.near=SOFTWARE_GL?120:lerp(lerp(lerp(95,210,dayFactor),120,goldenFactor),110,overcast);
+  scene.fog.far=SOFTWARE_GL?520:lerp(lerp(lerp(540,1220,dayFactor),720,goldenFactor),660,overcast);
   /* auto exposure: balanced contrast so sky blue + golden clouds stay vibrant */
   var camFwd=camera.getWorldDirection(tmpC2v);
   var facing=camFwd.dot(sunDir);
   var sunFacing=Math.max(0,facing);
-  var exposureTarget=clamp(0.50+0.16*dayFactor+goldenFactor*0.03-sunFacing*0.06*dayFactor+(1-dayFactor)*0.18,0.48,0.72);
+  var exposureTarget=clamp(0.54+0.18*dayFactor+goldenFactor*0.04-sunFacing*0.05*dayFactor+(1-dayFactor)*0.16,0.50,0.78);
   exposureState=lerp(exposureState,exposureTarget,0.05);
   renderer.toneMappingExposure=exposureState;
   starMat.opacity=(1-dayFactor)*0.95;
-  moon.material.opacity=Math.max(0.18*goldenFactor,(1-dayFactor)*0.95);
+  moon.material.opacity=Math.max(0.22*goldenFactor,(1-dayFactor)*0.95);
   moon.position.copy(P.pos).addScaledVector(moonDir,1500);
   if(typeof starPoints!=='undefined')starPoints.position.set(P.pos.x,0,P.pos.z);
   if(sky)sky.position.set(P.pos.x,0,P.pos.z);
+  if(typeof cloudDome!=='undefined'&&cloudDome)cloudDome.position.set(P.pos.x,0,P.pos.z);
   moon.lookAt(camera.position);
   /* Crisp golden sun disc + controlled corona (zero white sky washout) */
   var lowBoost=sstep(0.55,0.05,sunDir.y);
   var glareAmt=dayFactor*sstep(0.32,0.92,facing)*(0.42+0.62*lowBoost);
   if(glareAmt>0.01)glareAmt*=1-sunOcclusion()*0.72;
   sunGlare.material.opacity=Math.min(0.36,glareAmt*0.30);
-  sunCore.material.opacity=Math.min(0.78,glareAmt*0.66);
+  sunCore.material.opacity=Math.min(0.84,glareAmt*0.72);
   sunGlare.scale.set(130+lowBoost*75,130+lowBoost*75,1);
   sunGlare.position.copy(camera.position).addScaledVector(sunDir,1400);
   sunCore.position.copy(sunGlare.position);
@@ -124,34 +125,52 @@ function updateSun(){
     MAT.lampGlass.emissiveIntensity=0.25+3.6*lampOn;
   }
   if('environmentIntensity' in scene)
-    scene.environmentIntensity=lerp(0.38,0.84,dayFactor)+goldenFactor*0.22;
-  /* reflective water shader follows sun/moon, sky & moody horizon mist */
+    scene.environmentIntensity=lerp(0.38,0.82,dayFactor)+goldenFactor*0.18;
+  /* Luminous cloud lit/shade palette shared by cloudDome & water reflections */
+  var _clLit=tmpC.set(0x6e85a8).lerp(tmpC2.set(0xfffbf4),dayFactor)
+    .lerp(tmpC2.set(0xffdfa8),dusk*0.82)
+    .lerp(tmpC2.set(0xffc9b0),dawn*0.76)
+    .lerp(tmpC2.set(0xd99b96),twilight*0.65);
+  var _clShade=new THREE.Color(0x283650).lerp(new THREE.Color(0x88a4c4),dayFactor)
+    .lerp(new THREE.Color(0x6e6c8e),dusk*0.65)
+    .lerp(new THREE.Color(0x7c6882),dawn*0.58)
+    .lerp(new THREE.Color(0x4c4462),twilight*0.68);
+  var _wCover=(typeof weatherState!=='undefined'&&weatherState.active==='clear')?0.46
+    :(typeof weatherState!=='undefined'&&weatherState.active==='cloudy')?0.68
+    :(typeof weatherState!=='undefined'&&(weatherState.active==='rain'||weatherState.active==='storm'))?0.86:0.56;
+  var _wStorm=(typeof weatherState!=='undefined'&&weatherState.active==='storm')?0.85
+    :(typeof weatherState!=='undefined'&&weatherState.active==='rain')?0.45:0.0;
+  if(typeof cloudUniforms!=='undefined'&&cloudUniforms){
+    cloudUniforms.uTime.value=elapsed;
+    cloudUniforms.uSunDir.value.copy(isDay?sunDir:moonDir);
+    cloudUniforms.uSunColor.value.copy(sun.color);
+    cloudUniforms.uCloudLit.value.copy(_clLit);
+    cloudUniforms.uCloudShade.value.copy(_clShade);
+    cloudUniforms.uCloudCover.value=lerp(cloudUniforms.uCloudCover.value,_wCover,0.04);
+    cloudUniforms.uStormDark.value=lerp(cloudUniforms.uStormDark.value,_wStorm,0.04);
+    cloudUniforms.uDay.value=dayFactor;
+    cloudUniforms.uGolden.value=goldenFactor;
+  }
+  /* reflective water shader follows sun/moon, azure sky & volumetric cloud colors */
   if(typeof waterUniforms!=='undefined'){
     waterUniforms.uSunDir.value.copy(isDay?sunDir:moonDir);
     waterUniforms.uSunColor.value.copy(sun.color);
     waterUniforms.uDay.value=Math.max(0.28,dayFactor);
     waterUniforms.uSkyHorizon.value.copy(scene.fog.color)
-      .lerp(tmpC.set(0xebd4ae),0.32*dusk)
-      .lerp(tmpC.set(0xdfc0b4),0.28*dawn);
-    waterUniforms.uSkyZenith.value.copy(tmpC.set(0x142236))
-      .lerp(tmpC2.set(0x5d7c90),dayFactor)
-      .lerp(tmpC.set(0x7c807c),dusk*0.58)
-      .lerp(tmpC.set(0x6e6074),twilight*0.55);
+      .lerp(tmpC2.set(0xffd79e),0.42*dusk)
+      .lerp(tmpC2.set(0xf5c4b2),0.36*dawn);
+    waterUniforms.uSkyZenith.value.set(0x112440)
+      .lerp(tmpC2.set(0x2d6eb2),dayFactor)
+      .lerp(tmpC2.set(0x526492),dusk*0.52)
+      .lerp(tmpC2.set(0x4c4266),twilight*0.58);
+    if(waterUniforms.uCloudLit)waterUniforms.uCloudLit.value.copy(_clLit);
+    if(waterUniforms.uCloudShade)waterUniforms.uCloudShade.value.copy(_clShade);
+    if(waterUniforms.uCloudCover)waterUniforms.uCloudCover.value=cloudUniforms?cloudUniforms.uCloudCover.value:0.5;
     waterUniforms.uFogColor.value.copy(scene.fog.color);
     waterUniforms.uFogNear.value=scene.fog.near;
     waterUniforms.uFogFar.value=scene.fog.far;
   }
-  /* Volumetric cloud deck shifts dramatically with time of day */
-  tmpC.copy(cCloudNight).lerp(cCloudDay,dayFactor)
-    .lerp(cCloudGold,dusk*0.78)
-    .lerp(cCloudDawn,dawn*0.72)
-    .lerp(cCloudDusk,twilight*0.78);
-  var clMul=0.52+0.48*dayFactor+goldenFactor*0.25;
-  for(var ci=0;ci<clouds.length;ci++){
-    clouds[ci].material.opacity=Math.min(0.86,clouds[ci].userData.baseOp*clMul);
-    clouds[ci].material.color.copy(tmpC);
-  }
-  if(bloomPass)bloomPass.strength=0.05+0.12*(1-dayFactor)+dusk*0.12+overcast*0.03;
+  if(bloomPass)bloomPass.strength=0.05+0.12*(1-dayFactor)+dusk*0.10+overcast*0.03;
   /* DOM writes only when the displayed minute changes */
   var ct=clockText();
   if(ct!==updateSun._ct){
@@ -160,7 +179,6 @@ function updateSun(){
     $('phase').textContent=phaseText();
   }
 }
-clouds.forEach(function(c){c.userData.baseOp=c.material.opacity;});
 
 /* ---------- dynamic weather system ---------- */
 var weatherState={

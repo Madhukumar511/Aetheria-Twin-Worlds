@@ -68,25 +68,34 @@ function updateWaterFX(dt){
     if(waterFX.sLife[i]<=0)waterFX.sPos[i*3+1]=-100;
   }
   if(any)waterFX.sPoints.geometry.attributes.position.needsUpdate=true;
-  /* movement through water: wake ripples + splashes, speed-scaled */
-  var inWaterNow=P.inWater&&P.speedNow>0.7&&(riding||driving||P.grounded);
-  if(inWaterNow){
+  /* movement through water: wake ripples + splashes + real shader wave rings */
+  var inWaterNow=P.inWater&&(riding||driving||P.grounded);
+  if(inWaterNow&&!waterFX._wasInWater){
+    if(window.__pushWaterRipple)window.__pushWaterRipple(P.pos.x,P.pos.z,driving?1.55:riding?1.25:1.1,true);
+    spawnSplash(P.pos.x,-0.12,P.pos.z,driving?28:16,driving?0.9:0.5,2.2);
+    noiseBurst(0.22,680,0.06);
+  }
+  waterFX._wasInWater=inWaterNow;
+  if(inWaterNow&&P.speedNow>0.45){
     var sp=P.speedNow;
-    waterFX.disturb=Math.min(1,waterFX.disturb+dt*sp*0.09);
+    waterFX.disturb=Math.min(1,waterFX.disturb+dt*sp*0.12);
     waterFX.splashTimer-=dt;
     if(waterFX.splashTimer<=0){
-      waterFX.splashTimer=clamp(0.34-sp*0.016,0.07,0.34);
+      waterFX.splashTimer=clamp(0.32-sp*0.015,0.09,0.32);
       var back=driving?2.1:riding?1.1:0.25;
       var bx=P.pos.x-Math.sin(P.facing)*back,bz=P.pos.z-Math.cos(P.facing)*back;
+      if(window.__pushWaterRipple)
+        window.__pushWaterRipple(bx,bz,clamp(0.45+sp*0.09,0.45,1.55));
       spawnRipple(bx,bz,driving?5.2:riding?3.4:1.9,clamp(0.4+sp*0.05,0.4,1));
       spawnRipple(P.pos.x,P.pos.z,driving?3.4:2.1,0.55);
       if(driving||riding){
         var sideX=Math.cos(P.facing),sideZ=-Math.sin(P.facing);
         var bow=driving?2.05:1.25,off=driving?0.92:0.48;
         [-1,1].forEach(function(sd){
-          spawnRipple(P.pos.x+Math.sin(P.facing)*bow+sideX*off*sd,
-            P.pos.z+Math.cos(P.facing)*bow+sideZ*off*sd,
-            driving?3.8:2.5,clamp(0.35+sp*0.035,0.35,0.95),true);
+          var wx=P.pos.x+Math.sin(P.facing)*bow+sideX*off*sd;
+          var wz=P.pos.z+Math.cos(P.facing)*bow+sideZ*off*sd;
+          spawnRipple(wx,wz,driving?3.8:2.5,clamp(0.35+sp*0.035,0.35,0.95),true);
+          if(window.__pushWaterRipple)window.__pushWaterRipple(wx,wz,driving?1.15:0.75,true);
         });
       }
       if((driving||riding)&&window.__waterParticleImpact)
@@ -94,10 +103,18 @@ function updateWaterFX(dt){
           x:P.pos.x,z:P.pos.z,radius:driving?2.2:1.2,
           strength:driving?(sp>8?1.2:0.4):0.6});
       var sprayMul=driving?(sp>8?1.5:0.35):1;
-      var n=Math.round(clamp(sp*(driving?2.6:riding?1.7:1.1)*sprayMul,2,42));
-      spawnSplash(bx,-0.14,bz,n,driving?0.85:0.45,clamp(0.7+sp*0.16,0.7,3.6));
-      if(sp>4&&Math.random()<0.5)noiseBurst(0.16,760,0.028);
+      var n=Math.round(clamp(sp*(driving?2.6:riding?1.7:1.25)*sprayMul,3,42));
+      spawnSplash(bx,-0.14,bz,n,driving?0.85:0.45,clamp(0.8+sp*0.16,0.8,3.6));
+      if(sp>2.5&&Math.random()<0.55)noiseBurst(0.16,740,0.03);
     }
+  }else if(inWaterNow){
+    /* Gentle idle standing concentric ring every ~1.8s while standing in water */
+    waterFX.splashTimer-=dt;
+    if(waterFX.splashTimer<=0){
+      waterFX.splashTimer=1.8;
+      if(window.__pushWaterRipple)window.__pushWaterRipple(P.pos.x,P.pos.z,0.38,true);
+    }
+    waterFX.disturb=Math.max(0.15,waterFX.disturb-dt*0.25);
   }else{
     waterFX.disturb=Math.max(0,waterFX.disturb-dt*0.35);
   }

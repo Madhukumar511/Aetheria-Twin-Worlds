@@ -828,62 +828,86 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
     var h=Math.sin(a*127.1+b*311.7)*43758.5453123;
     return h-Math.floor(h);
   }
+  function _writeCarpetCell(cx,cz,parked){
+    var rx=((cx%CG_N)+CG_N)%CG_N;
+    var rz=((cz%CG_N)+CG_N)%CG_N;
+    var idx=rz*CG_N+rx;
+    var h1=_gHash(cx,cz),h2=_gHash(cz+19.3,cx-7.1),h3=_gHash(cx*1.7,cz*2.3);
+    var wx=(cx+(h1-0.5)*0.86)*CG_CELL;
+    var wz=(cz+(h2-0.5)*0.86)*CG_CELL;
+    var wy=heightAt(wx,wz);
+    var ok=true;
+    if(wy<0.12||wy>48)ok=false;
+    else if(Math.abs(wx-riverX(wz))<5.8)ok=false;
+    else if(pathDist(wx,wz)<3.25)ok=false;           /* keep dirt road & shoulders 100% clear! */
+    else if(Math.hypot(wx-145,wz-95)<84)ok=false;   /* Neon City */
+    else if(Math.hypot(wx+40,wz+14)<24)ok=false;    /* Dustfall Town */
+    else if(Math.hypot(wx+132,wz+2)<35)ok=false;    /* Emberfall Arena */
+    else if(Math.hypot(wx-_carSpawnX,wz-_carSpawnZ)<4.7)ok=false; /* Hero car gravel pad */
+    else if(parked.length){
+      for(var pci=0;pci<parked.length;pci++){
+        if(Math.hypot(wx-parked[pci].x,wz-parked[pci].z)<3.4){ok=false;break;}
+      }
+    }
+    if(!ok){
+      _gcS.set(0,0,0);_gcP.set(wx,-20,wz);_gcQ.identity();
+    }else{
+      var nearBank=Math.abs(wx-riverX(wz))<9.5;
+      var sc=(nearBank?0.92:0.78)+h3*0.74;
+      _gcS.set(sc,sc*((nearBank?1.16:0.86)+h1*0.56),sc);
+      _gcP.set(wx,wy-0.06,wz);
+      _gcEuler.set(0,h2*6.28318,0);
+      _gcQ.setFromEuler(_gcEuler);
+      /* Lush sunlit emerald & warm meadow-gold palette (no dull grey!) */
+      var hue=0.185+h1*0.075;
+      var sat=0.38+h2*0.28;
+      var lit=0.68+h3*0.24;
+      _gcCol.setHSL(hue,sat,lit);
+      grassCarpet.setColorAt(idx,_gcCol);
+    }
+    _gcM.compose(_gcP,_gcQ,_gcS);
+    grassCarpet.setMatrixAt(idx,_gcM);
+  }
   function updateGrassCarpet(px,pz,force){
     if(isNaN(px)||isNaN(pz))return;
     grassPlayerXZ.value.set(px,pz);
-    var spd=(typeof P!=='undefined'&&P.speedNow)||0;
-    var isFast=(typeof driving!=='undefined'&&driving)&&spd>10;
-    /* Genshin/WWM fast-travel optimization: never thrash 676 matrix/terrain
-       lookups per cell at 40 m/s — step smoothly every 4.5 m (or skip >24 m/s). */
-    if(!force&&isFast){
-      if(spd>24)return;
-      if(Math.hypot(px-_gcLastWX,pz-_gcLastWZ)<4.5)return;
-    }
     var ix0=Math.round(px/CG_CELL),iz0=Math.round(pz/CG_CELL);
-    if(!force&&!isFast&&ix0===_gcLastX&&iz0===_gcLastZ)return;
-    _gcLastX=ix0;_gcLastZ=iz0;_gcLastWX=px;_gcLastWZ=pz;
+    if(!force&&ix0===_gcLastX&&iz0===_gcLastZ)return;
     var parked=window.__parkedCars||[];
     var half=Math.floor(CG_N/2);
-    var idx=0;
-    for(var dz=-half;dz<half;dz++){
-      for(var dx=-half;dx<half;dx++){
-        var cx=ix0+dx,cz=iz0+dz;
-        var h1=_gHash(cx,cz),h2=_gHash(cz+19.3,cx-7.1),h3=_gHash(cx*1.7,cz*2.3);
-        var wx=(cx+(h1-0.5)*0.86)*CG_CELL;
-        var wz=(cz+(h2-0.5)*0.86)*CG_CELL;
-        var wy=heightAt(wx,wz);
-        var ok=true;
-        if(wy<0.12||wy>48)ok=false;
-        else if(Math.abs(wx-riverX(wz))<5.8)ok=false;
-        else if(pathDist(wx,wz)<3.25)ok=false;           /* keep dirt road & shoulders 100% clear! */
-        else if(Math.hypot(wx-145,wz-95)<84)ok=false;   /* Neon City */
-        else if(Math.hypot(wx+40,wz+14)<24)ok=false;    /* Dustfall Town */
-        else if(Math.hypot(wx+132,wz+2)<35)ok=false;    /* Emberfall Arena */
-        else if(Math.hypot(wx-_carSpawnX,wz-_carSpawnZ)<4.7)ok=false; /* Hero car gravel pad */
-        else if(parked.length){
-          for(var pci=0;pci<parked.length;pci++){
-            if(Math.hypot(wx-parked[pci].x,wz-parked[pci].z)<3.4){ok=false;break;}
-          }
+    var dxStep=ix0-_gcLastX,dzStep=iz0-_gcLastZ;
+    var full=force||_gcLastX<-90000||Math.abs(dxStep)>=half||Math.abs(dzStep)>=half;
+    _gcLastX=ix0;_gcLastZ=iz0;_gcLastWX=px;_gcLastWZ=pz;
+    if(full){
+      for(var dz=-half;dz<half;dz++){
+        for(var dx=-half;dx<half;dx++){
+          _writeCarpetCell(ix0+dx,iz0+dz,parked);
         }
-        if(!ok){
-          _gcS.set(0,0,0);_gcP.set(wx,-20,wz);_gcQ.identity();
-        }else{
-          var nearBank=Math.abs(wx-riverX(wz))<9.5;
-          var sc=(nearBank?0.92:0.78)+h3*0.74;
-          _gcS.set(sc,sc*((nearBank?1.16:0.86)+h1*0.56),sc);
-          _gcP.set(wx,wy-0.06,wz);
-          _gcEuler.set(0,h2*6.28318,0);
-          _gcQ.setFromEuler(_gcEuler);
-          /* Lush sunlit emerald & warm meadow-gold palette (no dull grey!) */
-          var hue=0.185+h1*0.075;
-          var sat=0.38+h2*0.28;
-          var lit=0.68+h3*0.24;
-          _gcCol.setHSL(hue,sat,lit);
-          grassCarpet.setColorAt(idx,_gcCol);
+      }
+    }else{
+      /* O(N) incremental ring-shift: ONLY update newly entered edge columns/rows!
+         Drops per-step CPU cost 32x on mobile & 70x on desktop -> zero movement hitch. */
+      if(dxStep>0){
+        for(var sdx=0;sdx<dxStep;sdx++){
+          var nx=ix0+half-1-sdx;
+          for(var rdz=-half;rdz<half;rdz++)_writeCarpetCell(nx,iz0+rdz,parked);
         }
-        _gcM.compose(_gcP,_gcQ,_gcS);
-        grassCarpet.setMatrixAt(idx,_gcM);
-        idx++;
+      }else if(dxStep<0){
+        for(var sdx2=0;sdx2<-dxStep;sdx2++){
+          var nx2=ix0-half+sdx2;
+          for(var rdz2=-half;rdz2<half;rdz2++)_writeCarpetCell(nx2,iz0+rdz2,parked);
+        }
+      }
+      if(dzStep>0){
+        for(var sdz=0;sdz<dzStep;sdz++){
+          var nz=iz0+half-1-sdz;
+          for(var cdx=-half;cdx<half;cdx++)_writeCarpetCell(ix0+cdx,nz,parked);
+        }
+      }else if(dzStep<0){
+        for(var sdz2=0;sdz2<-dzStep;sdz2++){
+          var nz2=iz0-half+sdz2;
+          for(var cdx2=-half;cdx2<half;cdx2++)_writeCarpetCell(ix0+cdx2,nz2,parked);
+        }
       }
     }
     grassCarpet.instanceMatrix.needsUpdate=true;

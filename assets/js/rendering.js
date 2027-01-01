@@ -383,25 +383,23 @@ try{
           'c=acc/6.0;}'+
           'vec3 soft=(texture2D(tDiffuse,vUv+vec2(uTexel.x,0.0)).rgb+texture2D(tDiffuse,vUv-vec2(uTexel.x,0.0)).rgb'+
           '+texture2D(tDiffuse,vUv+vec2(0.0,uTexel.y)).rgb+texture2D(tDiffuse,vUv-vec2(0.0,uTexel.y)).rgb)*0.25;'+
-          'c.rgb+=(c.rgb-soft)*0.3;'+
+          'c.rgb+=(c.rgb-soft)*0.05;'+
           'float l=dot(c.rgb,vec3(0.2126,0.7152,0.0722));'+
           /* car mode: soft overcast muted grade (uDesat 0..1) */
-          'c.rgb=mix(vec3(l),c.rgb,mix(1.03,0.85,uDesat));'+
+          'c.rgb=mix(vec3(l),c.rgb,mix(1.04,0.86,uDesat));'+
           'c.rgb=mix(c.rgb,c.rgb*vec3(1.02,1.0,0.96),uDesat*0.7);'+
-          'c.rgb=(c.rgb-0.18)*1.03+0.18;'+
+          'c.rgb=(c.rgb-0.18)*1.02+0.18;'+
           /* teal-orange split tone, strongest at golden hour:
              teal shadows, warm highlights, lifted blacks */
-          'float gAmt=0.5*uGolden;' /* teal shadows only at golden hour, never a daytime blue tint on land */+
-          'c.rgb*=mix(vec3(0.95,1.02,1.06),vec3(1.05,1.0,0.94),smoothstep(0.04,0.85,l));'+
-          'c.rgb+=vec3(0.045,0.016,-0.03)*smoothstep(0.4,1.3,l)*gAmt;'+
-          'c.rgb+=vec3(0.008,0.002,-0.006)*(1.0-smoothstep(0.0,0.38,l))*gAmt;'+
-          'c.rgb=c.rgb*0.995+vec3(0.003,0.002,0.001);'+
-          'c.rgb*=1.0-0.13*smoothstep(0.45,0.95,length(d));'+
-          'float gr=fract(sin(dot(vUv*vec2(1234.5,987.6)+uTime*60.0,vec2(12.9898,78.233)))*43758.5453);'+
-          'if(uGrain>0.0)c.rgb+=(gr-0.5)*uGrain;'+
+          'float gAmt=0.45*uGolden;'+
+          'c.rgb*=mix(vec3(0.96,1.01,1.04),vec3(1.04,1.0,0.95),smoothstep(0.04,0.85,l));'+
+          'c.rgb+=vec3(0.04,0.015,-0.025)*smoothstep(0.4,1.3,l)*gAmt;'+
+          'c.rgb+=vec3(0.006,0.002,-0.005)*(1.0-smoothstep(0.0,0.38,l))*gAmt;'+
+          'c.rgb=c.rgb*0.996+vec3(0.002,0.002,0.001);'+
+          'c.rgb*=1.0-0.10*smoothstep(0.50,0.98,length(d));'+
           'gl_FragColor=c;}'
       });
-      if(!IS_DESKTOP)gradePass.uniforms.uGrain.value=0;
+      gradePass.uniforms.uGrain.value=0;
       composer.addPass(gradePass);
     }
     composer.addPass(new THREE.OutputPass());

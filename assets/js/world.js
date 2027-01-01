@@ -385,6 +385,18 @@ var __worldLOD={last:0,builds:0};
    with shoreline foam and a sun glint. Sky-gradient reflection
    is the fallback when the reflection pass is off (software GL,
    car/sky modes, low quality). */
+var waterRippleArr=[];
+for(var wri=0;wri<12;wri++)waterRippleArr.push(new THREE.Vector4(0,-9999,-99,0));
+var waterRippleIdx=0,waterLastRipX=-9999,waterLastRipZ=-9999,waterLastRipT=-99;
+function pushWaterRipple(x,z,strength,force){
+  var t=(typeof elapsed!=='undefined')?elapsed:0;
+  if(!force&&(t-waterLastRipT<0.14&&Math.hypot(x-waterLastRipX,z-waterLastRipZ)<0.85))return;
+  waterLastRipX=x;waterLastRipZ=z;waterLastRipT=t;
+  waterRippleArr[waterRippleIdx].set(x,z,t,clamp(strength==null?1:strength,0.15,1.8));
+  waterRippleIdx=(waterRippleIdx+1)%12;
+}
+window.__pushWaterRipple=pushWaterRipple;
+
 var waterUniforms=(function(){
   /* terrain height texture for depth tint + foam + shore fade */
   /* 512px desktop / 256px mobile (4x fewer startup heightAt calls) */
@@ -402,20 +414,22 @@ var waterUniforms=(function(){
     uFoamStrength:{value:1},uRippleStrength:{value:1},
     uRippleTex:{value:null},uRippleCenter:{value:new THREE.Vector2(0,58)},
     uRippleExtent:{value:80},uRippleOn:{value:0},
+    uWaterRipples:{value:waterRippleArr},
     uSunDir:{value:new THREE.Vector3(0.4,0.8,0.3)},
     uSunColor:{value:new THREE.Color(0xfff2dd)},
     uSkyHorizon:{value:new THREE.Color(0xcfe0e2)},
-    uSkyZenith:{value:new THREE.Color(0x5f93b8)},
-    uDeepColor:{value:new THREE.Color(0x14424e)},
-    uShallowColor:{value:new THREE.Color(0x4d8b8a)},
+    uSkyZenith:{value:new THREE.Color(0x3a6fa8)},
+    uCloudLit:{value:new THREE.Color(0xfff7ea)},
+    uCloudShade:{value:new THREE.Color(0x7c93b0)},
+    uCloudCover:{value:0.50},
+    uDeepColor:{value:new THREE.Color(0x0c3748)},
+    uShallowColor:{value:new THREE.Color(0x2f8a8e)},
     uReflectTex:{value:null},uReflectOn:{value:0},
     uReflectMatrix:{value:new THREE.Matrix4()},
     uHeightTex:{value:htex},
     uFogColor:{value:new THREE.Color(0xb7c5c4)},
     uFogNear:{value:280},uFogFar:{value:980},
-    /* hero particle volume mask (water.js): general surface is
-       discarded inside the active bounded volume so there is no
-       double water under the particles */
+    /* hero particle volume mask (water.js) */
     uHeroMaskOn:{value:0},
     uHeroMaskCenter:{value:new THREE.Vector2(-54,109)},
     uHeroMaskRadii:{value:new THREE.Vector2(17.6,13.2)}
@@ -426,30 +440,55 @@ var waterMat=new THREE.ShaderMaterial({
   vertexShader:[
     'varying vec3 vWorld;varying vec4 vProj;',
     'uniform mat4 uReflectMatrix;',
+    'uniform float uTime;',
+    'uniform vec4 uWaterRipples[12];',
     'void main(){',
-    ' vec4 wp=modelMatrix*vec4(position,1.0);vWorld=wp.xyz;',
+    ' vec4 wp=modelMatrix*vec4(position,1.0);',
+    /* Subtle physical vertical swell + interactive ripple displacement on surface verts */
+    ' float swell=sin(wp.x*0.26+uTime*1.35)*0.025+cos(wp.z*0.21-uTime*1.05)*0.02;',
+    ' float rDisp=0.0;',
+    ' for(int i=0;i<12;i++){',
+    '  float age=uTime-uWaterRipples[i].z;',
+    '  if(age>0.0&&age<5.0&&uWaterRipples[i].w>0.01){',
+    '   float d=length(wp.xz-uWaterRipples[i].xy);',
+    '   float front=age*2.8;',
+    '   float env=exp(-age*0.85)*exp(-abs(d-front)*1.35)*uWaterRipples[i].w;',
+    '   rDisp+=sin((d-front)*5.8)*env*0.08;',
+    '  }',
+    ' }',
+    ' wp.y+=swell+rDisp;',
+    ' vWorld=wp.xyz;',
     ' vProj=uReflectMatrix*vec4(wp.xyz,1.0);',
     ' gl_Position=projectionMatrix*viewMatrix*wp;}'
   ].join('\n'),
   fragmentShader:[
     'varying vec3 vWorld;varying vec4 vProj;',
-    'uniform float uTime,uDisturb,uDay,uReflectOn,uFogNear,uFogFar,uFoamStrength,uRippleStrength;',
-    'uniform vec3 uSunDir,uSunColor,uSkyHorizon,uSkyZenith;',
+    'uniform float uTime,uDisturb,uDay,uReflectOn,uFogNear,uFogFar,uFoamStrength,uRippleStrength,uCloudCover;',
+    'uniform vec3 uSunDir,uSunColor,uSkyHorizon,uSkyZenith,uCloudLit,uCloudShade;',
     'uniform vec3 uDeepColor,uShallowColor,uFogColor;',
-    'uniform sampler2D uReflectTex,uHeightTex,uRippleTex;'
-    +'uniform vec2 uRippleCenter;uniform float uRippleExtent,uRippleOn;'
-    +'uniform float uHeroMaskOn;uniform vec2 uHeroMaskCenter,uHeroMaskRadii;',
+    'uniform vec4 uWaterRipples[12];',
+    'uniform sampler2D uReflectTex,uHeightTex,uRippleTex;',
+    'uniform vec2 uRippleCenter;uniform float uRippleExtent,uRippleOn;',
+    'uniform float uHeroMaskOn;uniform vec2 uHeroMaskCenter,uHeroMaskRadii;',
     'float whash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
     'float wnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);',
     ' return mix(mix(whash(i),whash(i+vec2(1,0)),f.x),',
     ' mix(whash(i+vec2(0,1)),whash(i+vec2(1,1)),f.x),f.y);}',
-    'float wfbm(vec2 p){return wnoise(p)*0.55+wnoise(p*2.13+7.0)*0.3+wnoise(p*4.7+13.0)*0.15;}',
+    'float wfbm(vec2 p){',
+    ' float v=0.0,a=0.52;',
+    ' for(int i=0;i<3;i++){v+=a*wnoise(p);p=p*2.04+vec2(1.7,9.2);a*=0.48;}',
+    ' return v;}',
+    'float waveH(vec2 p,float t){',
+    /* 4-layer smooth flowing directional waves (zero high-frequency sparkle noise) */
+    ' float w1=sin(dot(p,vec2(0.86,0.51))*0.95+t*1.65)*0.42;',
+    ' float w2=sin(dot(p,vec2(-0.42,0.91))*1.55+t*2.15)*0.26;',
+    ' float f1=wfbm(p*0.42+vec2(t*0.18,-t*0.14))*0.95;',
+    ' float f2=wfbm(p*0.92+vec2(-t*0.24,t*0.21))*0.52;',
+    ' return (w1+w2)*0.12+f1*0.68+f2*0.36;}',
     'void main(){',
     ' vec2 p=vWorld.xz;',
-    /* depth from baked terrain height: shore fade, tint, foam */
+    ' float camDist=length(cameraPosition-vWorld);',
     ' float terrH=texture2D(uHeightTex,(p+380.0)/760.0).r*12.0-3.0;',
-    /* outer world: depth from the same seed formulas that carved
-       the river / Serenity Lake (no stored height texture) */
     ' float ow2=smoothstep(330.0,470.0,length(p));',
     ' if(ow2>0.001){',
     '  float riverX=42.0+17.0*sin(p.y*0.014)+7.0*sin(p.y*0.037+1.7);',
@@ -467,17 +506,35 @@ var waterMat=new THREE.ShaderMaterial({
     ' float depth=-0.22-terrH;',
     ' if(uHeroMaskOn>0.5){vec2 hq=(p-uHeroMaskCenter)/uHeroMaskRadii;',
     '  if(dot(hq,hq)<1.0)discard;}',
-    ' float edge=smoothstep(-0.015,0.16,depth);',
+    ' float edge=smoothstep(-0.02,0.18,depth);',
     ' if(edge<0.004)discard;',
-    /* animated ripple normal: two scrolling noise octaves */
     ' float t=uTime;',
-    ' vec2 q1=p*0.55+vec2(t*0.055,t*0.038);',
-    ' vec2 q2=p*1.7+vec2(-t*0.09,t*0.07);',
-    ' float e=0.14;',
-    ' float hC=wfbm(q1)*0.75+wfbm(q2)*0.35;',
-    ' float hX=wfbm(q1+vec2(e,0.0))*0.75+wfbm(q2+vec2(e*2.4,0.0))*0.35;',
-    ' float hZ=wfbm(q1+vec2(0.0,e))*0.75+wfbm(q2+vec2(0.0,e*2.4))*0.35;',
-    ' float rip=(0.16+uDisturb*0.55)*uRippleStrength;',
+    /* Distance-filtered finite difference epsilon prevents shimmering pixel noise on far water */
+    ' float e=mix(0.16,0.55,smoothstep(25.0,140.0,camDist));',
+    ' float hC=waveH(p,t);',
+    ' float hX=waveH(p+vec2(e,0.0),t);',
+    ' float hZ=waveH(p+vec2(0.0,e),t);',
+    /* Interactive 12-slot dispersive circular ripple wakes (works on 100% of phones!) */
+    ' vec2 actGrad=vec2(0.0);float actFoam=0.0;',
+    ' for(int i=0;i<12;i++){',
+    '  float age=t-uWaterRipples[i].z;',
+    '  float str=uWaterRipples[i].w;',
+    '  if(age>0.0&&age<5.2&&str>0.01){',
+    '   vec2 dv=p-uWaterRipples[i].xy;',
+    '   float d=length(dv);',
+    '   float front=age*2.85;',
+    '   float ring=d-front;',
+    '   float env=exp(-age*0.82)*exp(-ring*ring*0.42)*str;',
+    '   if(env>0.004){',
+    '    float phase=ring*6.4;',
+    '    float dHdr=cos(phase)*6.4*env;',
+    '    vec2 dir=d>0.02?dv/d:vec2(1.0,0.0);',
+    '    actGrad+=dir*dHdr*0.18;',
+    '    actFoam+=smoothstep(0.35,0.95,sin(phase))*env*0.58;',
+    '   }',
+    '  }',
+    ' }',
+    /* Also fold in optional GPU heightfield RT ripples when enabled */
     ' vec2 ripGrad=vec2(0.0);float ripH=0.0;',
     ' if(uRippleOn>0.5){',
     '  vec2 ruv2=(p-uRippleCenter)/uRippleExtent+0.5;',
@@ -490,38 +547,48 @@ var waterMat=new THREE.ShaderMaterial({
     '    texture2D(uRippleTex,ruv2-vec2(0.0,texel)).r);',
     '  }',
     ' }',
-    ' vec3 n=normalize(vec3((hC-hX)/e*rip-ripGrad.x*2.4,1.0,',
-    '  (hC-hZ)/e*rip-ripGrad.y*2.4));',
+    ' float rip=(0.24+uDisturb*0.38)*uRippleStrength*mix(1.0,0.45,smoothstep(45.0,190.0,camDist));',
+    ' vec3 n=normalize(vec3((hC-hX)/e*rip-ripGrad.x*2.2-actGrad.x,1.0,',
+    '  (hC-hZ)/e*rip-ripGrad.y*2.2-actGrad.y));',
     ' vec3 viewDir=normalize(cameraPosition-vWorld);',
-    ' float fres=0.02+0.98*pow(1.0-max(dot(viewDir,n),0.0),5.0);',
-    ' float reflAmt=clamp(0.42+0.56*fres,0.0,0.94)*(0.45+0.55*uDay);',
-    /* planar scene reflection, ripple-distorted */
-    ' vec2 ruv=vProj.xy/max(vProj.w,0.0001);',
-    ' ruv+=n.xz*(0.055+uDisturb*0.08);',
-    ' vec3 refl=texture2D(uReflectTex,clamp(ruv,0.001,0.999)).rgb;',
-    /* sky fallback reflection (also tints the planar sample) */
+    ' float NdotV=max(dot(viewDir,n),0.001);',
+    ' float fres=0.03+0.97*pow(1.0-NdotV,4.2);',
+    ' float reflAmt=clamp(0.28+0.68*fres,0.0,0.95)*(0.52+0.48*uDay);',
+    /* Rich reflected sky + drifting volumetric clouds (matches cloudDome!) */
     ' vec3 rdir=reflect(-viewDir,n);',
-    ' vec3 sky=mix(uSkyHorizon,uSkyZenith,pow(clamp(rdir.y,0.0,1.0),0.55));',
-    ' sky+=uSunColor*pow(max(dot(rdir,uSunDir),0.0),64.0)*2.4*uDay;',
-    ' refl=mix(sky,refl*1.08,uReflectOn);',
-    /* depth-tinted body colour */
-    ' float deepF=1.0-exp(-max(depth,0.0)*0.5);',
+    ' float rElev=clamp(rdir.y,0.0,1.0);',
+    ' vec3 skyCol=mix(uSkyHorizon,uSkyZenith,pow(rElev,0.52));',
+    ' vec2 cUv=rdir.xz/(rElev+0.26)*1.15+vec2(t*0.012,t*0.005);',
+    ' float clD=wfbm(cUv+vec2(wfbm(cUv*0.65)*0.45));',
+    ' float clMask=smoothstep(0.68-uCloudCover*0.36,0.92-uCloudCover*0.18,clD)*smoothstep(0.02,0.18,rElev);',
+    ' vec3 clCol=mix(uCloudShade,uCloudLit,smoothstep(0.35,0.85,clD));',
+    ' skyCol=mix(skyCol,clCol,clMask*0.82);',
+    ' float sunAlign=max(dot(rdir,normalize(uSunDir)),0.0);',
+    ' skyCol+=uSunColor*(pow(sunAlign,18.0)*0.42+pow(sunAlign,260.0)*3.8)*uDay;',
+    /* Blend planar scene reflection when active */
+    ' vec2 ruv=vProj.xy/max(vProj.w,0.0001)+n.xz*(0.045+uDisturb*0.06);',
+    ' vec3 planar=texture2D(uReflectTex,clamp(ruv,0.001,0.999)).rgb;',
+    ' vec3 refl=mix(skyCol,mix(skyCol,planar,0.72),uReflectOn);',
+    /* Depth-tinted crystal water body + shallow sunlit sandy caustics */
+    ' float deepF=1.0-exp(-max(depth,0.0)*0.62);',
     ' vec3 body=mix(uShallowColor,uDeepColor,deepF);',
-    ' body*=0.25+0.75*uDay;',
+    ' float caust=wfbm(p*1.15+vec2(t*0.34,-t*0.24))*wfbm(p*1.45+vec2(-t*0.28,t*0.31));',
+    ' float caustMask=(1.0-smoothstep(0.1,1.6,max(depth,0.0)))*smoothstep(0.18,0.52,caust)*uDay;',
+    ' body+=uSunColor*caustMask*0.42;',
+    ' body*=0.30+0.70*uDay;',
     ' vec3 col=mix(body,refl,reflAmt);',
-    /* sun glint sparkle path on ripple crests */
-    ' vec3 hv=normalize(viewDir+uSunDir);',
-    ' col+=uSunColor*(pow(max(dot(n,hv),0.0),220.0)*4.6+',
-    '   pow(max(dot(n,hv),0.0),32.0)*0.48)*uDay;',
-    /* shoreline foam: animated lace where depth is thin */
-    ' float foamBand=1.0-smoothstep(0.06,0.55,depth);',
-    ' float lace=0.5+0.5*sin(depth*26.0-t*1.7+wfbm(p*1.3)*7.0);',
-    ' float foam=(foamBand*smoothstep(0.35,0.85,lace)*0.55+'
-    +' smoothstep(0.035,0.12,abs(ripH))*0.38)*uDay*uFoamStrength;',
-    ' col=mix(col,vec3(0.93,0.97,0.97),foam);',
-    ' float alpha=edge*clamp(mix(0.52,0.97,deepF)+reflAmt*0.35+foam,0.0,0.98);',
-    /* manual linear fog, matching the scene */
-    ' float fogF=smoothstep(uFogNear,uFogFar,length(cameraPosition-vWorld));',
+    /* Dual-lobe crisp GGX-style sun glitter path dancing over crests & wakes */
+    ' vec3 hv=normalize(viewDir+normalize(uSunDir));',
+    ' float NdotH=max(dot(n,hv),0.0);',
+    ' col+=uSunColor*(pow(NdotH,320.0)*5.2+pow(NdotH,42.0)*0.55)*uDay;',
+    /* Shoreline foam lace + expanding physics ripple foam crests */
+    ' float foamBand=1.0-smoothstep(0.05,0.62,depth);',
+    ' float lace=0.5+0.5*sin(depth*24.0-t*2.1+wfbm(p*1.25+t*0.08)*6.0);',
+    ' float foam=clamp((foamBand*smoothstep(0.32,0.82,lace)*0.58+actFoam+'
+    +' smoothstep(0.03,0.11,abs(ripH))*0.42)*(0.38+0.62*uDay)*uFoamStrength,0.0,0.92);',
+    ' col=mix(col,mix(vec3(0.86,0.92,0.96),vec3(0.98,0.97,0.95),uDay),foam);',
+    ' float alpha=edge*clamp(mix(0.56,0.97,deepF)+reflAmt*0.30+foam,0.0,0.98);',
+    ' float fogF=smoothstep(uFogNear,uFogFar,camDist);',
     ' col=mix(col,uFogColor,fogF);',
     ' gl_FragColor=vec4(col,alpha);',
     '#include <tonemapping_fragment>',
@@ -596,33 +663,92 @@ window.__waterUniforms=waterUniforms;
   scene.add(skirt);
 })();
 
-/* volumetric sky clouds (dark slate underside + sunlit pearl crown, reflected in water) */
+/* GPU Procedural Volumetric Cloud Dome (1 draw call, zero blurry circle sprites!):
+   Domain-warped multi-octave FBM cumulus deck + delicate high cirrus wisps,
+   physical sunlit tops, warm golden-hour rim lighting, periwinkle shadowed
+   bellies, and Mie silver-lining forward scattering around the sun. */
 var clouds=[];
+var cloudDome=null,cloudUniforms=null;
 (function makeClouds(){
-  var cloudTex=canvasTex(256,128,function(g,w,h){
-    g.clearRect(0,0,w,h);
-    var puffs=[[0.22,0.58,0.22,0.34],[0.36,0.44,0.26,0.42],[0.52,0.36,0.30,0.46],[0.68,0.46,0.26,0.40],[0.80,0.60,0.20,0.32],[0.48,0.62,0.38,0.28]];
-    for(var i=0;i<puffs.length;i++){
-      var pf=puffs[i],cx=pf[0]*w,cy=pf[1]*h,rx=pf[2]*w,ry=pf[3]*h;
-      var gr=g.createRadialGradient(cx,cy-ry*0.32,ry*0.08,cx,cy,Math.max(rx,ry));
-      gr.addColorStop(0,'rgba(248,246,240,0.92)');
-      gr.addColorStop(0.52,'rgba(196,202,204,0.68)');
-      gr.addColorStop(0.84,'rgba(118,128,136,0.32)');
-      gr.addColorStop(1,'rgba(110,120,128,0)');
-      g.fillStyle=gr;
-      g.save();g.translate(cx,cy);g.scale(1,ry/rx);
-      g.beginPath();g.arc(0,0,rx,0,Math.PI*2);g.fill();g.restore();
-    }
+  cloudUniforms={
+    uTime:{value:0},
+    uSunDir:{value:new THREE.Vector3(0.45,0.55,0.35)},
+    uSunColor:{value:new THREE.Color(0xfff0d0)},
+    uCloudLit:{value:new THREE.Color(0xfff9f0)},
+    uCloudShade:{value:new THREE.Color(0x7c95b4)},
+    uCloudCover:{value:0.50},
+    uStormDark:{value:0.0},
+    uDay:{value:1.0},
+    uGolden:{value:0.0}
+  };
+  var cGeo=new THREE.SphereGeometry(SOFTWARE_GL?310:2850,40,20);
+  var cMat=new THREE.ShaderMaterial({
+    uniforms:cloudUniforms,
+    side:THREE.BackSide,
+    transparent:true,
+    depthWrite:false,
+    fog:false,
+    vertexShader:[
+      'varying vec3 vDir;',
+      'void main(){',
+      ' vDir=normalize(position);',
+      ' gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}'
+    ].join('\n'),
+    fragmentShader:[
+      'varying vec3 vDir;',
+      'uniform float uTime,uCloudCover,uStormDark,uDay,uGolden;',
+      'uniform vec3 uSunDir,uSunColor,uCloudLit,uCloudShade;',
+      'float chash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}',
+      'float cnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);',
+      ' return mix(mix(chash(i),chash(i+vec2(1.0,0.0)),f.x),',
+      ' mix(chash(i+vec2(0.0,1.0)),chash(i+vec2(1.0,1.0)),f.x),f.y);}',
+      'float cfbm(vec2 p){',
+      ' float v=0.0,a=0.52;',
+      ' mat2 rot=mat2(0.80,0.60,-0.60,0.80);',
+      ' for(int i=0;i<5;i++){v+=a*cnoise(p);p=rot*p*2.03+vec2(1.7,9.2);a*=0.49;}',
+      ' return v;}',
+      'void main(){',
+      ' vec3 dir=normalize(vDir);',
+      ' if(dir.y<0.015)discard;',
+      ' float horizon=smoothstep(0.015,0.20,dir.y);',
+      /* Project ray onto gentle curved cloud ceiling plane */
+      ' vec2 uv=dir.xz/(dir.y+0.24)*1.28;',
+      ' vec2 drift=vec2(uTime*0.010,uTime*0.0045);',
+      /* Domain-warped volumetric cumulus deck */
+      ' vec2 q=vec2(cfbm(uv*0.58+drift*0.7),cfbm(uv*0.58+vec2(5.2,1.3)+drift*0.55));',
+      ' float d=cfbm(uv*1.12+q*0.62+drift);',
+      /* Delicate high-altitude wispy cirrus layer */
+      ' float cirrus=cfbm(uv*vec2(0.45,1.65)-drift*1.4);',
+      ' float cThresh=mix(0.68,0.24,uCloudCover);',
+      ' float density=smoothstep(cThresh,cThresh+0.34,d);',
+      ' float wispy=smoothstep(0.58,0.86,cirrus)*0.32*(1.0-density*0.7);',
+      /* Fake directional thickness/self-shadowing by sampling offset toward sun */
+      ' vec3 sDir=normalize(uSunDir);',
+      ' vec2 sOff=sDir.xz*0.14;',
+      ' float dSun=cfbm(uv*1.12+q*0.62+drift+sOff);',
+      ' float lit=clamp(0.48+(d-dSun)*2.4+dir.y*0.18,0.0,1.0);',
+      /* Silver-lining Mie forward scattering around the sun disk */
+      ' float cosS=max(dot(dir,sDir),0.0);',
+      ' float silver=pow(cosS,7.0)*0.65+pow(cosS,36.0)*0.85;',
+      ' vec3 shade=mix(uCloudShade,vec3(0.24,0.28,0.34),uStormDark);',
+      ' vec3 bright=mix(uCloudLit,vec3(0.62,0.66,0.70),uStormDark*0.75);',
+      ' vec3 col=mix(shade,bright,smoothstep(0.08,0.92,lit));',
+      /* Golden-hour warm apricot-gold cloud edges */
+      ' col+=uSunColor*(silver*(1.0-density*0.45)*0.55+uGolden*0.24*pow(cosS,2.0));',
+      ' col=mix(col,bright*1.02,wispy*0.45);',
+      ' float alpha=clamp((density*0.92+wispy)*horizon*(0.55+0.45*uDay+uGolden*0.2),0.0,0.96);',
+      ' if(alpha<0.01)discard;',
+      ' gl_FragColor=vec4(col,alpha);',
+      '#include <tonemapping_fragment>',
+      '#include <colorspace_fragment>',
+      '}'
+    ].join('\n')
   });
-  cloudTex.wrapS=cloudTex.wrapT=THREE.ClampToEdgeWrapping;
-  var cloudN=SOFTWARE_GL?10:(IS_DESKTOP?28:18); /* each sprite is a draw call */
-  for(var i=0;i<cloudN;i++){
-    var s=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTex,transparent:true,opacity:rr(0.42,0.72),color:0xc8ccca,depthWrite:false,fog:false}));
-    var a=(i/cloudN)*6.283+rr(-0.22,0.22),rad=rr(260,1150);
-    s.position.set(Math.cos(a)*rad,rr(135,260),Math.sin(a)*rad);
-    var w=rr(260,520);s.scale.set(w,w*0.36,1);
-    s.userData.v=rr(0.5,1.4);
-    s.userData.baseOp=s.material.opacity;
-    clouds.push(s);scene.add(s);
-  }
+  cloudDome=new THREE.Mesh(cGeo,cMat);
+  cloudDome.name='volumetric-cloud-dome';
+  cloudDome.renderOrder=-10;
+  cloudDome.frustumCulled=false;
+  scene.add(cloudDome);
+  window.__cloudDome=cloudDome;
+  window.__cloudUniforms=cloudUniforms;
 })();
