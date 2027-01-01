@@ -4,13 +4,13 @@
    share one global scope; do not reorder. */
 /* ---------- sun, sky & atmosphere ---------- */
 var sunDir=new THREE.Vector3(),moonDir=new THREE.Vector3();
-var cDay=new THREE.Color(0xb2c0c4),cDawn=new THREE.Color(0xcfa193),cDusk=new THREE.Color(0xc6b092),cTwilight=new THREE.Color(0x4c485a),cNight=new THREE.Color(0x0f1b2b);
-var cSunWarm=new THREE.Color(0xf2a85a),cSunDawn=new THREE.Color(0xf7b999),cSunNoon=new THREE.Color(0xfff4dd),cMoon=new THREE.Color(0x9bc0f0);
-var cCloudDay=new THREE.Color(0xe6eaed),cCloudGold=new THREE.Color(0x7c807c),cCloudDawn=new THREE.Color(0xcfaea8),cCloudDusk=new THREE.Color(0x6c595e),cCloudNight=new THREE.Color(0x3a4a66);
+var cDay=new THREE.Color(0x9fb8cf),cDawn=new THREE.Color(0xe09d82),cDusk=new THREE.Color(0xd99e6c),cTwilight=new THREE.Color(0x4b4266),cNight=new THREE.Color(0x0c1628);
+var cSunWarm=new THREE.Color(0xffac52),cSunDawn=new THREE.Color(0xffb48a),cSunNoon=new THREE.Color(0xfff5e0),cMoon=new THREE.Color(0x94bff7);
+var cCloudDay=new THREE.Color(0xf2f4f7),cCloudGold=new THREE.Color(0xffcf94),cCloudDawn=new THREE.Color(0xf0b29c),cCloudDusk=new THREE.Color(0x885c62),cCloudNight=new THREE.Color(0x324360);
 var tmpC=new THREE.Color(),tmpC2=new THREE.Color(),tmpC3=new THREE.Color(),tmpC2v=new THREE.Vector3();
-var _clNightShade=new THREE.Color(0x283650),_clDayShade=new THREE.Color(0x88a4c4),
-    _clDuskShade=new THREE.Color(0x6e6c8e),_clDawnShade=new THREE.Color(0x7c6882),
-    _clTwiShade=new THREE.Color(0x4c4462);
+var _clNightShade=new THREE.Color(0x22304c),_clDayShade=new THREE.Color(0x7092bc),
+    _clDuskShade=new THREE.Color(0x5c648e),_clDawnShade=new THREE.Color(0x745c7d),
+    _clTwiShade=new THREE.Color(0x423a5c);
 var dayFactor=1;
 var goldenFactor=0; /* 0..1 dusk/golden-hour amount, drives grade+mist */
 var nightRayFactor=0; /* 0..1 silver moonlight ray strength at night */
@@ -38,13 +38,13 @@ function updateSun(){
   nightRayFactor=sstep(0.18,-0.08,sunDir.y);
   if(sky){
     sky.material.uniforms.sunPosition.value.copy(sunDir);
-    /* Rich cinematic slate-blue zenith + warm peach horizon without milky white blowout */
-    sky.material.uniforms.rayleigh.value=lerp(2.75,1.95,dayFactor)+dusk*0.72+dawn*0.62+twilight*0.9;
-    sky.material.uniforms.turbidity.value=lerp(1.35,1.15,noon)+dusk*0.72+dawn*0.65;
+    /* Deep sapphire-cobalt zenith + glowing apricot-amber horizon (zero grey blowout) */
+    sky.material.uniforms.rayleigh.value=lerp(3.25,2.55,dayFactor)+dusk*1.55+dawn*1.25+twilight*1.35;
+    sky.material.uniforms.turbidity.value=lerp(2.4,1.9,noon)+dusk*1.65+dawn*1.35;
     if(sky.material.uniforms.mieCoefficient)
-      sky.material.uniforms.mieCoefficient.value=0.00085+noon*0.0003+dusk*0.0012+dawn*0.0011;
+      sky.material.uniforms.mieCoefficient.value=0.0014+noon*0.0004+dusk*0.0024+dawn*0.0020;
     if(sky.material.uniforms.mieDirectionalG)
-      sky.material.uniforms.mieDirectionalG.value=lerp(0.84,0.88,goldenFactor);
+      sky.material.uniforms.mieDirectionalG.value=lerp(0.82,0.87,goldenFactor);
   }
   var isDay=sunDir.y>-0.04;
   var lightDir=isDay?sunDir:moonDir;
@@ -56,7 +56,7 @@ function updateSun(){
   sun.target.updateMatrixWorld();
   var overcast=(typeof gameMode!=='undefined'&&gameMode==='car')?1:0;
   if(isDay){
-    sun.intensity=(2.65+noon*0.5+dusk*0.45)*sstep(-0.04,0.20,sunDir.y)*(1-overcast*0.35);
+    sun.intensity=(2.85+noon*0.5+dusk*0.65)*sstep(-0.04,0.20,sunDir.y)*(1-overcast*0.35);
     if(IS_PHONE)sun.intensity*=1.15;
     sun.color.copy(tmpC.copy(cSunWarm).lerp(cSunNoon,sstep(0.08,0.58,sunDir.y)));
     if(dawn>0.01)sun.color.lerp(cSunDawn,dawn*0.65);
@@ -66,31 +66,31 @@ function updateSun(){
     sun.intensity=0.88+nightRayFactor*0.28;
     sun.color.copy(cMoon);
   }
-  /* Cool sky fill / warm earth bounce so shaded foliage reads rich instead of flat grey */
-  hemi.intensity=(0.24+lerp(0.62,0.50,goldenFactor)*dayFactor)*(1+overcast*0.35);
+  /* Cool azure sky fill vs warm amber sun bounce so shaded foliage has cinematic depth */
+  hemi.intensity=(0.24+lerp(0.60,0.48,goldenFactor)*dayFactor)*(1+overcast*0.35);
   if(IS_PHONE)hemi.intensity*=0.8;
-  hemi.color.copy(tmpC.set(0x3a4f72).lerp(tmpC2.set(0x9ab8d4),dayFactor))
-    .lerp(tmpC2.set(0xc9b08a),dusk*0.38)
-    .lerp(tmpC2.set(0xd2a195),dawn*0.42)
-    .lerp(tmpC2.set(0x6e627e),twilight*0.48);
-  hemi.groundColor.copy(tmpC.set(0x1f2430).lerp(tmpC2.set(0x52442e),dayFactor));
-  amb.intensity=0.04+0.045*dayFactor+overcast*0.02;
-  /* Warm atmospheric horizon fog for volumetric depth */
+  hemi.color.copy(tmpC.set(0x2f4875).lerp(tmpC2.set(0x6e9ed4),dayFactor))
+    .lerp(tmpC2.set(0xdba574),dusk*0.34)
+    .lerp(tmpC2.set(0xdc9d8f),dawn*0.38)
+    .lerp(tmpC2.set(0x6a5c84),twilight*0.48);
+  hemi.groundColor.copy(tmpC.set(0x1b2230).lerp(tmpC2.set(0x4d3c26),dayFactor));
+  amb.intensity=0.04+0.04*dayFactor+overcast*0.02;
+  /* Warm apricot-amber golden-hour fog matched to sky horizon for zero seam */
   scene.fog.color.copy(cNight)
-    .lerp(tmpC.set(0xa6b9c6),dayFactor)
-    .lerp(tmpC2.set(0xbda688),dusk*0.72)
-    .lerp(cDawn,dawn*0.58)
+    .lerp(tmpC.set(0x9ab4ca),dayFactor)
+    .lerp(tmpC2.set(0xd6a674),dusk*0.72)
+    .lerp(cDawn,dawn*0.60)
     .lerp(cTwilight,twilight*0.58);
   if(overcast)scene.fog.color.lerp(tmpC.set(0x959ea2),0.5*dayFactor);
   if(!sky)scene.background=scene.fog.color;
   /* Clean aerial perspective — foreground & mid-ground razor crisp, mountains softly hazy */
-  scene.fog.near=SOFTWARE_GL?120:lerp(lerp(lerp(95,210,dayFactor),120,goldenFactor),110,overcast);
-  scene.fog.far=SOFTWARE_GL?520:lerp(lerp(lerp(540,1220,dayFactor),720,goldenFactor),660,overcast);
-  /* auto exposure: balanced contrast so sky blue + golden clouds stay vibrant */
+  scene.fog.near=SOFTWARE_GL?120:lerp(lerp(lerp(95,215,dayFactor),118,goldenFactor),110,overcast);
+  scene.fog.far=SOFTWARE_GL?520:lerp(lerp(lerp(540,1260,dayFactor),740,goldenFactor),660,overcast);
+  /* auto exposure: balanced contrast so cobalt sky + golden clouds stay vibrant */
   var camFwd=camera.getWorldDirection(tmpC2v);
   var facing=camFwd.dot(sunDir);
   var sunFacing=Math.max(0,facing);
-  var exposureTarget=clamp(0.54+0.18*dayFactor+goldenFactor*0.04-sunFacing*0.05*dayFactor+(1-dayFactor)*0.16,IS_PHONE?0.60:0.50,0.78);
+  var exposureTarget=clamp(0.56+0.18*dayFactor+goldenFactor*0.05-sunFacing*0.05*dayFactor+(1-dayFactor)*0.16,IS_PHONE?0.60:0.52,0.80);
   exposureState=lerp(exposureState,exposureTarget,0.05);
   renderer.toneMappingExposure=exposureState;
   starMat.opacity=(1-dayFactor)*0.95;
@@ -104,12 +104,12 @@ function updateSun(){
   var lowBoost=sstep(0.55,0.05,sunDir.y);
   var glareAmt=dayFactor*sstep(0.32,0.92,facing)*(0.42+0.62*lowBoost);
   if(glareAmt>0.01)glareAmt*=1-sunOcclusion()*0.72;
-  sunGlare.material.opacity=Math.min(0.36,glareAmt*0.30);
-  sunCore.material.opacity=Math.min(0.84,glareAmt*0.72);
-  sunGlare.scale.set(130+lowBoost*75,130+lowBoost*75,1);
+  sunGlare.material.opacity=Math.min(0.42,glareAmt*0.34);
+  sunCore.material.opacity=Math.min(0.88,glareAmt*0.76);
+  sunGlare.scale.set(145+lowBoost*85,145+lowBoost*85,1);
   sunGlare.position.copy(camera.position).addScaledVector(sunDir,1400);
   sunCore.position.copy(sunGlare.position);
-  var coreScale=32+lowBoost*18;
+  var coreScale=34+lowBoost*18;
   sunCore.scale.set(coreScale,coreScale,1);
   sunGlare.material.color.copy(tmpC.copy(cSunWarm).lerp(tmpC2.set(0xfff0c8),
     sstep(0.03,0.52,sunDir.y)));
@@ -130,16 +130,16 @@ function updateSun(){
     MAT.lampGlass.emissiveIntensity=0.25+3.6*lampOn;
   }
   if('environmentIntensity' in scene)
-    scene.environmentIntensity=lerp(0.38,0.82,dayFactor)+goldenFactor*0.18;
+    scene.environmentIntensity=lerp(0.38,0.82,dayFactor)+goldenFactor*0.20;
   /* Luminous cloud lit/shade palette shared by cloudDome & water reflections (zero alloc) */
-  var _clLit=tmpC.set(0x6e85a8).lerp(tmpC2.set(0xfffbf4),dayFactor)
-    .lerp(tmpC2.set(0xffdfa8),dusk*0.82)
-    .lerp(tmpC2.set(0xffc9b0),dawn*0.76)
-    .lerp(tmpC2.set(0xd99b96),twilight*0.65);
+  var _clLit=tmpC.set(0x647da4).lerp(tmpC2.set(0xfffbf4),dayFactor)
+    .lerp(tmpC2.set(0xffe0a4),dusk*0.86)
+    .lerp(tmpC2.set(0xffc2a4),dawn*0.78)
+    .lerp(tmpC2.set(0xe09892),twilight*0.65);
   var _clShade=tmpC3.copy(_clNightShade).lerp(_clDayShade,dayFactor)
-    .lerp(_clDuskShade,dusk*0.65)
-    .lerp(_clDawnShade,dawn*0.58)
-    .lerp(_clTwiShade,twilight*0.68);
+    .lerp(_clDuskShade,dusk*0.72)
+    .lerp(_clDawnShade,dawn*0.64)
+    .lerp(_clTwiShade,twilight*0.72);
   var _wCover=(typeof weatherState!=='undefined'&&weatherState.active==='clear')?0.46
     :(typeof weatherState!=='undefined'&&weatherState.active==='cloudy')?0.68
     :(typeof weatherState!=='undefined'&&(weatherState.active==='rain'||weatherState.active==='storm'))?0.86:0.56;
@@ -156,18 +156,18 @@ function updateSun(){
     cloudUniforms.uDay.value=dayFactor;
     cloudUniforms.uGolden.value=goldenFactor;
   }
-  /* reflective water shader follows sun/moon, azure sky & volumetric cloud colors */
+  /* reflective water shader follows sun/moon, cobalt sky & warm amber horizon */
   if(typeof waterUniforms!=='undefined'){
     waterUniforms.uSunDir.value.copy(isDay?sunDir:moonDir);
     waterUniforms.uSunColor.value.copy(sun.color);
     waterUniforms.uDay.value=Math.max(0.28,dayFactor);
     waterUniforms.uSkyHorizon.value.copy(scene.fog.color)
-      .lerp(tmpC2.set(0xffd79e),0.42*dusk)
-      .lerp(tmpC2.set(0xf5c4b2),0.36*dawn);
-    waterUniforms.uSkyZenith.value.set(0x112440)
-      .lerp(tmpC2.set(0x2d6eb2),dayFactor)
-      .lerp(tmpC2.set(0x526492),dusk*0.52)
-      .lerp(tmpC2.set(0x4c4266),twilight*0.58);
+      .lerp(tmpC2.set(0xffcd8a),0.48*dusk)
+      .lerp(tmpC2.set(0xfab8a2),0.42*dawn);
+    waterUniforms.uSkyZenith.value.set(0x0d1f3c)
+      .lerp(tmpC2.set(0x1f5ca6),dayFactor)
+      .lerp(tmpC2.set(0x3a548e),dusk*0.56)
+      .lerp(tmpC2.set(0x463b68),twilight*0.58);
     if(waterUniforms.uCloudLit)waterUniforms.uCloudLit.value.copy(_clLit);
     if(waterUniforms.uCloudShade)waterUniforms.uCloudShade.value.copy(_clShade);
     if(waterUniforms.uCloudCover)waterUniforms.uCloudCover.value=cloudUniforms?cloudUniforms.uCloudCover.value:0.5;
