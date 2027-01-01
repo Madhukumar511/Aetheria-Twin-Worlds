@@ -329,22 +329,24 @@ var DIRS=[['fwd','Forward',0],['fwdR','Forward-Right',Math.PI/4],
       if(s[2]===3){var g=gaitPose(0.5,0,false)(u,ctx);
         g.sLz=-0.85;g.sRz=0.85;g.sLx*=0.4;g.sRx*=0.4;
         g.kneeL+=0.45;g.kneeR+=0.45;g.pitch+=0.08;return g;}
-      var base={pitch:0.95,by:-0.55,hpitch:-0.62,coat:0.03,
-        hipLx:-0.25+sn*0.42,hipRx:-0.25-sn*0.42,
-        kneeL:0.55+Math.max(0,cs)*0.55,kneeR:0.55+Math.max(0,-cs)*0.55,
-        ankL:0.55,ankR:0.55};
-      if(s[2]===0){base.sLx=-0.7+sn*0.5;base.sRx=-0.7-sn*0.5;
-        base.sLz=-0.85;base.sRz=0.85;base.eL=-0.8;base.eR=-0.8;base.pitch=0.72;}
-      if(s[2]===1||s[2]===2){var amp=s[2]===2?1.25:1;
-        base.sLx=-1.6+sn*1.7*amp;base.sRx=-1.6-sn*1.7*amp;
-        base.eL=-0.5-Math.max(0,cs)*0.7;base.eR=-0.5-Math.max(0,-cs)*0.7;
-        base.roll=sn*0.14;base.by=-0.55+Math.abs(cs)*0.04;}
-      if(s[2]===4){var k=easeIO(u);base.pitch=0.2+k*1.15;base.by=-k*0.5;
-        base.sLx=-2.9;base.sRx=-2.9;base.eL=-0.1;base.eR=-0.1;
-        base.hipLx=0.25;base.hipRx=0.25;base.kneeL=0.08;base.kneeR=0.08;}
-      if(s[2]===5){var k2=easeIO(u);base.pitch=0.8-k2*0.72;base.by=-0.55+k2*0.5;
-        base.sLx=-2.2+k2*1.6;base.sRx=-2.2+k2*1.6;
-        base.hipLx=-1.1+k2*0.8;base.kneeL=1.6-k2*1.2;}
+      var base={pitch:0.36,by:-0.36+sn*0.03,hpitch:-0.12,coat:0.02,
+        hipLx:-0.20+sn*0.36,hipRx:-0.20-sn*0.36,
+        kneeL:0.42+Math.max(0,cs)*0.40,kneeR:0.42+Math.max(0,-cs)*0.40,
+        ankL:0.45,ankR:0.45};
+      if(s[2]===0){base.sLx=-0.65+sn*0.35;base.sRx=-0.65-sn*0.35;
+        base.sLz=-0.75;base.sRz=0.75;base.eL=-0.72;base.eR=-0.72;base.pitch=0.24;base.hpitch=-0.06;}
+      if(s[2]===1||s[2]===2){var amp=s[2]===2?1.18:1;
+        base.pitch=0.42;base.hpitch=-0.14;
+        base.sLx=-1.45+sn*1.35*amp;base.sRx=-1.45-sn*1.35*amp;
+        base.sLz=-0.28-Math.max(0,cs)*0.32;base.sRz=0.28+Math.max(0,-cs)*0.32;
+        base.eL=-0.42-Math.max(0,cs)*0.55;base.eR=-0.42-Math.max(0,-cs)*0.55;
+        base.roll=sn*0.10;base.by=-0.36+Math.abs(cs)*0.035;}
+      if(s[2]===4){var k=easeIO(u);base.pitch=0.16+k*0.32;base.hpitch=-0.08;base.by=-k*0.36;
+        base.sLx=-2.6;base.sRx=-2.6;base.eL=-0.12;base.eR=-0.12;
+        base.hipLx=0.2;base.hipRx=0.2;base.kneeL=0.08;base.kneeR=0.08;}
+      if(s[2]===5){var k2=easeIO(u);base.pitch=0.38-k2*0.32;base.hpitch=-0.10+k2*0.10;base.by=-0.36+k2*0.36;
+        base.sLx=-1.9+k2*1.4;base.sRx=-1.9+k2*1.4;
+        base.hipLx=-0.9+k2*0.7;base.kneeL=1.3-k2*1.0;}
       return poseFull(base);
     },'both');
   });

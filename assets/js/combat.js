@@ -620,6 +620,39 @@ window.__applyGenshinSword=function(dt,t){
   b.hs.rotation.z=0;
   b.hs.rotation.y=baseYaw;
 
+  /* 0. Dedicated smooth 58-bone swimming (treading water / freestyle-breaststroke)
+        Tilts the whole body root cleanly so the neck bone never stretches! */
+  var swimming=(typeof P!=='undefined'&&P.swimming&&!riding&&!driving&&!skydiving);
+  if(swimming){
+    var sm=clamp(spd/2.6,0,1);
+    var sph=t*(sm>0.15?4.6:2.2);
+    var sn=Math.sin(sph),cs=Math.cos(sph);
+    /* Tilt whole body smoothly instead of bending spine/neck past anatomical limits */
+    b.hs.rotation.x=lerp(0.22,0.58,sm)+Math.sin(sph*0.5)*0.04;
+    b.hs.rotation.z=sn*0.06*sm;
+    _gsMulRot(b.sp1,0.06*sm,sn*0.10*sm,0,1);
+    _gsMulRot(b.sp2,0.04,sn*0.08*sm,0,1);
+    _gsMulRot(b.head,lerp(-0.14,-0.22,sm),0,0,1);
+    /* Smooth alternating arm pulls (moving) or gentle sculling (idle tread) */
+    if(sm>0.15){
+      _gsMulRot(b.la,-1.55+sn*0.95*sm,-0.15+cs*0.45*sm,-0.32-Math.max(0,cs)*0.38*sm,1);
+      _gsMulRot(b.lf,-0.38-Math.max(0,cs)*0.55*sm,0,0,1);
+      _gsMulRot(b.ra,-1.55-sn*0.95*sm,0.15-cs*0.45*sm,0.32+Math.max(0,-cs)*0.38*sm,1);
+      _gsMulRot(b.rf,-0.38-Math.max(0,-cs)*0.55*sm,0,0,1);
+    }else{
+      _gsMulRot(b.la,-0.55+sn*0.22,-0.25+cs*0.35,-0.62,1);
+      _gsMulRot(b.lf,-0.65,0,0,1);
+      _gsMulRot(b.ra,-0.55-sn*0.22,0.25-cs*0.35,0.62,1);
+      _gsMulRot(b.rf,-0.65,0,0,1);
+    }
+    /* Smooth alternating flutter kick */
+    var kick=sm>0.15?0.42:0.22;
+    _gsMulRot(b.lul,-0.18+sn*kick,0,-0.08,1);_gsMulRot(b.ll,0.32+Math.max(0,-cs)*0.32,0,0,1);
+    _gsMulRot(b.rul,-0.18-sn*kick,0,0.08,1);_gsMulRot(b.rl,0.32+Math.max(0,cs)*0.32,0,0,1);
+    _gsMulRot(b.hat,-0.04,0,sn*0.02,1);
+    return;
+  }
+
   /* When real retargeted Quaternius CC0 clips are playing via AnimationMixer,
      DO NOT overwrite Mixamo-flipped bone axes with legacy Euler guesses!
      Keep only subtle turn-banking, hat flutter, and horse-riding saddle pose. */

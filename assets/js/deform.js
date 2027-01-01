@@ -183,7 +183,8 @@ var DEFORM_WADE=[
  ' float wTorso=dSS(-0.04,0.28,p0.y)*(1.0-wLeg*0.85);',
  ' p=dRotY(p,uTwist*wTorso); n=dRotY(n,uTwist*wTorso);',
  ' vec3 waistP=vec3(0.0,-0.02,zc);',
- ' p=waistP+dRotZ(p-waistP,-uLean*wTorso); n=dRotZ(n,-uLean*wTorso);',
+ ' float leanC=clamp(uLean,-0.44,0.44);',
+ ' p=waistP+dRotZ(p-waistP,-leanC*wTorso); n=dRotZ(n,-leanC*wTorso);',
  ' p=waistP+dRotX(p-waistP,uTorsoRoll*wTorso); n=dRotX(n,uTorsoRoll*wTorso);',
  ' float wSh=dSS(0.20,0.30,p0.y)*dSR(0.39,0.31,p0.y)*wBody*dSS(0.04,0.12,abs(p0.z-zc));',
  ' p.y+=(side>0.0?uShLiftL:uShLiftR)*wSh;',
@@ -192,8 +193,9 @@ var DEFORM_WADE=[
  ' p.z+=uSway*dSS(-0.48,-0.04,p0.y)*(1.0-dSS(0.30,0.48,p0.y)*0.55);',
  ' float wHead=dSS(0.335,0.395,p0.y)*wBody;',
  ' vec3 neckP=vec3(0.0,0.365,zc);',
+ ' float hpC=clamp(uHeadPitch,-0.26,0.26);',
  ' p=neckP+dRotY(p-neckP,uHeadYaw*wHead); n=dRotY(n,uHeadYaw*wHead);',
- ' p=neckP+dRotZ(p-neckP,-uHeadPitch*wHead); n=dRotZ(n,-uHeadPitch*wHead);',
+ ' p=neckP+dRotZ(p-neckP,-hpC*wHead); n=dRotZ(n,-hpC*wHead);',
  ' p=neckP+dRotX(p-neckP,uHeadRoll*wHead); n=dRotX(n,uHeadRoll*wHead);',
  ' return p;}'
 ].join('\n');
