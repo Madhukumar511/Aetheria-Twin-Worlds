@@ -44,7 +44,7 @@ function spawnRipple(x,z,maxR,strength,foam,yOverride){
   var patch=new THREE.Mesh(pGeo,waterMat);
   patch.name='waterNearPatch';
   patch.position.set(0,typeof window.WATER_LEVEL==='number'?window.WATER_LEVEL:-0.22,0);
-  patch.renderOrder=3;
+  patch.renderOrder=2;
   patch.receiveShadow=false;
   patch.frustumCulled=false;
   scene.add(patch);
@@ -69,9 +69,10 @@ function updateWaterFX(dt){
     var step=80/64;
     var gx=Math.round(P.pos.x/step)*step,gz=Math.round(P.pos.z/step)*step;
     var wl=typeof window.WATER_LEVEL==='number'?window.WATER_LEVEL:-0.22;
-    var nearLake=(typeof lakeDist==='function'&&lakeDist(P.pos.x,P.pos.z)<110)||
+    var inArena=(typeof ARENA!=='undefined'&&ARENA)&&Math.hypot(P.pos.x-ARENA.x,P.pos.z-ARENA.z)<(ARENA.r+10);
+    var nearLake=!inArena&&((typeof lakeDist==='function'&&lakeDist(P.pos.x,P.pos.z)<110)||
       (typeof riverX==='function'&&Math.abs(P.pos.x-riverX(P.pos.z))<52)||
-      P.pos.y<wl+16;
+      P.pos.y<wl+16);
     waterFX.nearPatch.visible=nearLake;
     waterFX.nearPatch.position.set(gx,wl+0.008,gz);
   }

@@ -213,7 +213,7 @@
     while(!(typeof started!=='undefined'&&started)){
       await new Promise(function(r){setTimeout(r,500);});
     }
-    await new Promise(function(r){setTimeout(r,3200);});
+    await new Promise(function(r){setTimeout(r,650);});
     for(var i=0;i<EXTRA_DEFS.length;i++){
       var def=EXTRA_DEFS[i];
       try{
@@ -222,7 +222,11 @@
         glb.traverse(function(o){
           if(o.isMesh){
             o.castShadow=!SOFTWARE_GL;o.receiveShadow=true;
-            o.frustumCulled=false;
+            o.frustumCulled=true;
+            if(o.geometry){
+              o.geometry.computeBoundingSphere();
+              if(o.geometry.boundingSphere)o.geometry.boundingSphere.radius*=1.45;
+            }
             if(o.material&&o.material.map)o.material.map.anisotropy=MAX_ANISO;
           }
         });
@@ -236,6 +240,7 @@
         var gy=heightAt(def.x,def.z);
         g.position.set(def.x,gy,def.z);
         scene.add(g);
+        try{if(typeof renderer!=='undefined'&&renderer.compile)renderer.compile(g,camera);}catch(ce){}
         var ring=makeTelegraphRing(def.color,def.reach);
         ring.position.set(def.x,gy+0.12,def.z);
         var ao=new THREE.Mesh(new THREE.CircleGeometry(2.1,20),
@@ -250,8 +255,8 @@
         window.__extraBosses.push(rec);
         if(window.console)console.info('Streamed 49-bone boss:',def.name,'clips=',bm?Object.keys(bm.acts).length:0);
       }catch(e){}
-      /* Yield generous breathing room between boss GLB parses & GPU uploads */
-      await new Promise(function(r){setTimeout(r,1600);});
+      /* Yield brief breathing room between boss GLB parses & GPU uploads */
+      await new Promise(function(r){setTimeout(r,450);});
     }
   }
   loadExtraBosses();

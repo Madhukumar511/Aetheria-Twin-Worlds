@@ -35,39 +35,62 @@ window.__combatStats={hits:0,damage:0,lastHitAt:0,lastDamage:0,bossDeaths:0,play
     std({color:0x2a1e38,roughness:0.92}));
   disc.rotation.x=-Math.PI/2;disc.position.set(ARENA.x,gy+0.06,ARENA.z);
   disc.receiveShadow=true;scene.add(disc);
+  var __dm=new THREE.Object3D();
   var crackMat=new THREE.MeshBasicMaterial({color:0x39ff7a,transparent:true,opacity:0.85});
+  var crackGeo=new THREE.PlaneGeometry(1,1);crackGeo.rotateX(-Math.PI/2);
+  var crackIM=new THREE.InstancedMesh(crackGeo,crackMat,46);
   for(var i=0;i<46;i++){
     var a=rr(0,6.28),rad=rr(3,ARENA.r-2);
-    var cx=ARENA.x+Math.cos(a)*rad,cz=ARENA.z+Math.sin(a)*rad;
-    var crack=new THREE.Mesh(new THREE.PlaneGeometry(rr(1.2,4.2),rr(0.09,0.22)),crackMat);
-    crack.rotation.x=-Math.PI/2;crack.rotation.z=rr(0,3.14);
-    crack.position.set(cx,gy+0.1,cz);scene.add(crack);
+    __dm.position.set(ARENA.x+Math.cos(a)*rad,gy+0.1,ARENA.z+Math.sin(a)*rad);
+    __dm.rotation.set(0,rr(0,3.14),0);
+    __dm.scale.set(rr(1.2,4.2),1,rr(0.09,0.22));
+    __dm.updateMatrix();crackIM.setMatrixAt(i,__dm.matrix);
   }
+  crackIM.instanceMatrix.needsUpdate=true;crackIM.computeBoundingSphere();scene.add(crackIM);
+  var poolMat=std({color:0x0d3d1e,emissive:0x1fe05e,emissiveIntensity:1.1,roughness:0.25});
+  var poolGeo=new THREE.CircleGeometry(1,20);poolGeo.rotateX(-Math.PI/2);
+  var poolIM=new THREE.InstancedMesh(poolGeo,poolMat,7);
   for(var pi=0;pi<7;pi++){
-    var pa=rr(0,6.28),prad=rr(9,ARENA.r-5);
-    var pool=new THREE.Mesh(new THREE.CircleGeometry(rr(1.1,2.3),20),
-      std({color:0x0d3d1e,emissive:0x1fe05e,emissiveIntensity:1.1,roughness:0.25}));
-    pool.rotation.x=-Math.PI/2;
-    pool.position.set(ARENA.x+Math.cos(pa)*prad,gy+0.09,ARENA.z+Math.sin(pa)*prad);
-    scene.add(pool);
+    var pa=rr(0,6.28),prad=rr(9,ARENA.r-5),pr=rr(1.1,2.3);
+    var px2=ARENA.x+Math.cos(pa)*prad,pz2=ARENA.z+Math.sin(pa)*prad;
+    __dm.position.set(px2,gy+0.09,pz2);
+    __dm.rotation.set(0,0,0);
+    __dm.scale.set(pr,1,pr);
+    __dm.updateMatrix();poolIM.setMatrixAt(pi,__dm.matrix);
+    if(window.__registerSmallWater)window.__registerSmallWater(px2,gy+0.11,pz2,pr,'pool');
   }
-  /* ring of dead trees + rocks + ruined pillars */
+  poolIM.instanceMatrix.needsUpdate=true;poolIM.computeBoundingSphere();scene.add(poolIM);
+  /* ring of rocks + ruined pillars (instanced: 35 meshes -> 2 draw calls) */
+  var rockIM=new THREE.InstancedMesh(window.SCAN_ROCK.lod1,MAT.scanRock,26);
+  var pillarGeo=new THREE.CylinderGeometry(0.55,0.7,1,9);
+  var pillarPos=[];
   for(var ri=0;ri<26;ri++){
     var ra=ri/26*6.283,rx=ARENA.x+Math.cos(ra)*(ARENA.r+3),rz=ARENA.z+Math.sin(ra)*(ARENA.r+3);
-    var rock=new THREE.Mesh(window.SCAN_ROCK.lod1,MAT.scanRock);
-    var rockS=rr(1.2,2.6);rock.scale.set(rockS,rockS*0.82,rockS);
-    rock.position.set(rx,heightAt(rx,rz)+rr(0.4,1.4),rz);
-    rock.rotation.set(rr(0,3),rr(0,3),rr(0,3));rock.castShadow=true;scene.add(rock);
+    var rockS=rr(1.2,2.6);
+    __dm.position.set(rx,heightAt(rx,rz)+rr(0.4,1.4),rz);
+    __dm.rotation.set(rr(0,3),rr(0,3),rr(0,3));
+    __dm.scale.set(rockS,rockS*0.82,rockS);
+    __dm.updateMatrix();rockIM.setMatrixAt(ri,__dm.matrix);
     colliders.push({x:rx,z:rz,r:1.7});
     if(ri%3===0){
-      var pillar=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.7,rr(3,6.5),9),MAT.stone);
-      pillar.position.set(ARENA.x+Math.cos(ra)*(ARENA.r-4),gy+2.2,ARENA.z+Math.sin(ra)*(ARENA.r-4));
-      pillar.rotation.z=rr(-0.09,0.09);pillar.castShadow=true;scene.add(pillar);
+      pillarPos.push({x:ARENA.x+Math.cos(ra)*(ARENA.r-4),z:ARENA.z+Math.sin(ra)*(ARENA.r-4),h:rr(3,6.5),rz:rr(-0.09,0.09)});
     }
   }
-  var arenaLight=new THREE.PointLight(0x39ff7a,IS_DESKTOP?60:46,72,1.6);
+  rockIM.castShadow=IS_DESKTOP;rockIM.instanceMatrix.needsUpdate=true;rockIM.computeBoundingSphere();scene.add(rockIM);
+  var pillarIM=new THREE.InstancedMesh(pillarGeo,MAT.stone,pillarPos.length);
+  for(var pli=0;pli<pillarPos.length;pli++){
+    var pp2=pillarPos[pli];
+    __dm.position.set(pp2.x,gy+pp2.h*0.38,pp2.z);
+    __dm.rotation.set(0,0,pp2.rz);
+    __dm.scale.set(1,pp2.h,1);
+    __dm.updateMatrix();pillarIM.setMatrixAt(pli,__dm.matrix);
+  }
+  pillarIM.castShadow=IS_DESKTOP;pillarIM.instanceMatrix.needsUpdate=true;pillarIM.computeBoundingSphere();scene.add(pillarIM);
+  window.__arenaInstanced=true;
+  var arenaLight=new THREE.PointLight(0x39ff7a,0,72,1.6);
+  arenaLight.userData.baseIntensity=IS_DESKTOP?60:46;
   arenaLight.position.set(ARENA.x,gy+7,ARENA.z);
-  arenaLight.visible=true;
+  arenaLight.visible=false;
   window.__arenaLight=arenaLight;
   scene.add(arenaLight);
   /* one arena light only: every point light taxes every
@@ -132,8 +155,9 @@ window.__combatStats={hits:0,damage:0,lastHitAt:0,lastDamage:0,bossDeaths:0,play
     rockBall(bossGroup,lx*1.08,0.8,0.25,0.95);
     rockBall(bossGroup,lx*1.08,0.25,0.85,0.8,rockMat2);
   });
-  /* green flame sprites wreathed around shoulders/head */
-  for(var fi2=0;fi2<22;fi2++){
+  /* green flame sprites wreathed around shoulders/head (capped on phone) */
+  var flameCount=IS_DESKTOP?22:10;
+  for(var fi2=0;fi2<flameCount;fi2++){
     var fs=new THREE.Sprite(new THREE.SpriteMaterial({map:texPuff,color:0x2fe86a,
       transparent:true,opacity:0.5,depthWrite:false,blending:THREE.AdditiveBlending}));
     var fa=rr(0,6.28);
@@ -460,11 +484,11 @@ window.fireGun=function(){
     var hitBoss=false;
     if(typeof boss!=='undefined'&&boss.state!=='sleep'&&!boss.defeated){
       var bGround=heightAt(boss.x,boss.z);
-      var bCenter=new THREE.Vector3(boss.x,bGround+3.8,boss.z);
-      var toB=bCenter.clone().sub(aimOrigin);
+      var bCenter=(window.__shotCenter||(window.__shotCenter=new THREE.Vector3())).set(boss.x,bGround+3.8,boss.z);
+      var toB=(window.__shotToB||(window.__shotToB=new THREE.Vector3())).subVectors(bCenter,aimOrigin);
       var proj=toB.dot(dir);
       if(proj>0&&proj<maxDist){
-        var closest=aimOrigin.clone().addScaledVector(dir,proj);
+        var closest=(window.__shotClosest||(window.__shotClosest=new THREE.Vector3())).copy(aimOrigin).addScaledVector(dir,proj);
         var radXZ=Math.hypot(closest.x-boss.x,closest.z-boss.z);
         var relY=closest.y-bGround;
         if(radXZ<3.8&&relY>-0.5&&relY<10.5){
@@ -1352,6 +1376,22 @@ function updateBossHUD(){
   }
 }
 function updateCombat(dt,t){
+  /* Distance-gate both boss point lights (<90m fade) so distant meadow/village
+     fragments pay zero point-light shading cost! */
+  var __bdLight=(typeof boss!=='undefined'&&typeof P!=='undefined')?Math.hypot(ARENA.x-P.pos.x,ARENA.z-P.pos.z):999;
+  var __lf=1-sstep(45,90,__bdLight);
+  if(window.__arenaLight){
+    var __alOn=__bdLight<90;
+    window.__arenaLight.visible=__alOn;
+    window.__arenaLight.intensity=__alOn?(window.__arenaLight.userData.baseIntensity||46)*__lf:0;
+  }
+  if(window.__bossGlowLight){
+    var __bgDist=(typeof boss!=='undefined'&&typeof P!=='undefined')?Math.hypot(boss.x-P.pos.x,boss.z-P.pos.z):999;
+    var __bgOn=__bgDist<90&&!boss.defeated;
+    var __bgf=1-sstep(45,90,__bgDist);
+    window.__bossGlowLight.visible=__bgOn;
+    window.__bossGlowLight.intensity=__bgOn?(window.__bossGlowLight.userData.baseIntensity||28)*__bgf:0;
+  }
   ensureSwordAttached();
   /* Genshin-style sword materialize & auto-vanish when not in use */
   var swordMode=(window.weaponMode==='sword')&&!driving&&!riding&&!skydiving;
@@ -1509,17 +1549,25 @@ function updateCombat(dt,t){
     __swDirW.subVectors(__swTipW,__swBaseW);
     __swInnerW.copy(__swBaseW).addScaledVector(__swDirW,0.26);
     __swOuterW.copy(__swBaseW).addScaledVector(__swDirW,combat.attackKind==='heavy'?1.24:1.10);
+    var __tp=window.__trailPool;
+    if(!__tp||__tp.length!==TN){
+      __tp=window.__trailPool=[];
+      for(var pi0=0;pi0<TN;pi0++)__tp.push({tip:new THREE.Vector3(),base:new THREE.Vector3()});
+    }
+    var __pushSlot=function(tipV,baseV){
+      var reused=(trailPts.length>=TN)?trailPts.pop():__tp[trailPts.length];
+      reused.tip.copy(tipV);reused.base.copy(baseV);
+      trailPts.unshift(reused);
+    };
     if(trailPts.length>0){
       var prevPt=trailPts[0];
       if(prevPt.tip.distanceTo(__swOuterW)>0.15){
-        trailPts.unshift({
-          tip:prevPt.tip.clone().lerp(__swOuterW,0.5),
-          base:prevPt.base.clone().lerp(__swInnerW,0.5)
-        });
+        var __midTip=(window.__midTipTmp||(window.__midTipTmp=new THREE.Vector3())).copy(prevPt.tip).lerp(__swOuterW,0.5);
+        var __midBase=(window.__midBaseTmp||(window.__midBaseTmp=new THREE.Vector3())).copy(prevPt.base).lerp(__swInnerW,0.5);
+        __pushSlot(__midTip,__midBase);
       }
     }
-    trailPts.unshift({tip:__swOuterW.clone(),base:__swInnerW.clone()});
-    while(trailPts.length>TN)trailPts.pop();
+    __pushSlot(__swOuterW,__swInnerW);
     var pos=trailMesh.geometry.attributes.position;
     var col=trailMesh.geometry.attributes.color;
     var isHeavy=(combat.attackKind==='heavy'||combat.attackKind==='airHeavy'||combat.combo===3);
@@ -1751,7 +1799,7 @@ function updateCombat(dt,t){
     if(startedNow||nearArena)break;
     await new Promise(function(r){setTimeout(r,450);});
   }
-  await new Promise(function(r){setTimeout(r,2200);});
+  await new Promise(function(r){setTimeout(r,150);});
   var glb=null;
   for(var attempt=0;attempt<8&&!glb;attempt++){
     glb=(typeof loadHeroGLB==='function')
@@ -1772,7 +1820,11 @@ function updateCombat(dt,t){
     glb.traverse(function(o){
       if(o.isMesh){
         o.castShadow=!SOFTWARE_GL;o.receiveShadow=true;
-        o.frustumCulled=false;
+        o.frustumCulled=true;
+        if(o.geometry){
+          o.geometry.computeBoundingSphere();
+          if(o.geometry.boundingSphere)o.geometry.boundingSphere.radius*=1.45;
+        }
         var m=o.material;
         if(m){
           m.roughness=0.80;m.metalness=0.16;m.envMapIntensity=0.45;
@@ -1818,14 +1870,17 @@ function updateCombat(dt,t){
     }
     bossArmL=dummyArm49();bossArmR=dummyArm49();
     bossHead=new THREE.Group();
-    var glow49=new THREE.PointLight(0x39ff7a,IS_DESKTOP?34:28,38,1.65);
-    glow49.visible=true;glow49.position.set(0,5.2,0);bossGroup.add(glow49);
+    var glow49=new THREE.PointLight(0x39ff7a,0,38,1.65);
+    glow49.userData.baseIntensity=IS_DESKTOP?34:28;
+    glow49.visible=false;glow49.position.set(0,5.2,0);bossGroup.add(glow49);
+    window.__bossGlowLight=glow49;
     var ao49=new THREE.Mesh(new THREE.CircleGeometry(3.8,28),
       new THREE.MeshBasicMaterial({color:0x050403,transparent:true,opacity:0.5,depthWrite:false}));
     ao49.rotation.x=-Math.PI/2;ao49.position.set(0,0.07,0);ao49.renderOrder=2;bossGroup.add(ao49);
     deformRigs.boss=null;
     bossGroup.name='emberfall-boss';
     bossGroup.visible=true;
+    try{if(typeof renderer!=='undefined'&&renderer.compile)renderer.compile(bossGroup,camera);}catch(ce){}
     window.__bossModelLoaded=true;
     window.__realBoss=true;
     if(window.console)console.info('Emberfall Giant loaded with 49 bones &',(bAnims?bAnims.length:0),'CC0 clips');
@@ -1865,9 +1920,11 @@ function updateCombat(dt,t){
   }
   bossArmL=dummyArm();bossArmR=dummyArm();
   bossHead=new THREE.Group();
-  var glow=new THREE.PointLight(0x39ff7a,IS_DESKTOP?34:28,38,1.65);
-  glow.visible=true;
+  var glow=new THREE.PointLight(0x39ff7a,0,38,1.65);
+  glow.userData.baseIntensity=IS_DESKTOP?34:28;
+  glow.visible=false;
   scene.add(glow);wrapped.glowLight=glow;
+  window.__bossGlowLight=glow;
   var aoDisc=new THREE.Mesh(new THREE.CircleGeometry(3.8,28),
     new THREE.MeshBasicMaterial({color:0x050403,transparent:true,opacity:0.5,depthWrite:false}));
   aoDisc.rotation.x=-Math.PI/2;aoDisc.renderOrder=2;scene.add(aoDisc);
@@ -1875,6 +1932,7 @@ function updateCombat(dt,t){
   deformRigs.boss=wrapped;
   bossGroup.name='emberfall-boss';
   bossGroup.visible=true;
+  try{if(typeof renderer!=='undefined'&&renderer.compile)renderer.compile(bossGroup,camera);}catch(ce){}
   window.__bossModelLoaded=true;
   window.__realBoss=true;
 })();
