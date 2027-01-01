@@ -743,7 +743,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
   grassCarpet.frustumCulled=false;
   var _gcQ=new THREE.Quaternion(),_gcP=new THREE.Vector3(),_gcS=new THREE.Vector3(),_gcM=new THREE.Matrix4();
   var _gcEuler=new THREE.Euler(),_gcCol=new THREE.Color();
-  var _gcLastX=-99999,_gcLastZ=-99999;
+  var _gcLastX=-99999,_gcLastZ=-99999,_gcLastWX=-99999,_gcLastWZ=-99999;
   function _gHash(a,b){
     var h=Math.sin(a*127.1+b*311.7)*43758.5453123;
     return h-Math.floor(h);
@@ -751,9 +751,17 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
   function updateGrassCarpet(px,pz,force){
     if(isNaN(px)||isNaN(pz))return;
     grassPlayerXZ.value.set(px,pz);
+    var spd=(typeof P!=='undefined'&&P.speedNow)||0;
+    var isFast=(typeof driving!=='undefined'&&driving)&&spd>10;
+    /* Genshin/WWM fast-travel optimization: never thrash 676 matrix/terrain
+       lookups per cell at 40 m/s — step smoothly every 4.5 m (or skip >24 m/s). */
+    if(!force&&isFast){
+      if(spd>24)return;
+      if(Math.hypot(px-_gcLastWX,pz-_gcLastWZ)<4.5)return;
+    }
     var ix0=Math.round(px/CG_CELL),iz0=Math.round(pz/CG_CELL);
-    if(!force&&ix0===_gcLastX&&iz0===_gcLastZ)return;
-    _gcLastX=ix0;_gcLastZ=iz0;
+    if(!force&&!isFast&&ix0===_gcLastX&&iz0===_gcLastZ)return;
+    _gcLastX=ix0;_gcLastZ=iz0;_gcLastWX=px;_gcLastWZ=pz;
     var parked=window.__parkedCars||[];
     var half=Math.floor(CG_N/2);
     var idx=0;

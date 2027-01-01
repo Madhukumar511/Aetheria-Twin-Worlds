@@ -84,16 +84,27 @@
   #start .startBottom{width:min(400px,92vw);pointer-events:auto}
   #loadStatus{font-size:13px;letter-spacing:.18em;text-transform:uppercase;
     color:#efe3c2;text-shadow:0 1px 8px rgba(0,0,0,.7);min-height:18px}
-  #loadBar{margin:10px 0 16px;height:3px;border-radius:2px;
-    background:rgba(247,239,219,.28);overflow:hidden}
-  #loadBar i{display:block;height:100%;width:0%;background:#e3b959}
-  #loadBar.done{opacity:0;transition:opacity .6s}
-  #loadDetail{font-size:11px;letter-spacing:.08em;color:rgba(239,227,194,.75);
+  #loadBar{position:relative;margin:10px 0 16px;height:4px;border-radius:3px;
+    background:rgba(247,239,219,.22);overflow:hidden;box-shadow:0 0 12px rgba(0,0,0,.35)}
+  #loadBar i{display:block;height:100%;width:100%;transform-origin:left center;
+    transform:scaleX(0);will-change:transform;
+    background:linear-gradient(90deg,#b87d28 0%,#f0c96a 55%,#fff1c2 100%);
+    transition:transform .32s cubic-bezier(.22,.61,.36,1)}
+  #loadBar::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(90deg,transparent,rgba(255,248,214,.42),transparent);
+    transform:translateX(-100%);animation:loadShimmer 1.6s ease-in-out infinite}
+  @keyframes loadShimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+  #loadBar.done{opacity:0;transition:opacity .55s ease-out}
+  #loadBar.done::after{animation:none}
+  #loadDetail{font-size:11px;letter-spacing:.08em;color:rgba(239,227,194,.78);
     text-shadow:0 1px 8px rgba(0,0,0,.7);min-height:14px;margin:-8px 0 10px}
   #enterBtn{width:100%;background:#a06a1e;border:1px solid #e3b959;color:#fff8e6;
     font-size:17px;letter-spacing:.3em;text-indent:.3em;text-transform:uppercase;
     padding:15px 26px;border-radius:4px;min-height:54px;
-    transition:background .2s,opacity .2s}
+    transition:background .2s,opacity .3s,box-shadow .3s}
+  #enterBtn:not(:disabled){box-shadow:0 0 22px rgba(227,185,89,.42);
+    animation:playPulse 2.1s ease-in-out infinite}
+  @keyframes playPulse{0%,100%{box-shadow:0 0 14px rgba(227,185,89,.32)}50%{box-shadow:0 0 28px rgba(227,185,89,.68)}}
   #enterBtn:hover:not(:disabled){background:#bd8126}
   #enterBtn:disabled{opacity:.38;cursor:default}
   .startHint{margin:14px 0 0;font-size:12.5px;color:rgba(243,233,210,.85);

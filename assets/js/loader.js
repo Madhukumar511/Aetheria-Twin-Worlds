@@ -16,7 +16,7 @@
   /* Asset version: defeats stale browser cache (an old cached
      module/model set is how a player can end up staring at the
      old procedural hero after an update). Bump on model changes. */
-  var V = '?v=20261231p';
+  var V = '?v=20270101a';
   window.AETHERIA_ASSET_V = V;
   /* Device class before first paint: laptop (fine pointer + hover)
      gets keyboard/mouse HUD only — no phone joystick/buttons.
@@ -141,7 +141,7 @@
     if (bar) {
       bar.setAttribute('aria-valuenow', String(pct));
       var fill = bar.firstElementChild;
-      if (fill) fill.style.width = pct + '%';
+      if (fill) fill.style.transform = 'scaleX(' + (pct / 100).toFixed(4) + ')';
       if (pct >= 100) bar.classList.add('done');
     }
     if (status) status.textContent = pct >= 100 ? 'Ready' :

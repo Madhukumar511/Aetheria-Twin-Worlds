@@ -138,20 +138,23 @@ var mistSprites=[],godRaySprites=[],volFogLayers=[];
       rMesh.userData={offA:rr(-0.9,0.9),dist:rr(26,92),yOff:rr(12,26),baseOp:rr(0.14,0.24),shimmer:rr(0.32,0.72),scaleW:rr(0.85,1.55),scaleH:rr(0.9,1.45)};
       scene.add(rMesh);godRaySprites.push(rMesh);
     }
-    /* Clean sky-gated golden sun bloom + subtle shafts (no giant teal/purple ground orb!) */
+    /* Conditional Dboss-style sun bloom, shafts & emerald-cyan/violet lens flare:
+       strictly fades IN only when looking toward an unobstructed sun in the upper sky,
+       and cuts out around Wade/ground so it NEVER appears randomly on the dirt or player! */
     var crepMat=new THREE.ShaderMaterial({
       uniforms:{
         uLightUV:{value:new THREE.Vector2(0.5,0.75)},
         uAspect:{value:innerWidth/Math.max(1,innerHeight)},
         uColor:{value:new THREE.Color(0xffdf9e)},
         uIntensity:{value:0},
+        uFlareFade:{value:0},
         uGolden:{value:0},
         uIsSun:{value:1},
         uTime:{value:0}
       },
       vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',
       fragmentShader:[
-        'uniform vec2 uLightUV;uniform float uAspect;uniform vec3 uColor;uniform float uIntensity;uniform float uGolden;uniform float uIsSun;uniform float uTime;',
+        'uniform vec2 uLightUV;uniform float uAspect;uniform vec3 uColor;uniform float uIntensity;uniform float uFlareFade;uniform float uGolden;uniform float uIsSun;uniform float uTime;',
         'varying vec2 vUv;',
         'void main(){',
         ' if(uIntensity<0.002)discard;',
@@ -159,34 +162,47 @@ var mistSprites=[],godRaySprites=[],volFogLayers=[];
         ' d.x*=uAspect;',
         ' float dist=length(d);',
         ' float ang=atan(d.y,d.x);',
-        /* Fade rays strictly out in the lower ground half so dirt/Wade never wash out */
-        ' float skyMask=smoothstep(0.08,0.48,vUv.y);',
+        /* Fade rays strictly above the lower ground half */
+        ' float skyMask=smoothstep(0.14,0.52,vUv.y);',
+        /* Player-body cutout around Wade (lower screen center) so lens orbs never paint over him */
+        ' float wadeD=length((vUv-vec2(0.5,0.32))*vec2(uAspect,1.0));',
+        ' float wadeCut=smoothstep(0.12,0.28,wadeD);',
         ' float r1=pow(0.5+0.5*sin(ang*12.0+uTime*0.14),2.8);',
         ' float r2=pow(0.5+0.5*cos(ang*21.0-uTime*0.10),3.6);',
         ' float r3=pow(0.5+0.5*sin(ang*6.0+uTime*0.06),2.0);',
         ' float rays=(r1*0.54+r2*0.34+r3*0.38)*skyMask;',
-        ' float falloff=exp(-dist*2.05)*(1.0-smoothstep(0.45,1.25,dist));',
-        ' float bloom=(exp(-dist*4.8)*0.30+exp(-dist*14.0)*0.44+exp(-dist*34.0)*0.58)*smoothstep(0.14,0.52,vUv.y);',
-        ' vec3 rayTint=mix(mix(uColor,vec3(1.0,0.94,0.82),0.35),vec3(1.0,0.66,0.32),uGolden*uIsSun*0.55);',
-        ' vec3 coreTint=mix(vec3(1.0,0.96,0.88),vec3(1.0,0.82,0.52),uGolden*uIsSun*0.48);',
-        ' vec3 outCol=(rayTint*rays*falloff*0.72+coreTint*bloom)*uIntensity;',
-        /* Delicate tiny golden bokeh specks near the sun ONLY — never across Wade */
-        ' if(uIsSun>0.5&&uLightUV.y>0.42){',
+        ' float falloff=exp(-dist*1.95)*(1.0-smoothstep(0.45,1.30,dist));',
+        ' float bloom=(exp(-dist*4.4)*0.34+exp(-dist*13.0)*0.48+exp(-dist*32.0)*0.62)*smoothstep(0.16,0.52,vUv.y);',
+        ' vec3 rayTint=mix(mix(uColor,vec3(1.0,0.95,0.86),0.38),vec3(1.0,0.68,0.34),uGolden*uIsSun*0.52);',
+        ' vec3 coreTint=mix(vec3(1.0,0.97,0.90),vec3(1.0,0.84,0.56),uGolden*uIsSun*0.46);',
+        ' vec3 outCol=(rayTint*rays*falloff*0.76+coreTint*bloom)*uIntensity;',
+        /* Signature Dboss emerald-cyan/violet halo orb + chromatic ghost rings ONLY when uFlareFade > 0 */
+        ' if(uIsSun>0.5&&uFlareFade>0.005){',
         '   vec2 toCenter=vec2(0.5)-uLightUV;',
-        '   float flareStr=clamp(uIntensity*0.42,0.0,0.28)*smoothstep(0.42,0.72,uLightUV.y);',
+        '   float flareStr=clamp(uFlareFade*uIntensity*1.35,0.0,0.62)*wadeCut;',
+        '   vec2 orbP=uLightUV+toCenter*1.12;',
+        '   float orbD=length((vUv-orbP)*vec2(uAspect,1.0));',
+        '   float orbBody=smoothstep(0.20,0.05,orbD)*0.18;',
+        '   float tOrb1=(orbD-0.125)/0.045;',
+        '   float tOrb2=(orbD-0.185)/0.055;',
+        '   float orbTealRing=exp(-tOrb1*tOrb1)*0.36;',
+        '   float orbVioletRing=exp(-tOrb2*tOrb2)*0.24;',
+        '   float orbMask=smoothstep(0.08,0.40,orbP.y)*smoothstep(0.05,0.35,vUv.y);',
+        '   outCol+=vec3(0.20,0.78,0.62)*(orbBody+orbTealRing)*flareStr*orbMask;',
+        '   outCol+=vec3(0.62,0.34,0.88)*orbVioletRing*flareStr*orbMask;',
         '   for(int i=1;i<=3;i++){',
         '     float fi=float(i);',
-        '     vec2 gp=uLightUV+toCenter*(fi*0.24);',
+        '     vec2 gp=uLightUV+toCenter*(fi*0.34);',
         '     float gd=length((vUv-gp)*vec2(uAspect,1.0));',
-        '     float tr=(gd-(0.022+fi*0.014))/0.012;',
+        '     float tr=(gd-(0.026+fi*0.018))/0.015;',
         '     float ring=exp(-tr*tr)*0.22;',
-        '     vec3 gc=i==1?vec3(1.0,0.82,0.45):(i==2?vec3(0.45,0.85,0.95):vec3(1.0,0.65,0.38));',
+        '     vec3 gc=i==1?vec3(1.0,0.82,0.45):(i==2?vec3(0.38,0.86,0.95):vec3(0.85,0.48,1.0));',
         '     outCol+=gc*ring*flareStr*skyMask;',
         '   }',
         ' }',
         ' float lum=max(outCol.r,max(outCol.g,outCol.b));',
         ' if(lum<0.002)discard;',
-        ' gl_FragColor=vec4(min(outCol,vec3(0.68)),1.0);',
+        ' gl_FragColor=vec4(min(outCol,vec3(0.76)),1.0);',
         '}'
       ].join('\n'),
       transparent:true,depthTest:false,depthWrite:false,blending:THREE.AdditiveBlending
@@ -199,6 +215,7 @@ var mistSprites=[],godRaySprites=[],volFogLayers=[];
 })();
 var _rayRight=new THREE.Vector3(),_rayCamUp=new THREE.Vector3(0,1,0),_rayMoonCol=new THREE.Color(0x9bc4ff);
 var _rayUp=new THREE.Vector3(0,1,0),_rayQ=new THREE.Quaternion(),_rayDir=new THREE.Vector3(),_rayProj=new THREE.Vector3();
+var _dbossFlareFade=0;
 function updateVolumetricMist(dt,t){
   var dawnDusk=sstep(0.55,0.06,Math.abs(sunDir.y-0.04))*(sunDir.y>-0.3?1:0.35);
   var wAct=(typeof weatherState!=='undefined')?weatherState.active:'clear';
@@ -270,19 +287,27 @@ function updateVolumetricMist(dt,t){
       }
     }
   }
-  /* Update sky-gated single-quad crepuscular ray burst */
+  /* Update sky-gated single-quad crepuscular ray burst + conditional Dboss lens flare */
   var cq=window.__crepuscularMesh;
   if(cq){
     var cmu=cq.material.uniforms;
     if(!rayAllowed||!started){
+      _dbossFlareFade=lerp(_dbossFlareFade,0,Math.min(1,dt*6));
+      cmu.uFlareFade.value=_dbossFlareFade;
       cq.visible=false;
     }else{
       _rayProj.copy(camera.position).addScaledVector(lDir,1200).project(camera);
       camera.getWorldDirection(tmpC2v);
       var facingL=tmpC2v.dot(lDir);
       var luvX=_rayProj.x*0.5+0.5,luvY=_rayProj.y*0.5+0.5;
-      /* ONLY show when sun/moon is genuinely in front of camera and above the horizon */
-      if(facingL<=0.32||_rayProj.z>1.0||luvY<0.22||luvX<-0.25||luvX>1.25){
+      var inSkyView=(facingL>0.32&&_rayProj.z<1.0&&luvY>=0.24&&luvX>=-0.20&&luvX<=1.20);
+      var occRaw=(typeof sunOcclusion==='function'&&isSunRay)?sunOcclusion():0;
+      /* Strict Dboss lens flare trigger: clear/cloudy daytime sun directly inside the upper viewport */
+      var dbossCond=isSunRay&&sunDir.y>0.08&&(wAct==='clear'||wAct==='cloudy')&&
+        facingL>0.50&&_rayProj.z<1.0&&luvX>0.06&&luvX<0.94&&luvY>0.44&&luvY<0.96&&occRaw<0.55;
+      var targetFlare=dbossCond?sstep(0.50,0.82,facingL)*sstep(0.44,0.68,luvY)*(1-occRaw*1.15):0;
+      _dbossFlareFade=lerp(_dbossFlareFade,clamp(targetFlare,0,1),Math.min(1,dt*3.8));
+      if(!inSkyView&&_dbossFlareFade<0.01){
         cq.visible=false;
       }else{
         cq.visible=true;
@@ -292,10 +317,11 @@ function updateVolumetricMist(dt,t){
         cmu.uGolden.value=goldenFactor;
         cmu.uIsSun.value=isSunRay?1.0:0.0;
         cmu.uTime.value=t;
-        var occ=(typeof sunOcclusion==='function'&&isSunRay)?(1-sunOcclusion()*0.42):1;
-        var visFade=sstep(0.32,0.78,facingL)*sstep(0.22,0.52,luvY);
-        var cAmt=visFade*(isSunRay?(0.36+dawnDusk*0.24):0.22)*occ;
-        cmu.uIntensity.value=Math.min(0.54,cAmt*(wAct==='fog'?1.2:1.0));
+        cmu.uFlareFade.value=_dbossFlareFade;
+        var occ=1-occRaw*0.48;
+        var visFade=sstep(0.32,0.78,facingL)*sstep(0.24,0.52,luvY);
+        var cAmt=visFade*(isSunRay?(0.38+dawnDusk*0.26):0.22)*occ;
+        cmu.uIntensity.value=Math.min(0.60,cAmt*(wAct==='fog'?1.2:1.0));
       }
     }
   }

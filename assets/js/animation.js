@@ -1025,7 +1025,8 @@ function frame(ts){
     renderer.shadowMap.needsUpdate=started?(frameCount%shEvery===0):(frameCount%20===0);
   }
   else if(frameCount%14===0)renderer.shadowMap.needsUpdate=true;
-  if(!started||frameCount%(IS_DESKTOP?10:15)===0)updateStreaming(); /* title: cull every frame until Play */
+  var _stEvery=!started?1:(driving?5:(IS_DESKTOP?10:12));
+  if(frameCount%_stEvery===0)updateStreaming(); /* pre-stream faster when driving */
   /* terrain chunk LOD (world.js): throttled inside, hysteresis so
      chunks never flicker between detail levels */
   if(typeof updateWorldLOD==='function')
@@ -1944,25 +1945,41 @@ function updateStreaming(){
   camera.getWorldDirection(_stFwd);
   var _sfx=_stFwd.x,_sfz=_stFwd.z,_sfl=Math.hypot(_sfx,_sfz)||1;
   _sfx/=_sfl;_sfz/=_sfl;
-  /* Budget shadow-caster toggles per tick so entering a dense town or
-     forest never causes a single-frame freeze spike */
-  var castBudget=started?4:16;
+  /* Genshin/Where Winds Meet style forward velocity prediction:
+     when blasting down roads in the car, pre-stream objects ahead along
+     velocity and cull behind-the-car geometry tightly to hold <= 200 DC. */
+  var _isDriving=typeof driving!=='undefined'&&driving;
+  var _spd=(typeof P!=='undefined'&&P.speedNow)||0;
+  var _fast=_isDriving&&_spd>10;
+  var _lead=_fast?Math.min(28,_spd*0.72):0;
+  var _px=_isDriving&&P.vel?P.vel.x:0,_pz=_isDriving&&P.vel?P.vel.z:0;
+  var _pl=Math.hypot(_px,_pz)||1;
+  var lx=cx+(_lead>0?(_px/_pl)*_lead:0);
+  var lz=cz+(_lead>0?(_pz/_pl)*_lead:0);
+  var _spdScale=_fast?clamp(1.0-(_spd-10)*0.0085,0.74,1.0):1.0;
+  var _effScale=__drawScale*_spdScale;
+  /* Cap shadow-caster toggles per tick so driving into town never hitches */
+  var castBudget=!started?16:(_fast?2:3);
   for(var i=0;i<__streamables.length;i++){
     var child=__streamables[i];
     var c=child.userData.streamCenter;
     if(child.userData.streamLive){c.x=child.position.x;c.z=child.position.z;}
-    var dxS=c.x-cx,dzS=c.z-cz,d=Math.hypot(dxS,dzS);
-    var dotS=d>1?(dxS*_sfx+dzS*_sfz)/d:1;
-    var limit=(child.userData.streamDist||300)*__drawScale;
+    var dxS=c.x-lx,dzS=c.z-lz,d=Math.hypot(dxS,dzS);
+    var dCam=Math.hypot(c.x-cx,c.z-cz);
+    var dotS=dCam>1?((c.x-cx)*_sfx+(c.z-cz)*_sfz)/dCam:1;
+    var limit=(child.userData.streamDist||300)*_effScale;
     if(SOFTWARE_GL)limit=Math.min(limit,150);
     if(!started)limit=Math.min(limit,IS_DESKTOP?72:64);
     var edge=limit+Math.min(child.userData.streamRadius,30);
-    var inCone=IS_DESKTOP||d-child.userData.streamRadius<52||dotS>-0.22;
+    var coneMin=_fast?-0.10:-0.22;
+    var keepNear=_fast?32:48;
+    var inCone=IS_DESKTOP||dCam-child.userData.streamRadius<keepNear||dotS>coneMin;
     child.visible=inCone&&(child.visible?d<edge+14:d<edge);
-    /* shadow pass budget: casters only within 55*__drawScale m of camera */
+    /* shadow pass budget: tighter caster radius when driving fast */
     var casters=child.userData.casters;
     if(casters&&casters.length){
-      var cast=child.visible&&d-child.userData.streamRadius<55*__drawScale;
+      var shLim=(_fast?38:52)*_effScale;
+      var cast=child.visible&&dCam-child.userData.streamRadius<shLim;
       if(child.userData.casting!==cast&&castBudget>0){
         castBudget--;
         child.userData.casting=cast;
@@ -1981,7 +1998,7 @@ function updateStreaming(){
   for(var si=0;si<__farSprites.length;si++){
     var sp=__farSprites[si];
     var sd=Math.hypot(cx-sp.x,cz-sp.z);
-    var sLim=(started?60:34)*__drawScale;
+    var sLim=(started?(_fast?44:58):34)*_effScale;
     var svis=sp.o.visible?sd<sLim+10:sd<sLim;
     if(sp.o.visible!==svis)sp.o.visible=svis;
   }
@@ -1992,18 +2009,18 @@ function updateStreaming(){
       var m=__instChunks[j],ch=m.userData.chunk;
       if(!ch)continue;
       if(ch.maxDist){
-        var dcx=ch.x-cx,dcz=ch.z-cz,dcRaw=Math.hypot(dcx,dcz);
-        var dc=dcRaw-ch.r*0.35;
-        var dotC=dcRaw>1?(dcx*_sfx+dcz*_sfz)/dcRaw:1;
-        var lim=started?ch.maxDist*__drawScale:Math.min(ch.maxDist,84);
-        var inConeC=IS_DESKTOP||dcRaw-ch.r<48||dotC>-0.25;
+        var dcx=ch.x-lx,dcz=ch.z-lz,dcRaw=Math.hypot(ch.x-cx,ch.z-cz);
+        var dc=Math.hypot(dcx,dcz)-ch.r*0.35;
+        var dotC=dcRaw>1?((ch.x-cx)*_sfx+(ch.z-cz)*_sfz)/dcRaw:1;
+        var lim=started?ch.maxDist*_effScale:Math.min(ch.maxDist,84);
+        var inConeC=IS_DESKTOP||dcRaw-ch.r<(_fast?30:44)||dotC>(_fast?-0.12:-0.25);
         var vis=inConeC&&(m.visible?dc<lim+12:dc<lim);
         if(m.visible!==vis)m.visible=vis;
         if(!vis)continue;
       }
       if(ch.shadow&&castBudget>0){
         var dp=Math.hypot(px-ch.x,pz-ch.z)-ch.r;
-        var cast=dp<ch.castDist*__drawScale;
+        var cast=dp<ch.castDist*_effScale;
         if(m.castShadow!==cast){castBudget--;m.castShadow=cast;}
       }
     }

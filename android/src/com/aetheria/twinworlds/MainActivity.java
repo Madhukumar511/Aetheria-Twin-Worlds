@@ -107,6 +107,7 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        setHighRenderPriority(s);
         s.setUserAgentString(s.getUserAgentString() + " AetheriaAPK/1.0");
 
         webView.addJavascriptInterface(new AndroidBridge(), "AetheriaAndroid");
@@ -142,7 +143,10 @@ public class MainActivity extends Activity {
                     String mime = mimeFor(path);
                     Map<String, String> headers = new HashMap<>();
                     headers.put("Access-Control-Allow-Origin", "*");
-                    headers.put("Cache-Control", "no-cache");
+                    boolean isStatic = path.endsWith(".glb") || path.endsWith(".jpg")
+                        || path.endsWith(".png") || path.endsWith(".webp");
+                    headers.put("Cache-Control", isStatic
+                        ? "public, max-age=31536000, immutable" : "no-cache");
                     try {
                         AssetFileDescriptor afd = am.openFd(path);
                         long len = afd.getLength();
@@ -183,6 +187,13 @@ public class MainActivity extends Activity {
         setContentView(webView);
         applyImmersive();
         webView.loadUrl(START_URL);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void setHighRenderPriority(WebSettings s) {
+        try {
+            s.setRenderPriority(WebSettings.RenderPriority.HIGH);
+        } catch (Throwable ignored) {}
     }
 
     private static WebResourceResponse notFound() {

@@ -1442,7 +1442,7 @@
         groundMistMat.color.copy(scene.fog.color).lerp(_mistWarm, duskK * 0.45);
       }
       groundMistMesh.visible = mistOp > 0.015;
-      if (groundMistMesh.visible && nowMs - lastMistUpdate >= 55) {
+      if (groundMistMesh.visible && nowMs - lastMistUpdate >= (IS_DESKTOP ? 55 : 140)) {
         lastMistUpdate = nowMs;
         for (var mi = 0; mi < mistSpots.length; mi++) {
           var ms = mistSpots[mi];
