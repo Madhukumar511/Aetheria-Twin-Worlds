@@ -386,7 +386,7 @@ try{
      HalfFloat HDR/bloom passes per frame on Adreno/Mali GPUs. */
   if(IS_DESKTOP&&!SOFTWARE_GL&&THREE.EffectComposer&&THREE.RenderPass&&THREE.UnrealBloomPass&&THREE.OutputPass){
     composer=new THREE.EffectComposer(renderer,new THREE.WebGLRenderTarget(innerWidth,innerHeight,
-      {samples:2,type:THREE.HalfFloatType}));
+      {samples:0,type:THREE.HalfFloatType} /* MSAA depth resolve caused sampler mismatch black screen on some ANGLE/RTX drivers */));
     composer.addPass(new THREE.RenderPass(scene,camera));
     /* bloom is a soft glow: half resolution on every tier */
     bloomPass=new THREE.UnrealBloomPass(
