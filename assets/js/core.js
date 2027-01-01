@@ -134,7 +134,7 @@ try{
     'WebGL could not start — enable hardware acceleration, then try again.';
   throw e;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,IS_DESKTOP?1.75:1.35));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,IS_DESKTOP?1.75:1.0));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.autoUpdate=false;
@@ -142,6 +142,19 @@ renderer.shadowMap.needsUpdate=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=0.98;
+if(IS_PHONE){
+  THREE.ShaderChunk.tonemapping_pars_fragment=
+    THREE.ShaderChunk.tonemapping_pars_fragment.replace(
+    'vec3 CustomToneMapping( vec3 color ) { return color; }',
+    'vec3 CustomToneMapping( vec3 color ) {\n'+
+    '  vec3 c=ACESFilmicToneMapping(color);\n'+
+    '  float l=dot(c,vec3(.2126,.7152,.0722));\n'+
+    '  c*=mix(vec3(.95,1.0,1.06),vec3(1.05,1.0,.93),smoothstep(.05,.7,l));\n'+
+    '  c=mix(vec3(l),c,1.05);\n'+
+    '  return clamp(mix(c,c*c*(3.-2.*c),.18),0.,1.);\n'+
+    '}');
+  renderer.toneMapping=THREE.CustomToneMapping;
+}
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 container.appendChild(renderer.domElement);
 /* If the GPU context is lost (phone memory pressure), say so in the
