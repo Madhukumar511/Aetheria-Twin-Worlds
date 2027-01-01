@@ -47,6 +47,7 @@ function spawnRipple(x,z,maxR,strength,foam,yOverride){
   patch.renderOrder=2;
   patch.receiveShadow=false;
   patch.frustumCulled=false;
+  patch.visible=false;
   scene.add(patch);
   waterFX.nearPatch=patch;
 })();
@@ -64,18 +65,9 @@ function spawnSplash(x,y,z,count,spread,up){
   }
 }
 function updateWaterFX(dt){
-  /* Grid-snap 64x64 near water patch around player (1.25m step, zero swimming) */
-  if(waterFX.nearPatch&&typeof P!=='undefined'){
-    var step=80/64;
-    var gx=Math.round(P.pos.x/step)*step,gz=Math.round(P.pos.z/step)*step;
-    var wl=typeof window.WATER_LEVEL==='number'?window.WATER_LEVEL:-0.22;
-    var inArena=(typeof ARENA!=='undefined'&&ARENA)&&Math.hypot(P.pos.x-ARENA.x,P.pos.z-ARENA.z)<(ARENA.r+10);
-    var nearLake=!inArena&&((typeof lakeDist==='function'&&lakeDist(P.pos.x,P.pos.z)<110)||
-      (typeof riverX==='function'&&Math.abs(P.pos.x-riverX(P.pos.z))<52)||
-      P.pos.y<wl+16);
-    waterFX.nearPatch.visible=nearLake;
-    waterFX.nearPatch.position.set(gx,wl+0.008,gz);
-  }
+  /* Keep subdivided near patch disabled for now so it does not double-draw
+     on top of world.js chunk water planes (flicker / extra fill cost). */
+  if(waterFX.nearPatch)waterFX.nearPatch.visible=false;
   waterFX.ripples.forEach(function(r){
     if(r.t>=1){r.m.visible=false;return;}
     r.t+=dt*0.55;
@@ -197,9 +189,9 @@ var waterRefl=(function(){
 })();
 function updateWaterReflection(){
   if(!waterRefl||typeof waterUniforms==='undefined')return;
-  /* Phone low preset skips planar RT; auto/med/high use 384px every 4th frame! */
+  /* Keep planar reflection off on phone low/med/auto until measured on a real phone */
   var qp=window.__qualityPreset||'auto';
-  if(IS_PHONE&&qp==='low'){
+  if(IS_PHONE&&(qp==='low'||qp==='med'||qp==='auto')){
     waterUniforms.uReflectOn.value=0;
     return;
   }
@@ -269,6 +261,8 @@ function updateWaterReflection(){
   var prevGrassA=window.__grassA?window.__grassA.visible:false;
   var prevCarpet=window.__grassCarpet?window.__grassCarpet.visible:false;
   var prevCrep=window.__crepuscularMesh?window.__crepuscularMesh.visible:false;
+  var pv=waterFX.nearPatch&&waterFX.nearPatch.visible;
+  if(pv)waterFX.nearPatch.visible=false;
   water.visible=false;
   if(window.__grassA)window.__grassA.visible=false;
   if(window.__grassCarpet)window.__grassCarpet.visible=false;
@@ -279,6 +273,7 @@ function updateWaterReflection(){
   renderer.setRenderTarget(prevRT);
   renderer.shadowMap.needsUpdate=prevShadow;
   water.visible=true;
+  if(pv)waterFX.nearPatch.visible=true;
   if(window.__grassA)window.__grassA.visible=prevGrassA;
   if(window.__grassCarpet)window.__grassCarpet.visible=prevCarpet;
   if(window.__crepuscularMesh)window.__crepuscularMesh.visible=prevCrep;

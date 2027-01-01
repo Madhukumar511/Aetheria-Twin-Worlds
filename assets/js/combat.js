@@ -90,7 +90,7 @@ window.__combatStats={hits:0,damage:0,lastHitAt:0,lastDamage:0,bossDeaths:0,play
   var arenaLight=new THREE.PointLight(0x39ff7a,0,72,1.6);
   arenaLight.userData.baseIntensity=IS_DESKTOP?60:46;
   arenaLight.position.set(ARENA.x,gy+7,ARENA.z);
-  arenaLight.visible=false;
+  arenaLight.visible=true;
   window.__arenaLight=arenaLight;
   scene.add(arenaLight);
   /* one arena light only: every point light taxes every
@@ -1382,14 +1382,14 @@ function updateCombat(dt,t){
   var __lf=1-sstep(45,90,__bdLight);
   if(window.__arenaLight){
     var __alOn=__bdLight<90;
-    window.__arenaLight.visible=__alOn;
+    window.__arenaLight.visible=true;
     window.__arenaLight.intensity=__alOn?(window.__arenaLight.userData.baseIntensity||46)*__lf:0;
   }
   if(window.__bossGlowLight){
     var __bgDist=(typeof boss!=='undefined'&&typeof P!=='undefined')?Math.hypot(boss.x-P.pos.x,boss.z-P.pos.z):999;
     var __bgOn=__bgDist<90&&!boss.defeated;
     var __bgf=1-sstep(45,90,__bgDist);
-    window.__bossGlowLight.visible=__bgOn;
+    window.__bossGlowLight.visible=true;
     window.__bossGlowLight.intensity=__bgOn?(window.__bossGlowLight.userData.baseIntensity||28)*__bgf:0;
   }
   ensureSwordAttached();
@@ -1821,7 +1821,10 @@ function updateCombat(dt,t){
       if(o.isMesh){
         o.castShadow=!SOFTWARE_GL;o.receiveShadow=true;
         o.frustumCulled=true;
-        if(o.geometry){
+        if(o.isSkinnedMesh&&typeof o.computeBoundingSphere==='function'){
+          o.computeBoundingSphere();
+          if(o.boundingSphere)o.boundingSphere.radius*=1.45;
+        }else if(o.geometry){
           o.geometry.computeBoundingSphere();
           if(o.geometry.boundingSphere)o.geometry.boundingSphere.radius*=1.45;
         }
@@ -1872,7 +1875,7 @@ function updateCombat(dt,t){
     bossHead=new THREE.Group();
     var glow49=new THREE.PointLight(0x39ff7a,0,38,1.65);
     glow49.userData.baseIntensity=IS_DESKTOP?34:28;
-    glow49.visible=false;glow49.position.set(0,5.2,0);bossGroup.add(glow49);
+    glow49.visible=true;glow49.position.set(0,5.2,0);bossGroup.add(glow49);
     window.__bossGlowLight=glow49;
     var ao49=new THREE.Mesh(new THREE.CircleGeometry(3.8,28),
       new THREE.MeshBasicMaterial({color:0x050403,transparent:true,opacity:0.5,depthWrite:false}));
@@ -1880,7 +1883,7 @@ function updateCombat(dt,t){
     deformRigs.boss=null;
     bossGroup.name='emberfall-boss';
     bossGroup.visible=true;
-    try{if(typeof renderer!=='undefined'&&renderer.compile)renderer.compile(bossGroup,camera);}catch(ce){}
+    try{if(typeof renderer!=='undefined'&&renderer.compile)renderer.compile(bossGroup,camera,scene);}catch(ce){}
     window.__bossModelLoaded=true;
     window.__realBoss=true;
     if(window.console)console.info('Emberfall Giant loaded with 49 bones &',(bAnims?bAnims.length:0),'CC0 clips');
@@ -1922,7 +1925,7 @@ function updateCombat(dt,t){
   bossHead=new THREE.Group();
   var glow=new THREE.PointLight(0x39ff7a,0,38,1.65);
   glow.userData.baseIntensity=IS_DESKTOP?34:28;
-  glow.visible=false;
+  glow.visible=true;
   scene.add(glow);wrapped.glowLight=glow;
   window.__bossGlowLight=glow;
   var aoDisc=new THREE.Mesh(new THREE.CircleGeometry(3.8,28),
@@ -1932,7 +1935,7 @@ function updateCombat(dt,t){
   deformRigs.boss=wrapped;
   bossGroup.name='emberfall-boss';
   bossGroup.visible=true;
-  try{if(typeof renderer!=='undefined'&&renderer.compile)renderer.compile(bossGroup,camera);}catch(ce){}
+  try{if(typeof renderer!=='undefined'&&renderer.compile)renderer.compile(bossGroup,camera,scene);}catch(ce){}
   window.__bossModelLoaded=true;
   window.__realBoss=true;
 })();

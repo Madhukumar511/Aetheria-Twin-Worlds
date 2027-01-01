@@ -223,7 +223,10 @@
           if(o.isMesh){
             o.castShadow=!SOFTWARE_GL;o.receiveShadow=true;
             o.frustumCulled=true;
-            if(o.geometry){
+            if(o.isSkinnedMesh&&typeof o.computeBoundingSphere==='function'){
+              o.computeBoundingSphere();
+              if(o.boundingSphere)o.boundingSphere.radius*=1.45;
+            }else if(o.geometry){
               o.geometry.computeBoundingSphere();
               if(o.geometry.boundingSphere)o.geometry.boundingSphere.radius*=1.45;
             }
@@ -240,7 +243,7 @@
         var gy=heightAt(def.x,def.z);
         g.position.set(def.x,gy,def.z);
         scene.add(g);
-        try{if(typeof renderer!=='undefined'&&renderer.compile)renderer.compile(g,camera);}catch(ce){}
+        try{if(typeof renderer!=='undefined'&&renderer.compile)renderer.compile(g,camera,scene);}catch(ce){}
         var ring=makeTelegraphRing(def.color,def.reach);
         ring.position.set(def.x,gy+0.12,def.z);
         var ao=new THREE.Mesh(new THREE.CircleGeometry(2.1,20),
