@@ -15,12 +15,7 @@
 <div id="err"></div>
 
 <div class="hud" id="topbar">
-  <div class="plate" id="objective">
-    <div class="k">Objective</div>
-    <div class="t" id="objText">Follow the gold marker. Recover the lost nuggets of Aetheria.</div>
-    <div class="s" id="objSub">Gold 0 / 8 · Landmarks 0</div>
-    <div class="s" id="bossLoc" style="color:#58ff95">Final Boss: locating…</div>
-  </div>
+  <div id="fpsBadge" aria-label="Live FPS" title="Tap for detailed performance stats"></div>
   <div id="rightbox">
     <div class="plate" id="clock">17:33<small id="phase">Golden hour</small></div>
     <canvas id="minimap" width="236" height="236"></canvas>
@@ -75,6 +70,13 @@
 
 <button class="hud btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="toolbar">☰</button>
 <div class="hud" id="toolbar">
+  <div id="objective">
+    <div class="k">Objective</div>
+    <div class="t" id="objText">Recover the lost nuggets of Aetheria.</div>
+    <div class="s" id="objSub">Gold 0 / 8 · Landmarks 0</div>
+    <div class="s" id="bossLoc" style="color:#58ff95">Final Boss: locating…</div>
+  </div>
+  <button class="btn" id="liveFpsBtn" type="button">Live FPS: OFF</button>
   <button class="btn" id="walkBtn" type="button">▶ Walk</button>
   <button class="btn" id="mapBtn" type="button">🗺 World Map</button>
   <button class="btn" id="bossBtn" type="button">☠ Locate Final Boss</button>

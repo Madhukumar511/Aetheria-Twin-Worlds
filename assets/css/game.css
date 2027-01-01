@@ -53,12 +53,16 @@
     background:radial-gradient(circle,rgba(255,255,255,.05),rgba(10,8,5,.45));pointer-events:auto;touch-action:none}
   #joyKnob{position:absolute;left:50%;top:50%;width:50px;height:50px;border-radius:50%;transform:translate(-50%,-50%);
     background:radial-gradient(circle at 35% 30%,#6b543a,#2c2115);border:1px solid rgba(217,164,65,.7)}
-  #toolbar{left:12px;top:164px;width:232px;display:none;flex-direction:column;gap:7px;z-index:8;max-height:calc(100dvh - 196px);overflow-y:auto;scrollbar-width:thin}
+  #toolbar{left:10px;top:58px;width:242px;display:none;flex-direction:column;gap:7px;z-index:45;max-height:calc(100dvh - 74px);overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;background:rgba(14,11,8,.88);border:1px solid rgba(217,164,65,.45);border-radius:8px;padding:8px;pointer-events:auto;box-shadow:0 10px 30px rgba(0,0,0,.6)}
   #toolbar.open{display:flex}
   #toolbar .btn{min-height:36px;font-size:12px;text-align:left}
-  #toolbar select{background:rgba(22,16,10,.8);color:#f3e9d2;border:1px solid rgba(217,164,65,.55);border-radius:4px;min-height:36px;padding:4px;width:100%}
-  #perfLine{font-size:11px;color:#cdbd97;background:rgba(22,16,10,.72);border:1px solid rgba(217,164,65,.35);border-radius:4px;padding:6px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
-  #menuBtn{display:block;position:fixed;z-index:8;left:12px;top:118px;min-width:44px;min-height:40px;padding:7px 10px}
+  #toolbar select{background:rgba(22,16,10,.88);color:#f3e9d2;border:1px solid rgba(217,164,65,.55);border-radius:4px;min-height:36px;padding:4px;width:100%}
+  #objective{padding:6px 8px;border-radius:5px;background:rgba(22,16,10,.68);border:1px solid rgba(217,164,65,.28)}
+  #perfLine{font-size:10.5px;color:#cdbd97;background:rgba(22,16,10,.72);border:1px solid rgba(217,164,65,.35);border-radius:4px;padding:6px 8px;font-variant-numeric:tabular-nums;white-space:normal}
+  #menuBtn{display:flex;align-items:center;justify-content:center;position:fixed;z-index:50;left:10px;top:10px;width:42px;height:42px;min-width:42px;min-height:42px;padding:0;font-size:19px;pointer-events:auto!important;touch-action:manipulation;border-radius:8px}
+  #fpsBadge{display:none;position:fixed;z-index:48;left:60px;top:10px;min-height:34px;align-items:center;padding:0 10px;border-radius:8px;background:rgba(12,14,18,.78);border:1px solid rgba(110,231,183,.5);color:#b7f7d8;font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;pointer-events:auto;cursor:pointer;white-space:nowrap}
+  #fpsBadge.on{display:flex}
+  #topbar{justify-content:flex-end}
   #timeWrap{left:50%;bottom:calc(64px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%);
     display:flex;align-items:center;gap:8px;pointer-events:auto;font-size:11px;letter-spacing:.14em;color:#e8d9b8;text-shadow:0 1px 4px #000}
   #timeSlider{width:min(200px,34vw);accent-color:#d9a441;height:32px}
@@ -167,8 +171,8 @@
     #objective .k{font-size:9px}
     #objective .t{font-size:12.5px;line-height:1.22}
     #objective .s{font-size:11px}
-    #menuBtn{display:block;top:164px;left:8px}
-    #toolbar{display:none;top:210px;left:8px;width:168px;max-height:calc(100dvh - 360px);overflow:auto}
+    #menuBtn{display:flex;top:10px;left:10px}
+    #toolbar{display:none;top:58px;left:10px;width:215px;max-height:calc(100dvh - 76px);overflow:auto}
     #toolbar.open{display:flex}
     #toolbar .btn,#toolbar select{font-size:11.5px;padding:6px 8px;min-height:34px}
     #joy{left:10px;width:104px;height:104px;bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
@@ -307,8 +311,8 @@
   body.is-desktop #swordHp{bottom:calc(58px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   body.minimal-hud #keyHints,body.minimal-hud #menuBtn{display:none!important}
   @media (max-width:640px){
-    #toolbar{top:210px;width:168px}
-    #menuBtn{top:164px;left:8px}
+    #toolbar{top:58px;width:215px}
+    #menuBtn{top:10px;left:10px}
     #objective{max-width:calc(100vw - 104px)}
   }
 
@@ -412,8 +416,9 @@
     #modebar .btn{min-height:28px;padding:4px 9px;font-size:10px;letter-spacing:.08em}
     #compass{top:38px;height:20px;width:min(250px,34vw)}
     #compassStrip{top:1px;font-size:10.5px}
-    #menuBtn{top:88px;left:calc(12px + env(safe-area-inset-left,0px));min-height:34px;min-width:38px;padding:4px 8px;font-size:14px}
-    #toolbar{top:126px;left:calc(12px + env(safe-area-inset-left,0px));width:205px;max-height:calc(100dvh - 138px);gap:5px}
+    #menuBtn{top:10px;left:calc(10px + env(safe-area-inset-left,0px));width:40px;height:40px;min-height:40px;min-width:40px;padding:0;font-size:18px}
+    #fpsBadge{top:10px;left:calc(58px + env(safe-area-inset-left,0px))}
+    #toolbar{top:56px;left:calc(10px + env(safe-area-inset-left,0px));width:230px;max-height:calc(100dvh - 68px);gap:5px}
     #toolbar .btn,#toolbar select{min-height:30px;font-size:11px;padding:4px 7px}
     #joy{left:calc(20px + env(safe-area-inset-left,0px));bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:124px;height:124px}
     #joyKnob{width:50px;height:50px}

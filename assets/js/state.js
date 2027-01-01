@@ -342,11 +342,42 @@ if($('modeOpen'))$('modeOpen').addEventListener('click',function(){startModeTran
 if($('modeCar'))$('modeCar').addEventListener('click',function(){startModeTransition('car');});
 if($('modeSky'))$('modeSky').addEventListener('click',function(){startModeTransition('sky');});
 $('switchBtn').addEventListener('click',function(){openSwitchWheel();});
-$('menuBtn').addEventListener('click',function(){
-  var tb=$('toolbar'),open=tb.classList.toggle('open');
-  this.setAttribute('aria-expanded',open?'true':'false');
-  this.textContent=open?'×':'☰';
-});
+(function wireMenu(){
+  var mb=$('menuBtn'),tb=$('toolbar');
+  if(!mb||!tb)return;
+  function setOpen(open){
+    tb.classList.toggle('open',open);
+    mb.setAttribute('aria-expanded',open?'true':'false');
+    mb.textContent=open?'×':'☰';
+  }
+  mb.addEventListener('pointerdown',function(e){e.stopPropagation();});
+  tb.addEventListener('pointerdown',function(e){e.stopPropagation();});
+  mb.addEventListener('click',function(e){
+    e.preventDefault();e.stopPropagation();
+    setOpen(!tb.classList.contains('open'));
+  });
+  document.addEventListener('pointerdown',function(e){
+    if(tb.classList.contains('open')&&!tb.contains(e.target)&&e.target!==mb)setOpen(false);
+  });
+  document.addEventListener('keydown',function(e){
+    if(e.code==='Escape'&&tb.classList.contains('open'))setOpen(false);
+  });
+  var fb=$('liveFpsBtn'),badge=$('fpsBadge');
+  var fpsOn=false;
+  try{fpsOn=localStorage.getItem('aetheria_live_fps')==='1';}catch(err){}
+  function applyFps(on){
+    fpsOn=!!on;window.__liveFpsOn=fpsOn;
+    if(badge)badge.classList.toggle('on',fpsOn);
+    if(fb){fb.textContent='Live FPS: '+(fpsOn?'ON':'OFF');fb.classList.toggle('on',fpsOn);}
+    try{localStorage.setItem('aetheria_live_fps',fpsOn?'1':'0');}catch(err){}
+  }
+  applyFps(fpsOn);
+  if(fb)fb.addEventListener('click',function(){applyFps(!fpsOn);});
+  if(badge)badge.addEventListener('click',function(e){
+    e.stopPropagation();
+    if(typeof window.__togglePerfOverlay==='function')window.__togglePerfOverlay();
+  });
+})();
 $('charWest').addEventListener('click',function(){switchCharacter('west');});
 $('charCity').addEventListener('click',function(){switchCharacter('city');});
 $('switchWheel').addEventListener('click',function(e){

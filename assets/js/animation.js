@@ -1430,6 +1430,10 @@ function frame(ts){
         __perf.ms=+avgMs.toFixed(1);
         __perf.fps=Math.round(1000/avgMs);
       }
+      var fBadge=document.getElementById('fpsBadge');
+      if(fBadge&&window.__liveFpsOn){
+        fBadge.textContent=measured?(__perf.fps+' FPS · '+avgMs.toFixed(0)+'ms'):'FPS …';
+      }
       pl.textContent=(measured?__perf.fps+' fps · '+
         avgMs.toFixed(1)+' ms avg · p95 '+__perf.p95Ms+
         ' ms · worst '+__perf.worstMs+' ms · spikes '+
