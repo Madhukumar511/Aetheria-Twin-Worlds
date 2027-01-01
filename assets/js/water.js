@@ -3,38 +3,70 @@
    map JSON files (assets/maps/) and textures are fetched. Modules
    share one global scope; do not reorder. */
 /* ---------- water interaction: splashes, wakes, ripples ---------- */
-var waterFX={disturb:0,ripples:[],splashTimer:0,rippleCap:26,splashScale:1,reflEvery:2,foamScale:1};
+var waterFX={disturb:0,ripples:[],splashTimer:0,rippleCap:26,splashScale:1,reflEvery:2,foamScale:1,rippleInstanced:true,_lastSfxMs:0};
 (function initWaterFX(){
-  var ringGeo=new THREE.RingGeometry(0.82,1,36);ringGeo.rotateX(-Math.PI/2);
-  for(var i=0;i<26;i++){
-    var m=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0xdff4f8,
-      transparent:true,opacity:0,depthWrite:false}));
-    m.position.y=-0.16;m.visible=false;scene.add(m);
-    waterFX.ripples.push({m:m,t:9,max:3,str:1});
+  var ringGeo=new THREE.RingGeometry(0.80,1,32);ringGeo.rotateX(-Math.PI/2);
+  var MAX_R=26;
+  var opArr=new Float32Array(MAX_R);
+  var colArr=new Float32Array(MAX_R*3);
+  ringGeo.setAttribute('aOpacity',new THREE.InstancedBufferAttribute(opArr,1));
+  ringGeo.setAttribute('aColor',new THREE.InstancedBufferAttribute(colArr,3));
+  var ringMat=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    vertexShader:[
+      'attribute float aOpacity;',
+      'attribute vec3 aColor;',
+      'varying float vOp;varying vec3 vCol;',
+      'void main(){',
+      ' vOp=aOpacity;vCol=aColor;',
+      ' vec4 wp=instanceMatrix*vec4(position,1.0);',
+      ' gl_Position=projectionMatrix*viewMatrix*wp;',
+      '}'
+    ].join('\n'),
+    fragmentShader:[
+      'varying float vOp;varying vec3 vCol;',
+      'void main(){if(vOp<0.005)discard;gl_FragColor=vec4(vCol,vOp);}'
+    ].join('\n')
+  });
+  var inst=new THREE.InstancedMesh(ringGeo,ringMat,MAX_R);
+  inst.name='waterRippleRingsInst';
+  inst.count=0;
+  inst.frustumCulled=false;
+  inst.renderOrder=3;
+  scene.add(inst);
+  waterFX.rippleMesh=inst;
+  waterFX._ripOp=opArr;
+  waterFX._ripCol=colArr;
+  waterFX._ripM=new THREE.Matrix4();
+  waterFX._ripPos=new THREE.Vector3();
+  waterFX._ripScale=new THREE.Vector3();
+  waterFX._ripQuat=new THREE.Quaternion();
+  for(var i=0;i<MAX_R;i++){
+    waterFX.ripples.push({t:9,max:3,str:1,x:0,y:-0.16,z:0,foam:false});
   }
   /* droplet splash points */
-  var N=420;
+  var N=IS_PHONE?220:420;
   waterFX.sPos=new Float32Array(N*3);waterFX.sVel=new Float32Array(N*3);
-  waterFX.sLife=new Float32Array(N);waterFX.sCursor=0;waterFX.sN=N;
+  waterFX.sLife=new Float32Array(N);waterFX.sCursor=0;waterFX.sN=N;waterFX._sWasAny=false;
   for(var j=0;j<N;j++)waterFX.sPos[j*3+1]=-100;
   var geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.BufferAttribute(waterFX.sPos,3));
   waterFX.sPoints=new THREE.Points(geo,new THREE.PointsMaterial({map:texPuff,
     color:0xe8f7fb,size:0.17,transparent:true,opacity:0.85,depthWrite:false}));
-  waterFX.sPoints.frustumCulled=false;scene.add(waterFX.sPoints);
+  waterFX.sPoints.frustumCulled=false;waterFX.sPoints.visible=false;scene.add(waterFX.sPoints);
 })();
 function spawnRipple(x,z,maxR,strength,foam,yOverride){
   var active=0,best=null;
-  waterFX.ripples.forEach(function(r){
-    if(r.t<1)active++;
-    else if(!best)best=r;
-  });
+  var list=waterFX.ripples;
+  for(var i=0;i<list.length;i++){
+    if(list[i].t<1)active++;
+    else if(!best)best=list[i];
+  }
   if(!best||active>=waterFX.rippleCap)return;
   best.t=0;best.max=maxR;best.str=(strength||1)*(foam?waterFX.foamScale:1);
   best.foam=!!foam;
-  var ry=(typeof yOverride==='number')?yOverride:((typeof window.WATER_LEVEL==='number'?window.WATER_LEVEL:-0.22)+0.06);
-  best.m.material.color.set(foam?0xffffff:0xdff4f8);
-  best.m.position.set(x,ry,z);best.m.visible=true;
+  best.x=x;best.z=z;
+  best.y=(typeof yOverride==='number')?yOverride:((typeof window.WATER_LEVEL==='number'?window.WATER_LEVEL:-0.22)+0.06);
 }
 /* Near-player subdivided 64x64 (80m) grid-snapped Gerstner water patch */
 (function initNearWaterPatch(){
@@ -53,6 +85,7 @@ function spawnRipple(x,z,maxR,strength,foam,yOverride){
 })();
 function spawnSplash(x,y,z,count,spread,up){
   count=Math.max(0,Math.round(count*waterFX.splashScale));
+  if(count<=0)return;
   for(var i=0;i<count;i++){
     var k=waterFX.sCursor;waterFX.sCursor=(waterFX.sCursor+1)%waterFX.sN;
     waterFX.sPos[k*3]=x+rr(-spread,spread);
@@ -63,30 +96,56 @@ function spawnSplash(x,y,z,count,spread,up){
     waterFX.sVel[k*3+2]=rr(-1,1)*spread*2.4;
     waterFX.sLife[k]=rr(0.35,0.8);
   }
+  waterFX._sWasAny=true;
 }
 function updateWaterFX(dt){
   /* Keep subdivided near patch disabled for now so it does not double-draw
      on top of world.js chunk water planes (flicker / extra fill cost). */
   if(waterFX.nearPatch)waterFX.nearPatch.visible=false;
-  waterFX.ripples.forEach(function(r){
-    if(r.t>=1){r.m.visible=false;return;}
+  var inst=waterFX.rippleMesh,opArr=waterFX._ripOp,colArr=waterFX._ripCol;
+  var m4=waterFX._ripM,vp=waterFX._ripPos,vs=waterFX._ripScale,vq=waterFX._ripQuat;
+  var cnt=0,list=waterFX.ripples;
+  for(var ri=0;ri<list.length;ri++){
+    var r=list[ri];
+    if(r.t>=1)continue;
     r.t+=dt*0.55;
+    if(r.t>=1)continue;
     var s=0.4+r.t*r.max;
-    r.m.scale.set(s,1,s);
-    r.m.material.opacity=0.52*(1-r.t)*r.str;
-  });
-  var any=false;
-  for(var i=0;i<waterFX.sN;i++){
-    if(waterFX.sLife[i]<=0)continue;
-    any=true;
-    waterFX.sLife[i]-=dt;
-    waterFX.sVel[i*3+1]-=9.5*dt;
-    waterFX.sPos[i*3]+=waterFX.sVel[i*3]*dt;
-    waterFX.sPos[i*3+1]+=waterFX.sVel[i*3+1]*dt;
-    waterFX.sPos[i*3+2]+=waterFX.sVel[i*3+2]*dt;
-    if(waterFX.sLife[i]<=0)waterFX.sPos[i*3+1]=-100;
+    vp.set(r.x,r.y,r.z);vs.set(s,1,s);
+    m4.compose(vp,vq,vs);
+    inst.setMatrixAt(cnt,m4);
+    opArr[cnt]=Math.min(0.65,0.52*(1-r.t)*r.str);
+    if(r.foam){colArr[cnt*3]=1.0;colArr[cnt*3+1]=1.0;colArr[cnt*3+2]=1.0;}
+    else{colArr[cnt*3]=0.875;colArr[cnt*3+1]=0.957;colArr[cnt*3+2]=0.973;}
+    cnt++;
   }
-  if(any)waterFX.sPoints.geometry.attributes.position.needsUpdate=true;
+  inst.count=cnt;
+  inst.visible=cnt>0;
+  if(cnt>0){
+    inst.instanceMatrix.needsUpdate=true;
+    inst.geometry.attributes.aOpacity.needsUpdate=true;
+    inst.geometry.attributes.aColor.needsUpdate=true;
+  }
+  var any=false;
+  if(waterFX._sWasAny){
+    for(var i=0;i<waterFX.sN;i++){
+      if(waterFX.sLife[i]<=0)continue;
+      any=true;
+      waterFX.sLife[i]-=dt;
+      waterFX.sVel[i*3+1]-=9.5*dt;
+      waterFX.sPos[i*3]+=waterFX.sVel[i*3]*dt;
+      waterFX.sPos[i*3+1]+=waterFX.sVel[i*3+1]*dt;
+      waterFX.sPos[i*3+2]+=waterFX.sVel[i*3+2]*dt;
+      if(waterFX.sLife[i]<=0)waterFX.sPos[i*3+1]=-100;
+    }
+    if(any){
+      waterFX.sPoints.visible=true;
+      waterFX.sPoints.geometry.attributes.position.needsUpdate=true;
+    }else{
+      waterFX.sPoints.visible=false;
+      waterFX._sWasAny=false;
+    }
+  }
   /* Rain ripples on nearby puddles and open water when raining */
   var isRain=(typeof weatherState!=='undefined'&&weatherState.active&&/rain|storm/i.test(weatherState.active));
   if(isRain&&Math.random()<dt*7.5){
@@ -115,7 +174,11 @@ function updateWaterFX(dt){
     if(!inSmall&&window.__pushWaterRipple)window.__pushWaterRipple(P.pos.x,P.pos.z,driving?1.55:riding?1.25:1.1,true);
     spawnRipple(P.pos.x,P.pos.z,inSmall?1.4:2.4,0.85,false,surfY);
     spawnSplash(P.pos.x,surfY+0.04,P.pos.z,driving?(inSmall?14:28):(inSmall?8:16),driving?0.85:0.45,inSmall?1.4:2.2);
-    noiseBurst(0.18,inSmall?920:680,inSmall?0.035:0.06);
+    var _sfxNow=performance.now();
+    if(_sfxNow-waterFX._lastSfxMs>220){
+      waterFX._lastSfxMs=_sfxNow;
+      noiseBurst(0.18,inSmall?920:680,inSmall?0.035:0.06);
+    }
   }
   waterFX._wasInWater=wetNow;
   if(wetNow&&P.speedNow>0.35){
@@ -147,7 +210,11 @@ function updateWaterFX(dt){
       var sprayMul=(inSmall?0.48:1)*(driving?(sp>8?1.5:0.35):1);
       var n=Math.round(clamp(sp*(driving?2.6:riding?1.7:1.25)*sprayMul,2,42));
       spawnSplash(bx,surfY+0.03,bz,n,driving?0.85:0.45,clamp(0.65+sp*0.14,0.65,3.2));
-      if(sp>2.0&&Math.random()<0.55)noiseBurst(0.14,inSmall?980:740,inSmall?0.022:0.03);
+      var _sfxNow2=performance.now();
+      if(sp>2.0&&_sfxNow2-waterFX._lastSfxMs>220&&Math.random()<0.55){
+        waterFX._lastSfxMs=_sfxNow2;
+        noiseBurst(0.14,inSmall?980:740,inSmall?0.022:0.03);
+      }
     }
   }else if(wetNow){
     /* Gentle idle standing concentric ring every ~1.8s while standing in ANY water */
@@ -1279,7 +1346,7 @@ var AETHERIA_WATER=(function(){
        in (sim on first update, particles time-sliced). A tier
        change after Play re-seeds behind the live system. */
     var inGame=(typeof started!=='undefined'&&started);
-    if(inGame){
+    if(inGame&&!IS_PHONE){
       if(!sim||sim.res!==t.simRes||sim.extent!==t.simExtent)
         rebuildSim();
       ensureParticles('tier');
@@ -1287,7 +1354,7 @@ var AETHERIA_WATER=(function(){
       stats.simOn=false;
       if(!parts&&!seedJob){
         stats.particleState='deferred';
-        stats.deferredReason='pre-play';
+        stats.deferredReason=IS_PHONE?'phone-zero-rt':'pre-play';
       }
     }
     if(typeof waterUniforms!=='undefined'){
@@ -1363,30 +1430,29 @@ var AETHERIA_WATER=(function(){
       v.mesh.visible=false;
       if(d<nearestD){nearestD=d;nearest=v;}
     });
-    if(nearest&&TIERS[effective].hero&&nearestD<nearest.radius+185){
+    if(nearest&&TIERS[effective].hero&&!IS_PHONE&&nearestD<nearest.radius+185){
       nearest.mesh.visible=true;
       stats.visibleVolumes=1;stats.activeVolume=nearest.name;
     }else{stats.visibleVolumes=0;stats.activeVolume=null;}
     if(!stats.dormantVolumes.length)
       stats.dormantVolumes=volumes.filter(function(v){
         return v.name!==HERO.name;}).map(function(v){return v.name;});
-    /* heightfield sim lazy-init: first in-game update, never at
-       module load (RT alloc + shader compile stay off loading) */
-    if(!sim&&typeof started!=='undefined'&&started&&!SOFTWARE_GL){
+    /* heightfield sim lazy-init: desktop only; phones run zero-RT
+       12-slot dispersive uWaterRipples in world.js to stay smooth */
+    if(!IS_PHONE&&!sim&&typeof started!=='undefined'&&started&&!SOFTWARE_GL){
       var simT=performance.now();rebuildSim();
       stats.simBuildMs=+(performance.now()-simT).toFixed(1);
     }
-    updateSim(dt);
-    /* one full-rate particle volume: spawn lake edge, only while
-       it is the nearest hero zone and the player is in range.
-       Proximity after Play is what triggers deferred seeding. */
+    if(!IS_PHONE)updateSim(dt);
+    /* one full-rate particle volume (desktop only — 327k GPGPU particles
+       would stall mobile GPUs when wading near the lake) */
     var lakeD=Math.hypot(px-HERO.cx,pz-HERO.cz);
-    var nearHero=!!(nearest&&nearest.name===HERO.name&&lakeD<185);
+    var nearHero=!!(!IS_PHONE&&nearest&&nearest.name===HERO.name&&lakeD<185);
     if(nearHero&&typeof started!=='undefined'&&started)
       ensureParticles('lake-proximity');
     updateParticles(dt,nearHero&&!document.hidden);
     /* water draw-call estimate + distance cull for base chunks */
-    var draws=(sim?1:0)+stats.visibleVolumes+1+
+    var draws=(sim?1:0)+stats.visibleVolumes+
       (stats.particleDrawCalls||0);
     if(typeof water!=='undefined'&&water.children){
       var cull=effective==='high'?700:effective==='med'?520:360;
@@ -1396,8 +1462,8 @@ var AETHERIA_WATER=(function(){
         if(m.visible)draws++;
       });
     }
-    for(var ri=0;ri<waterFX.ripples.length;ri++)
-      if(waterFX.ripples[ri].t<1)draws++;
+    if(waterFX.rippleMesh&&waterFX.rippleMesh.visible)draws++;
+    if(waterFX.sPoints&&waterFX.sPoints.visible)draws++;
     stats.drawCalls=draws;
     var now=Date.now();
     if(now-lastAuto>1800&&typeof window.__perf!=='undefined'){
@@ -1459,6 +1525,7 @@ var AETHERIA_WATER=(function(){
     nearPatch:waterFX.nearPatch||null,
     reflRT:waterRefl?waterRefl.rt:null,
     ripples:waterFX.ripples,
+    rippleInstanced:!!waterFX.rippleInstanced,
     ripple:function(x,z,r,str,y){spawnRipple(x,z,r||1.4,str||0.85,false,y);},
     setQuality:setQuality,getQuality:function(){return effective;},
     ensureParticles:ensureParticles,
