@@ -29,7 +29,7 @@ var renderTier={shadowScale:1,mist:true,ao:true};
 var exposureState=0.96;
 var mistSprites=[],godRaySprites=[],volFogLayers=[];
 (function volumetricMist(){
-  var mistN=IS_DESKTOP?40:18;
+  var mistN=IS_DESKTOP?40:6;
   for(var i=0;i<mistN;i++){
     var m=new THREE.Sprite(new THREE.SpriteMaterial({map:texPuff,color:0xe8c996,
       transparent:true,opacity:0,depthWrite:false}));
@@ -41,8 +41,8 @@ var mistSprites=[],godRaySprites=[],volFogLayers=[];
     scene.add(m);mistSprites.push(m);
   }
   /* True low-altitude Volumetric Fog Layers (3 horizontal drifting mist sheets
-     hugging the meadow, river valley, and distant treelines — zero extra RT!) */
-  if(!SOFTWARE_GL){
+     hugging the meadow, river valley, and distant treelines — desktop only) */
+  if(IS_DESKTOP&&!SOFTWARE_GL){
     var vfVS=[
       'varying vec2 vUv;varying vec3 vWP;',
       'void main(){',

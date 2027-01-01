@@ -585,7 +585,8 @@
       if (qi >= phQueue.length) return;
       var item = phQueue[qi];
       if (!item[0]) { runPhQueue(qi + 1); return; }
-      phLoader.load(item[1] + phV, function (loaded) {
+      var url = IS_PHONE ? item[1].replace('/pbr/', '/pbr/1k/') : item[1];
+      phLoader.load(url + phV, function (loaded) {
         if (loaded && loaded.image) {
           item[0].image = loaded.image;
           if (item[2]) item[0].colorSpace = THREE.SRGBColorSpace;
