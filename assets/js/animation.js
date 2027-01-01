@@ -1131,16 +1131,39 @@ function frame(ts){
   if(SOFTWARE_GL&&ts-lastRenderTs<(started?550:1500))return;
   lastRenderTs=ts;
   frameCount++;
-  /* Shadows refresh EVERY frame. The old every-2nd/3rd-frame
-     update made alternate frames pay the whole shadow pass —
-     a built-in frame-pacing spike — and stepped character
-     shadows at 20-30 Hz. Chunk culling + cast-distance streaming
-     (updateStreaming) keep the per-frame shadow pass small. */
+  /* Shadow cadence (honest policy): desktop refreshes every frame (1).
+     Mobile auto/high/ultra refreshes every 2nd frame while moving,
+     driving, orbiting camera, or in combat (was 5th / 3rd driving),
+     and caches every 4th frame when fully idle. med/low use 3 active
+     / 4 idle. Software GL uses 14. Static/dynamic split-pass caching
+     is deferred until after Group 1-3 phone measurement. */
+  if(!window.__shadowStats)window.__shadowStats={shEvery:1,mode:'init',updates:0,skips:0,lastTexel:0,snapU:0,snapV:0};
+  if(!window.__shLastCamPos)window.__shLastCamPos=new THREE.Vector3();
+  var _shCamMoved=camera.position.distanceToSquared(window.__shLastCamPos)>0.0004;
+  window.__shLastCamPos.copy(camera.position);
+  var _shDriving=(typeof driving!=='undefined'&&driving);
+  var _shCombat=(typeof combat!=='undefined'&&((combat.attack||0)>0||(combat.dodge||0)>0||(combat.blocking&&true)))||(typeof boss!=='undefined'&&boss.state!=='sleep'&&!boss.defeated&&Math.hypot(boss.x-P.pos.x,boss.z-P.pos.z)<42);
+  var _shActive=_shDriving||P.speedNow>0.08||_shCombat||_shCamMoved;
+  var _shPreset=window.__qualityPreset||'auto';
+  var shEvery=1;
   if(!SOFTWARE_GL){
-    var shEvery=IS_DESKTOP?1:((typeof driving!=='undefined'&&driving)?3:5);
-    renderer.shadowMap.needsUpdate=started?(frameCount%shEvery===0):(frameCount%20===0);
+    if(!started)shEvery=20;
+    else if(IS_DESKTOP)shEvery=1;
+    else if(_shPreset==='med'||_shPreset==='low')shEvery=_shActive?3:4;
+    else shEvery=_shActive?2:4;
+    var _shDo=(frameCount%shEvery===0);
+    renderer.shadowMap.needsUpdate=_shDo;
+    window.__shadowStats.shEvery=shEvery;
+    window.__shadowStats.mode=IS_DESKTOP?'desktop':(_shActive?'mobile-active':'mobile-idle');
+    if(_shDo)window.__shadowStats.updates++;else window.__shadowStats.skips++;
+  }else{
+    shEvery=14;
+    var _shSw=(frameCount%14===0);
+    if(_shSw){renderer.shadowMap.needsUpdate=true;window.__shadowStats.updates++;}
+    else window.__shadowStats.skips++;
+    window.__shadowStats.shEvery=shEvery;
+    window.__shadowStats.mode='software-gl';
   }
-  else if(frameCount%14===0)renderer.shadowMap.needsUpdate=true;
   var _stEvery=!started?1:(driving?5:(IS_DESKTOP?10:12));
   if(frameCount%_stEvery===0)updateStreaming(); /* pre-stream faster when driving */
   /* terrain chunk LOD (world.js): throttled inside, hysteresis so

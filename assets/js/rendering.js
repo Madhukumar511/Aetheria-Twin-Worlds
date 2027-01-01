@@ -331,6 +331,7 @@ function updateVolumetricMist(dt,t){
   }
 }
 var shadowExtent=62;
+var _shFwd=new THREE.Vector3(),_shRight=new THREE.Vector3(),_shUp=new THREE.Vector3(),_shUpRef=new THREE.Vector3(0,1,0);
 function updateShadowCascade(){
   /* tiered cascade extent: tight near cascade for crisp contact
      shadows on foot/horseback, wider far cascade when driving fast,
@@ -349,11 +350,32 @@ function updateShadowCascade(){
     c.far=Math.max(320,210+shadowExtent*1.8);
     c.updateProjectionMatrix();
   }
-  /* texel snapping: quantize the shadow target so edges don't shimmer */
+  /* Light-space texel snapping: project player onto the directional
+     light's orthonormal (right, up, fwd) basis and quantize right/up
+     to whole shadow-map texels. Stops diagonal edge shimmer at low
+     golden-hour sun angles without shifting depth centering. */
+  if(typeof sunDir!=='undefined'&&typeof moonDir!=='undefined'){
+    var _ld=(sunDir.y>-0.04)?sunDir:moonDir;
+    _shFwd.copy(_ld).normalize();
+  }else{
+    _shFwd.copy(sun.position).sub(sun.target.position).normalize();
+  }
+  if(Math.abs(_shFwd.y)>0.98)_shUpRef.set(0,0,1);
+  else _shUpRef.set(0,1,0);
+  _shRight.crossVectors(_shUpRef,_shFwd).normalize();
+  _shUp.crossVectors(_shFwd,_shRight);
   var texel=(shadowExtent*2)/Math.max(512,sun.shadow.mapSize.x);
-  sun.target.position.x=Math.round(P.pos.x/texel)*texel;
-  sun.target.position.z=Math.round(P.pos.z/texel)*texel;
-  sun.target.position.y=P.pos.y;
+  var su=Math.round(P.pos.dot(_shRight)/texel)*texel;
+  var sv=Math.round(P.pos.dot(_shUp)/texel)*texel;
+  var sw=P.pos.dot(_shFwd);
+  sun.target.position.copy(_shRight).multiplyScalar(su)
+    .addScaledVector(_shUp,sv)
+    .addScaledVector(_shFwd,sw);
+  if(window.__shadowStats){
+    window.__shadowStats.lastTexel=+texel.toFixed(5);
+    window.__shadowStats.snapU=+su.toFixed(4);
+    window.__shadowStats.snapV=+sv.toFixed(4);
+  }
 }
 
 /* ---------- post-processing: bloom (desktop only) ---------- */
