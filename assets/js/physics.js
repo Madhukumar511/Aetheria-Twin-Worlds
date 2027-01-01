@@ -39,6 +39,100 @@ function rebuildColliderHash(){
   }
   __colHashN=colliders.length;__boxHashN=boxes.length;
 }
+/* Dynamic colliders (active car OBB, horse 2-circle pair, parked fleet
+   OBBs, NPCs): ~10 objects checked EVERY physics step OUTSIDE the static
+   spatial hash so moving objects never leave ghost collisions or allow
+   pass-through at their new position. */
+window.__dynamicColliders=window.__dynamicColliders||[];
+window.__syncDynamicColliders=function(){
+  if(typeof carCollider!=='undefined'&&carCollider&&typeof carState!=='undefined'){
+    carCollider.x=carState.x;
+    carCollider.z=carState.z;
+    carCollider.hw=1.0;
+    carCollider.hd=2.4;
+    carCollider.rot=carState.ry;
+    carCollider.active=(typeof driving==='undefined'||!driving);
+  }
+  if(typeof horseState!=='undefined'){
+    var hs=Math.sin(horseState.ry),hc=Math.cos(horseState.ry);
+    var hActive=(typeof riding==='undefined'||!riding);
+    if(typeof horseCollider!=='undefined'&&horseCollider){
+      horseCollider.x=horseState.x;
+      horseCollider.z=horseState.z;
+      horseCollider.r=hActive?0:0;
+    }
+    if(typeof horseColliderFore!=='undefined'&&horseColliderFore){
+      horseColliderFore.x=horseState.x+hs*0.68;
+      horseColliderFore.z=horseState.z+hc*0.68;
+      horseColliderFore.r=0.58;
+      horseColliderFore.active=hActive;
+    }
+    if(typeof horseColliderRear!=='undefined'&&horseColliderRear){
+      horseColliderRear.x=horseState.x-hs*0.68;
+      horseColliderRear.z=horseState.z-hc*0.68;
+      horseColliderRear.r=0.58;
+      horseColliderRear.active=hActive;
+    }
+  }
+};
+function __pointHitsCollider(px,pz,rad,item){
+  if(!item||item.active===false)return false;
+  if(item.r!==undefined&&item.r>0){
+    var dx=px-item.x,dz=pz-item.z,rr=item.r+rad;
+    return dx*dx+dz*dz<rr*rr;
+  }
+  if(item.hw!==undefined){
+    var lx=px-item.x,lz=pz-item.z;
+    var c=Math.cos(item.rot),s=Math.sin(item.rot);
+    var qx=lx*c-lz*s,qz=lx*s+lz*c;
+    return Math.abs(qx)<item.hw+rad&&Math.abs(qz)<item.hd+rad;
+  }
+  return false;
+}
+window.__isOverlappingDynamic=function(x,z,rad,excludeTag){
+  rad=rad||0.42;
+  var dyns=window.__dynamicColliders;
+  for(var i=0;i<dyns.length;i++){
+    var d=dyns[i];
+    if(excludeTag&&d.tag===excludeTag)continue;
+    if(__pointHitsCollider(x,z,rad,d))return true;
+  }
+  return false;
+};
+window.__findSafeExit=function(cx,cz,ry,sideDist){
+  sideDist=sideDist||2.05;
+  var sinF=Math.sin(ry),cosF=Math.cos(ry);
+  var cands=[
+    [cosF*sideDist,-sinF*sideDist],
+    [-cosF*sideDist,sinF*sideDist],
+    [-sinF*(sideDist+1.4),-cosF*(sideDist+1.4)],
+    [sinF*(sideDist+1.4),cosF*(sideDist+1.4)],
+    [cosF*(sideDist+1.1),-sinF*(sideDist+1.1)],
+    [-cosF*(sideDist+1.1),sinF*(sideDist+1.1)]
+  ];
+  for(var ci=0;ci<cands.length;ci++){
+    var tx=cx+cands[ci][0],tz=cz+cands[ci][1];
+    var near=collidersNear(tx,tz),blocked=false;
+    for(var ni=0;ni<near.length;ni++){
+      if(__pointHitsCollider(tx,tz,0.48,near[ni])){blocked=true;break;}
+    }
+    if(!blocked)return{x:tx,z:tz};
+  }
+  return{x:cx+cosF*(sideDist+1.2),z:cz-sinF*(sideDist+1.2)};
+};
+window.__assertSpawnNoOverlap=function(){
+  if(typeof carState==='undefined'||typeof horseState==='undefined')return{ok:true};
+  var dCH=Math.hypot(carState.x-horseState.x,carState.z-horseState.z);
+  var dCW=Math.hypot(carState.x-P.pos.x,carState.z-P.pos.z);
+  var dHW=Math.hypot(horseState.x-P.pos.x,horseState.z-P.pos.z);
+  var pDistC=typeof pathDist==='function'?pathDist(carState.x,carState.z):99;
+  var pDistH=typeof pathDist==='function'?pathDist(horseState.x,horseState.z):99;
+  var ok=dCH>=6.0&&dCW>=3.0&&dHW>=3.0;
+  var info={ok:ok,carHorseDist:+dCH.toFixed(2),carWadeDist:+dCW.toFixed(2),horseWadeDist:+dHW.toFixed(2),carPathDist:+pDistC.toFixed(2),horsePathDist:+pDistH.toFixed(2)};
+  if(!ok)console.warn('[SPAWN OVERLAP ASSERT FAILED]',info);
+  else console.log('[SPAWN CHECK OK]',info);
+  return info;
+};
 function collidersNear(x,z){
   if(!__colHash||__colHashN!==colliders.length||
      __boxHashN!==boxes.length)rebuildColliderHash();
@@ -51,6 +145,12 @@ function collidersNear(x,z){
   for(var ix=cx-1;ix<=cx+1;ix++)for(var iz=cz-1;iz<=cz+1;iz++){
     var cell=__colHash[hashKey(ix,iz)];
     if(cell)for(var i=0;i<cell.length;i++)out.push(cell[i]);
+  }
+  /* Always check dynamic colliders live (never stale in static hash) */
+  var dyns=window.__dynamicColliders;
+  for(var di=0;di<dyns.length;di++){
+    var dc=dyns[di];
+    if(dc&&dc.active!==false)out.push(dc);
   }
   /* forest trunks live in their own hash (forest.js): ~30k records
      must not force a full collider-hash rebuild whenever outer
@@ -68,7 +168,7 @@ function collideBody(offsets,radius){
       var ox=P.pos.x+sinF*offsets[oi],oz=P.pos.z+cosF*offsets[oi];
       var near=collidersNear(ox,oz);
       for(var i=0;i<near.length;i++){
-        var c=near[i];if(c.r===undefined||c.r<=0)continue;
+        var c=near[i];if(!c||c.active===false||c.r===undefined||c.r<=0)continue;
         var dx=ox-c.x,dz=oz-c.z,rr2=c.r+radius,d2=dx*dx+dz*dz;
         if(d2<rr2*rr2){
           var d=Math.sqrt(d2);
@@ -81,18 +181,19 @@ function collideBody(offsets,radius){
         }
       }
       for(var j=0;j<near.length;j++){
-        var b=near[j];if(b.hw===undefined)continue;
+        var b=near[j];if(!b||b.active===false||b.hw===undefined)continue;
         var lx=ox-b.x,lz=oz-b.z;
-        var cos=Math.cos(-b.rot),sin=Math.sin(-b.rot);
-        var px=lx*cos-lz*sin,pz=lx*sin+lz*cos;
+        /* Match Three.js rotation.y = b.rot: world->local uses -b.rot,
+           local->world uses +b.rot: wx = px*c + pz*s, wz = -px*s + pz*c */
+        var c2=Math.cos(b.rot),s2=Math.sin(b.rot);
+        var px=lx*c2-lz*s2,pz=lx*s2+lz*c2;
         var hw=b.hw+radius,hd=b.hd+radius;
         if(Math.abs(px)<hw&&Math.abs(pz)<hd){
           var pushX=hw-Math.abs(px),pushZ=hd-Math.abs(pz);
           var pen2;
           if(pushX<pushZ){pen2=pushX;px=(px>0?hw:-hw);}
           else{pen2=pushZ;pz=(pz>0?hd:-hd);}
-          var c2=Math.cos(b.rot),s2=Math.sin(b.rot);
-          var nx=b.x+px*c2-pz*s2,nz=b.z+px*s2+pz*c2;
+          var nx=b.x+px*c2+pz*s2,nz=b.z-px*s2+pz*c2;
           P.pos.x+=nx-ox;P.pos.z+=nz-oz;
           ox=nx;oz=nz;
           if(pen2>maxPen)maxPen=pen2;
@@ -211,6 +312,7 @@ function drivePhysics(dt){
   P.speedNow=Math.hypot(P.vel.x,P.vel.z);
   P.phase+=dt*P.speedNow*0.6;
   carState.x=P.pos.x;carState.z=P.pos.z;
+  if(window.__syncDynamicColliders)window.__syncDynamicColliders();
   carState.wheelSpin+=vFwd*dt/0.37;
   if(P.speedNow>6&&Math.random()<dt*22)
     spawnBurst(P.pos.x-Math.sin(P.facing)*1.6,P.pos.y+0.18,
@@ -337,6 +439,8 @@ function horsePhysics(dt){
   }
   if(P.inWater&&spd>0.8&&Math.random()<dt*9)
     spawnBurst(P.pos.x,P.pos.y+0.05,P.pos.z,6,0.8,1,0xbfe0e8);
+  horseState.x=P.pos.x;horseState.z=P.pos.z;horseState.ry=P.facing;
+  if(window.__syncDynamicColliders)window.__syncDynamicColliders();
   checkPickups();
 }
 

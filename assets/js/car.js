@@ -4,7 +4,7 @@
    share one global scope; do not reorder. */
 /* ---------- drivable supercar + falling petals ---------- */
 var driving=false;
-var carState={x:-3.8,z:50.2,ry:-2.48,speed:0,steer:0,wheelSpin:0};
+var carState={x:4.8,z:50.2,ry:-2.48,speed:0,steer:0,wheelSpin:0};
 var carGroup=new THREE.Group();carGroup.name='car',carWheels=[],carSteerWheels=[];
 var carTailMat=null,carHeadMat=null,carHeadlight=null,carLightCones=[];
 var carFlames=[],carTailGlow=null,carStreak=null,carFlameLight=null;
@@ -280,8 +280,9 @@ var carFlames=[],carTailGlow=null,carStreak=null,carFlameLight=null;
     colliders.push({x:lx,z:lz,r:0.3});
   });
 })();
-var carCollider={x:carState.x,z:carState.z,r:1.55};
-colliders.push(carCollider);
+var carCollider={x:carState.x,z:carState.z,hw:1.0,hd:2.4,rot:carState.ry,active:true,tag:'car'};
+window.__dynamicColliders=window.__dynamicColliders||[];
+window.__dynamicColliders.push(carCollider);
 
 /* ---------- multi-vehicle REAL GLB fleet (zero box cars!) ---------- */
 var VEHICLE_SPECS={
@@ -360,7 +361,8 @@ window.summonVehicle=function(kind){
   carState.x=sx;carState.z=sz;carState.ry=P.facing+Math.PI/2;carState.speed=0;
   carGroup.position.set(sx,groundAt(sx,sz),sz);
   carGroup.rotation.y=carState.ry;
-  carCollider.x=sx;carCollider.z=sz;
+  carCollider.x=sx;carCollider.z=sz;carCollider.rot=carState.ry;carCollider.active=true;
+  if(window.__syncDynamicColliders)window.__syncDynamicColliders();
   if(window.__setGrassHeroPad)window.__setGrassHeroPad(sx,sz);
   else if(window.__refreshGrassNear){window.__refreshGrassNear(oldX,oldZ,4.9);window.__refreshGrassNear(sx,sz,4.9);}
   if(typeof spawnBurst==='function')spawnBurst(sx,groundAt(sx,sz)+0.4,sz,12,2.2,1.2,0xffe49a);
@@ -410,8 +412,9 @@ window.__spawnRealParkedFleet=function(gtModel,coupeModel){
     scene.add(clone);
     if(typeof registerStreamable==='function')registerStreamable(clone);
     else (window.__pendingStreamables=window.__pendingStreamables||[]).push(clone);
-    var col={x:sp.x,z:sp.z,r:1.7};
-    colliders.push(col);
+    var col={x:sp.x,z:sp.z,hw:1.0,hd:2.4,rot:sp.ry,active:true,tag:'parked-car'};
+    window.__dynamicColliders=window.__dynamicColliders||[];
+    window.__dynamicColliders.push(col);
     window.__parkedCars.push({k:sp.k,x:sp.x,z:sp.z,ry:sp.ry,m:clone,col:col});
     if(window.__refreshGrassNear)window.__refreshGrassNear(sp.x,sp.z,3.6);
   });

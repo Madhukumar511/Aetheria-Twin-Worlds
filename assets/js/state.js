@@ -113,14 +113,14 @@ function resetGame(full){
   if(typeof chuteGroup!=='undefined')chuteGroup.visible=false;
   if(typeof setModeButtons==='function')setModeButtons();
   riding=false;driving=false;
-  carState.x=-3.8;carState.z=50.2;carState.ry=-2.48;carState.speed=0;carState.steer=0;
-  carCollider.r=1.55;carCollider.x=-3.8;carCollider.z=50.2;
+  carState.x=4.8;carState.z=50.2;carState.ry=-2.48;carState.speed=0;carState.steer=0;
   var __sp=document.getElementById('speedo');if(__sp)__sp.style.display='none';
-  horseState.x=-5;horseState.z=49;horseState.ry=0.65;horseState.speed=0;
+  horseState.x=-9.2;horseState.z=52.8;horseState.ry=0.65;horseState.speed=0;
   if(typeof horseCtrl!=='undefined'){horseCtrl.speed=0;horseCtrl.gait='idle';horseCtrl.turn=0;horseCtrl.headTurn=0;}
-  horseCollider.r=1.05;horseCollider.x=-5;horseCollider.z=49;
+  if(window.__syncDynamicColliders)window.__syncDynamicColliders();
   P.pos.set(0,heightAt(0,58),58);P.vel.set(0,0,0);P.vy=0;
   P.facing=Math.PI;camYaw=0;camPitch=0.29;camDist=6.4;P.stamina=100;P.hp=100;
+  if(window.__assertSpawnNoOverlap)window.__assertSpawnNoOverlap();
   if(full){
     P.gold=0;P.found=0;timeHours=17.55;
     nuggets.forEach(function(n){n.taken=false;n.g.visible=true;});
@@ -134,7 +134,7 @@ function enterCar(){
     P.pos.x=carState.x;P.pos.z=carState.z;
     P.pos.y=groundAt(P.pos.x,P.pos.z);
     P.facing=carState.ry;P.vel.set(0,0,0);
-    carCollider.r=0;
+    if(window.__syncDynamicColliders)window.__syncDynamicColliders();
     camDist=Math.max(camDist,10.5);
     camYaw=P.facing+Math.PI;
     $('speedo').style.display='block';
@@ -156,12 +156,14 @@ function enterCar(){
 function talk(){
   if(driving){
     driving=false;
-    carState.speed=0;
-    carCollider.r=1.55;carCollider.x=P.pos.x;carCollider.z=P.pos.z;
-    P.pos.x+=Math.cos(P.facing)*1.9;
-    P.pos.z+=-Math.sin(P.facing)*1.9;
+    carState.x=P.pos.x;carState.z=P.pos.z;carState.ry=P.facing;carState.speed=0;
+    if(window.__syncDynamicColliders)window.__syncDynamicColliders();
+    var ex=window.__findSafeExit?window.__findSafeExit(P.pos.x,P.pos.z,P.facing,2.05)
+      :{x:P.pos.x+Math.cos(P.facing)*2.05,z:P.pos.z-Math.sin(P.facing)*2.05};
+    P.pos.x=ex.x;P.pos.z=ex.z;
     P.pos.y=groundAt(P.pos.x,P.pos.z);
     P.vel.set(0,0,0);
+    if(window.__setGrassHeroPad)window.__setGrassHeroPad(carState.x,carState.z);
     $('speedo').style.display='none';
     if(window.__engineGain)window.__engineGain.gain.value=0;
     if(typeof animPlay==='function')animPlay('interact-carExit',0.95,0.6);
@@ -169,7 +171,7 @@ function talk(){
     noiseBurst(0.12,500,0.05);
     return;
   }
-  if(!riding&&Math.hypot(carState.x-P.pos.x,carState.z-P.pos.z)<3.6){
+  if(!riding&&Math.hypot(carState.x-P.pos.x,carState.z-P.pos.z)<3.9){
     if(typeof animPlay==='function')animPlay('interact-carEnter',0.95,0.55);
     if(typeof ANIM!=='undefined')ANIM.pendingDrive=0.42;
     else enterCar();
@@ -178,13 +180,13 @@ function talk(){
   if(!riding&&window.__parkedCars){
     for(var pci=0;pci<window.__parkedCars.length;pci++){
       var pc=window.__parkedCars[pci];
-      if(pc.m.visible&&Math.hypot(pc.x-P.pos.x,pc.z-P.pos.z)<4.0){
+      if(pc.m.visible&&Math.hypot(pc.x-P.pos.x,pc.z-P.pos.z)<4.2){
         if(typeof window.setActiveVehicle==='function')window.setActiveVehicle(pc.k,false);
         carState.x=pc.x;carState.z=pc.z;carState.ry=pc.ry;carState.speed=0;
         carGroup.position.set(pc.x,groundAt(pc.x,pc.z),pc.z);
         carGroup.rotation.y=pc.ry;
-        carCollider.x=pc.x;carCollider.z=pc.z;
-        pc.m.visible=false;pc.col.r=0;
+        pc.m.visible=false;if(pc.col){pc.col.active=false;pc.col.r=0;}
+        if(window.__syncDynamicColliders)window.__syncDynamicColliders();
         if(typeof animPlay==='function')animPlay('interact-carEnter',0.95,0.55);
         if(typeof ANIM!=='undefined')ANIM.pendingDrive=0.42;
         else enterCar();
@@ -195,12 +197,13 @@ function talk(){
   if(riding){
     riding=false;
     horseState.x=P.pos.x;horseState.z=P.pos.z;horseState.ry=P.facing;
-    horseCollider.r=1.05;horseCollider.x=P.pos.x;horseCollider.z=P.pos.z;
     if(typeof horseCtrl!=='undefined')horseCtrl.speed=0;
+    if(window.__syncDynamicColliders)window.__syncDynamicColliders();
     $('speedo').style.display='none';
     var saddlePos=P.pos.clone();
-    P.pos.x+=Math.cos(P.facing)*1.55;
-    P.pos.z+=-Math.sin(P.facing)*1.55;
+    var hx=window.__findSafeExit?window.__findSafeExit(P.pos.x,P.pos.z,P.facing,1.75)
+      :{x:P.pos.x+Math.cos(P.facing)*1.75,z:P.pos.z-Math.sin(P.facing)*1.75};
+    P.pos.x=hx.x;P.pos.z=hx.z;
     P.pos.y=groundAt(P.pos.x,P.pos.z);
     P.vel.set(0,0,0);
     if(typeof deformRigs!=='undefined'&&deformRigs.wade)
@@ -222,7 +225,7 @@ function talk(){
     P.pos.y=groundAt(P.pos.x,P.pos.z);
     P.facing=horseState.ry;P.vel.set(0,0,0);
     if(typeof horseCtrl!=='undefined'){horseCtrl.speed=0;horseCtrl.gait='idle';}
-    horseCollider.r=0;
+    if(window.__syncDynamicColliders)window.__syncDynamicColliders();
     camDist=Math.max(camDist,9.2);
     camYaw=P.facing+Math.PI;
     $('speedo').style.display='block';
@@ -294,6 +297,8 @@ function startGame(){
     setTimeout(function(){if(_sEl&&started)_sEl.style.display='none';},760);
   }
   document.body.classList.remove('prestart');
+  if(window.__syncDynamicColliders)window.__syncDynamicColliders();
+  if(window.__assertSpawnNoOverlap)window.__assertSpawnNoOverlap();
   initAudio();
   /* Pre-warm GPU shaders once on transition tick and defer particle allocation
      so tapping Play responds instantly with zero hard freeze/snap. */

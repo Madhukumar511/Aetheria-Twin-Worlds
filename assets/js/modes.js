@@ -509,14 +509,16 @@ function startModeTransition(target){
   }
   var driveIn=driving&&target==='sky';
   if(riding){riding=false;horseState.x=P.pos.x;horseState.z=P.pos.z;
-    horseState.ry=P.facing;horseCollider.r=1.05;
-    horseCollider.x=P.pos.x;horseCollider.z=P.pos.z;}
+    horseState.ry=P.facing;
+    if(window.__syncDynamicColliders)window.__syncDynamicColliders();}
   if(driving&&!driveIn){
-    driving=false;carState.speed=0;carCollider.r=1.55;
-    carCollider.x=P.pos.x;carCollider.z=P.pos.z;
+    driving=false;carState.x=P.pos.x;carState.z=P.pos.z;carState.ry=P.facing;carState.speed=0;
+    if(window.__syncDynamicColliders)window.__syncDynamicColliders();
     $('speedo').style.display='none';
     if(window.__engineGain)window.__engineGain.gain.value=0;
-    P.pos.x+=Math.cos(P.facing)*1.9;P.pos.z+=-Math.sin(P.facing)*1.9;
+    var ex=window.__findSafeExit?window.__findSafeExit(P.pos.x,P.pos.z,P.facing,2.05)
+      :{x:P.pos.x+Math.cos(P.facing)*2.05,z:P.pos.z-Math.sin(P.facing)*2.05};
+    P.pos.x=ex.x;P.pos.z=ex.z;
     P.pos.y=groundAt(P.pos.x,P.pos.z);
   }
   skydiving=false;chuteOut=false;chuteGroup.visible=false;
@@ -552,6 +554,7 @@ function applyMode(target){
     $('speedo').style.display='none';
     P.pos.set(0,heightAt(0,58),58);P.vel.set(0,0,0);P.vy=0;
     P.facing=Math.PI;camYaw=0;camPitch=0.34;camDist=7.6;
+    if(window.__syncDynamicColliders)window.__syncDynamicColliders();
     if(window.__streamWorldNow)window.__streamWorldNow(0,58,420);
     if(window.__streamOuterNow)window.__streamOuterNow(0,58);
     toast('Aetheria','Open world — Ember and the supercar wait nearby');
@@ -562,7 +565,7 @@ function applyMode(target){
     riding=false;driving=true;
     carState.x=CM.x-7;carState.z=CM.z-57.4;carState.ry=Math.PI/2;
     carState.speed=0;carState.steer=0;
-    carCollider.r=0;
+    if(window.__syncDynamicColliders)window.__syncDynamicColliders();
     P.pos.set(carState.x,CM.y,carState.z);
     P.vel.set(0,0,0);P.facing=carState.ry;
     /* low chase camera, close behind the taillight bar */

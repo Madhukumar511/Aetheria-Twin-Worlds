@@ -248,7 +248,7 @@ function buildHorse(color,mane,opts){
 }
 
 var horse=buildHorse('#6e4525',0x1f1207,{socks:true});
-var horseState={x:-5,z:49,ry:0.65,phase:0,speed:0};
+var horseState={x:-9.2,z:52.8,ry:0.65,phase:0,speed:0};
 horse.g.position.set(horseState.x,heightAt(horseState.x,horseState.z),horseState.z);
 horse.g.rotation.y=horseState.ry;
 /* invisible until the real 2D-to-3D horse GLB swaps in (models.js);
@@ -256,8 +256,12 @@ horse.g.rotation.y=horseState.ry;
 horse.g.name='procedural-horse-HIDDEN-until-real-GLB';
 horse.g.visible=false;
 scene.add(horse.g);
-var horseCollider={x:horseState.x,z:horseState.z,r:1.05};
-colliders.push(horseCollider);
+var _hs0=Math.sin(horseState.ry),_hc0=Math.cos(horseState.ry);
+var horseCollider={x:horseState.x,z:horseState.z,r:0};
+var horseColliderFore={x:horseState.x+_hs0*0.68,z:horseState.z+_hc0*0.68,r:0.58,active:true,tag:'horse'};
+var horseColliderRear={x:horseState.x-_hs0*0.68,z:horseState.z-_hc0*0.68,r:0.58,active:true,tag:'horse'};
+window.__dynamicColliders=window.__dynamicColliders||[];
+window.__dynamicColliders.push(horseColliderFore,horseColliderRear);
 
 /* Lightweight articulated horse for wild herds (valley.js): ~14 draws
    with merged body vs 67 unmerged shadow-casting meshes per horse. */

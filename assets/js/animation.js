@@ -912,9 +912,10 @@ function hudWrite(key,el,prop,value){
   else el.style[prop]=value;
 }
 function updateHUD(){
+  var nearCar=(!window.__isOverlappingDynamic||!window.__isOverlappingDynamic(P.pos.x,P.pos.z,0.12,'horse'))&&Math.hypot(carState.x-P.pos.x,carState.z-P.pos.z)<3.9;
+  var nearHorse=(!window.__isOverlappingDynamic||!window.__isOverlappingDynamic(P.pos.x,P.pos.z,0.12,'car'))&&Math.hypot(horseState.x-P.pos.x,horseState.z-P.pos.z)<3.4;
   var actLabel=skydiving?(chuteOut?'STEER':'DEPLOY<br>CHUTE'):driving?'EXIT<br>CAR':riding?'DISMOUNT':
-    (Math.hypot(carState.x-P.pos.x,carState.z-P.pos.z)<3.6?'DRIVE<br>CAR':
-    Math.hypot(horseState.x-P.pos.x,horseState.z-P.pos.z)<3.4?'RIDE<br>EMBER':'TALK /<br>USE');
+    (nearCar?'DRIVE<br>CAR':nearHorse?'RIDE<br>EMBER':'TALK /<br>USE');
   if(driving||riding){
     var kmh=Math.round(P.speedNow*3.6);
     hudWrite('speed',$('speedVal'),'text',String(kmh));
