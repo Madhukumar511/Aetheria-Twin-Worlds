@@ -673,34 +673,41 @@ if(__hudBtn)__hudBtn.addEventListener('click',toggleMinimalHUD);
    at 2x supersampling was a guaranteed slow first minute. */
 var qualityMaxScale=SOFTWARE_GL?0.5:(IS_DESKTOP?2.25:2.0),
     qualityFloor=SOFTWARE_GL?0.5:(IS_DESKTOP?1.0:1.0),
+    qualityThermalFloor=SOFTWARE_GL?0.5:0.85,
     renderScale=SOFTWARE_GL?0.5:Math.min(devicePixelRatio||1,IS_DESKTOP?1.75:1.35);
 function applyQuality(q){
-  /* Balanced crisp native presets: sharp 1.0x pixels + tight shadow cascade for smooth mobile FPS */
+  /* Balanced crisp native presets: sharp pixels + cloud tiers + thermal emergency floor 0.85 */
   if(q==='ultra'){renderTier.shadowScale=0.90;renderTier.mist=true;renderTier.ao=true;
     qualityMaxScale=IS_DESKTOP?3.0:2.0;
     qualityFloor=IS_DESKTOP?1.5:1.15;
     renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?2.5:1.5);
-    setShadow(2048);setGrass(1.0);useBloom=IS_DESKTOP;motionBlurOn=IS_DESKTOP;}
+    setShadow(2048);setGrass(1.0);useBloom=IS_DESKTOP;motionBlurOn=IS_DESKTOP;
+    if(window.__setCloudQuality)window.__setCloudQuality('high');}
   if(q==='high'){renderTier.shadowScale=IS_DESKTOP?0.95:0.78;renderTier.mist=true;renderTier.ao=true;
     qualityMaxScale=IS_DESKTOP?2.5:1.5;
     qualityFloor=IS_DESKTOP?1.25:1.0;
     renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?2.0:1.25);
     setShadow(IS_DESKTOP?2048:1536);setGrass(IS_DESKTOP?1.0:0.88);
-    useBloom=IS_DESKTOP;motionBlurOn=false;}
+    useBloom=IS_DESKTOP;motionBlurOn=false;
+    if(window.__setCloudQuality)window.__setCloudQuality('high');}
   if(q==='med'){renderTier.shadowScale=IS_DESKTOP?0.9:0.68;renderTier.mist=true;renderTier.ao=true;
     qualityMaxScale=IS_DESKTOP?1.5:1.1;qualityFloor=IS_DESKTOP?0.90:0.78;
     renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.25:0.90);
-    setShadow(IS_DESKTOP?2048:1024);setGrass(0.60);useBloom=IS_DESKTOP;motionBlurOn=false;}
+    setShadow(IS_DESKTOP?2048:1024);setGrass(0.60);useBloom=IS_DESKTOP;motionBlurOn=false;
+    if(window.__setCloudQuality)window.__setCloudQuality('med');}
   if(q==='low'){renderTier.shadowScale=IS_DESKTOP?1.0:0.72;renderTier.mist=false;renderTier.ao=false;
     qualityMaxScale=1.0;qualityFloor=0.68;renderScale=IS_DESKTOP?0.90:0.78;
-    setShadow(512);setGrass(0.35);useBloom=false;motionBlurOn=false;}
+    setShadow(512);setGrass(0.35);useBloom=false;motionBlurOn=false;
+    if(window.__setCloudQuality)window.__setCloudQuality('low');}
   if(q==='auto'){renderTier.shadowScale=IS_DESKTOP?0.95:0.75;renderTier.mist=true;renderTier.ao=true;
     qualityMaxScale=IS_DESKTOP?2.25:2.0;
     qualityFloor=IS_DESKTOP?1.0:1.0;
     renderScale=Math.min(devicePixelRatio||1,IS_DESKTOP?1.75:1.35);
     setShadow(IS_DESKTOP?2048:1536);setGrass(IS_DESKTOP?1.0:0.88);
-    useBloom=IS_DESKTOP;motionBlurOn=false;}
-  if(SOFTWARE_GL){renderScale=0.5;qualityMaxScale=0.5;qualityFloor=0.5;useBloom=false;}
+    useBloom=IS_DESKTOP;motionBlurOn=false;
+    if(window.__setCloudQuality)window.__setCloudQuality(IS_DESKTOP?'high':'med');}
+  if(SOFTWARE_GL){renderScale=0.5;qualityMaxScale=0.5;qualityFloor=0.5;qualityThermalFloor=0.5;useBloom=false;
+    if(window.__setCloudQuality)window.__setCloudQuality('low');}
   renderer.setPixelRatio(renderScale);
   if(composer)composer.setPixelRatio(renderScale);
   var bb=$('blurBtn');

@@ -985,6 +985,8 @@ var __perf={fps:0,ms:16.7,cpuMs:0,gpuMs:'N/A',p95Ms:0,worstMs:0,spikes:0,draws:0
   texMB:0,texCount:0,geoCount:0,width:0,height:0,quality:'auto',
   audio:'menu',water:null,texAt:0,heapMB:null,chunks:0,
   visibleObjects:0,objectsAt:0,showOverlay:false,
+  thermalActive:false,thermalBreachCount:0,thermalRecoverCount:0,thermalEvents:0,
+  thermalFloor:SOFTWARE_GL?0.5:0.85,
   /* hard mobile budgets: reported next to measured actuals */
   budget:{draws:200,tris:1000000,frameMs:16.7,p95Ms:33,
     texMB:120,waterDraws:12}};
@@ -1016,6 +1018,68 @@ function estimateTextureMB(){
   return{mb:bytes/1048576,count:count};
 }
 window.__perf=__perf;
+function _stepDynamicRes(ema){
+  /* Dynamic resolution governor with thermal emergency floor (0.85).
+     Normal floor stays 1.0 (sharp native pixels). Thermal floor 0.85
+     engages ONLY after 4 consecutive severe evals (>26 ms EMA) while
+     already at qualityFloor, and releases ONLY after 5 consecutive
+     cool evals (<14.5 ms EMA) so it never oscillates. */
+  var thFloor=(typeof qualityThermalFloor==='number')?qualityThermalFloor:qualityFloor;
+  __perf.thermalFloor=thFloor;
+  if(__perf.thermalActive){
+    if(ema>0&&ema<14.5){
+      __perf.thermalRecoverCount=(__perf.thermalRecoverCount||0)+1;
+      if(__perf.thermalRecoverCount>=5){
+        __perf.thermalActive=false;
+        __perf.thermalRecoverCount=0;
+        __perf.thermalBreachCount=0;
+        if(renderScale<qualityFloor){
+          renderScale=qualityFloor;
+          renderer.setPixelRatio(renderScale);
+          if(composer)composer.setPixelRatio(renderScale);
+          onResize();
+        }
+        if(renderScale>0.98){useBloom=IS_DESKTOP&&composer&&!__composerFailed;setGrass(IS_PHONE?0.85:1);}
+        console.info('[Aetheria] Thermal emergency cleared; normal floor restored ('+qualityFloor.toFixed(2)+')');
+        return 110;
+      }
+    }else __perf.thermalRecoverCount=0;
+  }else if(ema>26.0&&thFloor<qualityFloor&&renderScale<=qualityFloor+0.01){
+    __perf.thermalBreachCount=(__perf.thermalBreachCount||0)+1;
+    if(__perf.thermalBreachCount>=4){
+      __perf.thermalActive=true;
+      __perf.thermalEvents=(__perf.thermalEvents||0)+1;
+      __perf.thermalBreachCount=0;
+      __perf.thermalRecoverCount=0;
+      console.warn('[Aetheria] Thermal emergency floor engaged ('+thFloor.toFixed(2)+') after sustained '+ema.toFixed(1)+' ms EMA');
+      if(typeof toast==='function')toast('Thermal safeguard','Render scale may dip to '+thFloor.toFixed(2)+' while hot');
+    }
+  }else __perf.thermalBreachCount=0;
+  var effFloor=__perf.thermalActive?Math.min(qualityFloor,thFloor):qualityFloor;
+  if(ema>(IS_DESKTOP?19.5:18.5)&&renderScale>effFloor){
+    __perf.slowEvals=(__perf.slowEvals||0)+1;
+    if(__perf.slowEvals>=2){
+      __perf.slowEvals=0;
+      renderScale=Math.max(effFloor,+(renderScale-0.06).toFixed(2));
+      renderer.setPixelRatio(renderScale);
+      if(composer)composer.setPixelRatio(renderScale);
+      onResize();
+      if(renderScale<=0.85){useBloom=false;setGrass(0.45);}
+      return 75;
+    }
+  }else if(ema>0&&ema<15.8&&renderScale<qualityMaxScale){
+    __perf.slowEvals=0;
+    renderScale=Math.min(qualityMaxScale,+(renderScale+0.05).toFixed(2));
+    renderer.setPixelRatio(renderScale);
+    if(composer)composer.setPixelRatio(renderScale);
+    onResize();
+    if(renderScale>0.98&&composer&&!__composerFailed){
+      useBloom=IS_DESKTOP;setGrass(IS_PHONE?0.85:1);}
+    return 110;
+  }else __perf.slowEvals=0;
+  return 0;
+}
+window.__stepDynamicRes=_stepDynamicRes;
 if(renderer.info)renderer.info.autoReset=false;
 function snapshotPhys(){
   __prevPhys.x=P.pos.x;__prevPhys.y=P.pos.y;__prevPhys.z=P.pos.z;
@@ -1109,27 +1173,8 @@ function frame(ts){
        frameCount>(IS_DESKTOP?200:95)&&!window.__modelsStreaming){
       __perf.evalAt=frameCount+(IS_DESKTOP?45:30);
       var ema=__perf.emaMs;
-      if(ema>(IS_DESKTOP?19.5:18.5)&&renderScale>qualityFloor){
-        __perf.slowEvals=(__perf.slowEvals||0)+1;
-        if(__perf.slowEvals>=2){
-          __perf.slowEvals=0;
-          renderScale=Math.max(qualityFloor,+(renderScale-0.06).toFixed(2));
-          renderer.setPixelRatio(renderScale);
-          if(composer)composer.setPixelRatio(renderScale);
-          onResize();
-          __perf.cooldownUntil=frameCount+75;
-          if(renderScale<=0.85){useBloom=false;setGrass(0.45);}
-        }
-      }else if(ema>0&&ema<15.8&&renderScale<qualityMaxScale){
-        __perf.slowEvals=0;
-        renderScale=Math.min(qualityMaxScale,+(renderScale+0.05).toFixed(2));
-        renderer.setPixelRatio(renderScale);
-        if(composer)composer.setPixelRatio(renderScale);
-        onResize();
-        __perf.cooldownUntil=frameCount+110;
-        if(renderScale>0.98&&composer&&!__composerFailed){
-          useBloom=IS_DESKTOP;setGrass(IS_PHONE?0.85:1);}
-      }else __perf.slowEvals=0;
+      var tRes=_stepDynamicRes(ema);
+      if(tRes)__perf.cooldownUntil=frameCount+tRes;
     }
   }
   lastRawTs=ts;
@@ -1270,7 +1315,9 @@ function frame(ts){
         'DC   '+__perf.draws+'/'+__perf.budget.draws+' (R:'+(__perf.reflDraws||0)+' M+S:'+mainD+')\n'+
         'TRIS '+triK+'K / 1000K\n'+
         'GRASS '+__perf.grassCount+'\n'+
-        'SCALE '+__perf.scale.toFixed(2)+'  D:'+__drawScale.toFixed(2);
+        'SCALE '+__perf.scale.toFixed(2)+'  D:'+__drawScale.toFixed(2)+
+        '  CLD:'+(window.__cloudTier||'?').toUpperCase()+
+        (__perf.thermalActive?'\nTHERMAL ACTIVE (floor '+__perf.thermalFloor.toFixed(2)+', events '+__perf.thermalEvents+')':'');
       po.style.borderColor=__perf.draws<=__perf.budget.draws?'rgba(110,231,183,0.65)':'rgba(248,113,113,0.75)';
     }
     __perf.heapMB=(performance&&performance.memory)?
@@ -1409,7 +1456,10 @@ function frame(ts){
         __perf.geoCount+' geo) · heap '+
         (__perf.heapMB==null?'n/a':__perf.heapMB+' MB')+
         ' · terrainChunks '+__perf.chunks+' · visible '+
-        __perf.visibleObjects+' · '+__perf.quality+' · audio '+
+        __perf.visibleObjects+' · '+__perf.quality+
+        ' · cloud:'+(window.__cloudTier||'?')+
+        ' · thermal:'+(__perf.thermalActive?'ACTIVE ('+__perf.thermalFloor.toFixed(2)+', events '+__perf.thermalEvents+')':'ok')+
+        ' · audio '+
         __perf.audio+(w?(' · water '+w.effective+' sim '+
         w.simRes+'/'+w.simExtent+'m '+w.simMs+'ms draws~'+
         w.drawCalls+' splash '+w.activeSplash+'/'+w.particleBudget+

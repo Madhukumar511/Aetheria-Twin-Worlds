@@ -682,73 +682,88 @@ var cloudDome=null,cloudUniforms=null;
     uGolden:{value:0.0}
   };
   var cGeo=new THREE.SphereGeometry(SOFTWARE_GL?310:2850,40,20);
-  var cMat=new THREE.ShaderMaterial({
-    uniforms:cloudUniforms,
-    side:THREE.BackSide,
-    transparent:true,
-    depthWrite:false,
-    fog:false,
-    vertexShader:[
-      'varying vec3 vDir;',
-      'void main(){',
-      ' vDir=normalize(position);',
-      ' gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}'
-    ].join('\n'),
-    fragmentShader:[
-      'varying vec3 vDir;',
-      'uniform float uTime,uCloudCover,uStormDark,uDay,uGolden;',
-      'uniform vec3 uSunDir,uSunColor,uCloudLit,uCloudShade;',
-      'float chash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}',
-      'float cnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);',
-      ' return mix(mix(chash(i),chash(i+vec2(1.0,0.0)),f.x),',
-      ' mix(chash(i+vec2(0.0,1.0)),chash(i+vec2(1.0,1.0)),f.x),f.y);}',
-      'float cfbm(vec2 p){',
-      ' float v=0.0,a=0.52;',
-      ' mat2 rot=mat2(0.80,0.60,-0.60,0.80);',
-      ' for(int i=0;i<5;i++){v+=a*cnoise(p);p=rot*p*2.03+vec2(1.7,9.2);a*=0.49;}',
-      ' return v;}',
-      'void main(){',
-      ' vec3 dir=normalize(vDir);',
-      ' if(dir.y<0.015)discard;',
-      ' float horizon=smoothstep(0.015,0.20,dir.y);',
-      /* Project ray onto gentle curved cloud ceiling plane */
-      ' vec2 uv=dir.xz/(dir.y+0.24)*1.28;',
-      ' vec2 drift=vec2(uTime*0.010,uTime*0.0045);',
-      /* Domain-warped volumetric cumulus deck */
-      ' vec2 q=vec2(cfbm(uv*0.58+drift*0.7),cfbm(uv*0.58+vec2(5.2,1.3)+drift*0.55));',
-      ' float d=cfbm(uv*1.12+q*0.62+drift);',
-      /* Delicate high-altitude wispy cirrus layer */
-      ' float cirrus=cfbm(uv*vec2(0.45,1.65)-drift*1.4);',
-      ' float cThresh=mix(0.68,0.24,uCloudCover);',
-      ' float density=smoothstep(cThresh,cThresh+0.34,d);',
-      ' float wispy=smoothstep(0.58,0.86,cirrus)*0.32*(1.0-density*0.7);',
-      /* Fake directional thickness/self-shadowing by sampling offset toward sun */
-      ' vec3 sDir=normalize(uSunDir);',
-      ' vec2 sOff=sDir.xz*0.14;',
-      ' float dSun=cfbm(uv*1.12+q*0.62+drift+sOff);',
-      ' float lit=clamp(0.48+(d-dSun)*2.4+dir.y*0.18,0.0,1.0);',
-      /* Silver-lining Mie forward scattering around the sun disk */
-      ' float cosS=max(dot(dir,sDir),0.0);',
-      ' float silver=pow(cosS,7.0)*0.65+pow(cosS,36.0)*0.85;',
-      ' vec3 shade=mix(uCloudShade,vec3(0.24,0.28,0.34),uStormDark);',
-      ' vec3 bright=mix(uCloudLit,vec3(0.62,0.66,0.70),uStormDark*0.75);',
-      ' vec3 col=mix(shade,bright,smoothstep(0.08,0.92,lit));',
-      /* Golden-hour warm apricot-gold cloud edges */
-      ' col+=uSunColor*(silver*(1.0-density*0.45)*0.55+uGolden*0.24*pow(cosS,2.0));',
-      ' col=mix(col,bright*1.02,wispy*0.45);',
-      ' float alpha=clamp((density*0.92+wispy)*horizon*(0.55+0.45*uDay+uGolden*0.2),0.0,0.96);',
-      ' if(alpha<0.01)discard;',
-      ' gl_FragColor=vec4(col,alpha);',
-      '#include <tonemapping_fragment>',
-      '#include <colorspace_fragment>',
-      '}'
-    ].join('\n')
-  });
-  cloudDome=new THREE.Mesh(cGeo,cMat);
+  function _buildCloudMat(tier){
+    var oct=(tier==='high')?5:3;
+    var doWarp=(tier==='high')?1:0;
+    var doSelfShade=(tier==='low')?0:1;
+    var mat=new THREE.ShaderMaterial({
+      uniforms:cloudUniforms,
+      side:THREE.BackSide,
+      transparent:true,
+      depthWrite:false,
+      fog:false,
+      vertexShader:[
+        'varying vec3 vDir;',
+        'void main(){',
+        ' vDir=normalize(position);',
+        ' gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}'
+      ].join('\n'),
+      fragmentShader:[
+        'varying vec3 vDir;',
+        'uniform float uTime,uCloudCover,uStormDark,uDay,uGolden;',
+        'uniform vec3 uSunDir,uSunColor,uCloudLit,uCloudShade;',
+        'float chash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}',
+        'float cnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);',
+        ' return mix(mix(chash(i),chash(i+vec2(1.0,0.0)),f.x),',
+        ' mix(chash(i+vec2(0.0,1.0)),chash(i+vec2(1.0,1.0)),f.x),f.y);}',
+        'float cfbm(vec2 p){',
+        ' float v=0.0,a=0.52;',
+        ' mat2 rot=mat2(0.80,0.60,-0.60,0.80);',
+        ' for(int i=0;i<'+oct+';i++){v+=a*cnoise(p);p=rot*p*2.03+vec2(1.7,9.2);a*=0.49;}',
+        ' return v;}',
+        'void main(){',
+        ' vec3 dir=normalize(vDir);',
+        ' if(dir.y<0.015)discard;',
+        ' float horizon=smoothstep(0.015,0.20,dir.y);',
+        ' vec2 uv=dir.xz/(dir.y+0.24)*1.28;',
+        ' vec2 drift=vec2(uTime*0.010,uTime*0.0045);',
+        (doWarp
+          ? ' vec2 q=vec2(cfbm(uv*0.58+drift*0.7),cfbm(uv*0.58+vec2(5.2,1.3)+drift*0.55));\n float d=cfbm(uv*1.12+q*0.62+drift);\n float cirrus=cfbm(uv*vec2(0.45,1.65)-drift*1.4);'
+          : ' float q0=cnoise(uv*0.75+drift*0.6);\n float d=cfbm(uv*1.08+vec2(q0*0.42)+drift);\n float cirrus=cnoise(uv*vec2(0.55,1.75)-drift*1.3);'),
+        ' float cThresh=mix(0.68,0.24,uCloudCover);',
+        ' float density=smoothstep(cThresh,cThresh+0.34,d);',
+        ' float wispy=smoothstep(0.58,0.86,cirrus)*0.30*(1.0-density*0.7);',
+        ' vec3 sDir=normalize(uSunDir);',
+        (doSelfShade
+          ? (doWarp
+            ? ' float dSun=cfbm(uv*1.12+q*0.62+drift+sDir.xz*0.14);\n float lit=clamp(0.48+(d-dSun)*2.4+dir.y*0.18,0.0,1.0);'
+            : ' float dSun=cnoise(uv*1.08+vec2(q0*0.42)+drift+sDir.xz*0.14);\n float lit=clamp(0.50+(d-dSun)*1.35+dir.y*0.18,0.0,1.0);')
+          : ' float lit=clamp(0.48+dir.y*0.32,0.0,1.0);'),
+        ' float cosS=max(dot(dir,sDir),0.0);',
+        ' float silver=pow(cosS,7.0)*0.65+pow(cosS,36.0)*0.85;',
+        ' vec3 shade=mix(uCloudShade,vec3(0.24,0.28,0.34),uStormDark);',
+        ' vec3 bright=mix(uCloudLit,vec3(0.62,0.66,0.70),uStormDark*0.75);',
+        ' vec3 col=mix(shade,bright,smoothstep(0.08,0.92,lit));',
+        ' col+=uSunColor*(silver*(1.0-density*0.45)*0.55+uGolden*0.24*pow(cosS,2.0));',
+        ' col=mix(col,bright*1.02,wispy*0.45);',
+        ' float alpha=clamp((density*0.92+wispy)*horizon*(0.55+0.45*uDay+uGolden*0.2),0.0,0.96);',
+        ' if(alpha<0.01)discard;',
+        ' gl_FragColor=vec4(col,alpha);',
+        '#include <tonemapping_fragment>',
+        '#include <colorspace_fragment>',
+        '}'
+      ].join('\n')
+    });
+    mat.userData.cloudTier=tier;
+    return mat;
+  }
+  var _cloudTier=SOFTWARE_GL?'low':(IS_DESKTOP?'high':'med');
+  var _cloudMats={};
+  _cloudMats[_cloudTier]=_buildCloudMat(_cloudTier);
+  cloudDome=new THREE.Mesh(cGeo,_cloudMats[_cloudTier]);
   cloudDome.name='volumetric-cloud-dome';
   cloudDome.renderOrder=-10;
   cloudDome.frustumCulled=false;
   scene.add(cloudDome);
   window.__cloudDome=cloudDome;
   window.__cloudUniforms=cloudUniforms;
+  window.__cloudTier=_cloudTier;
+  window.__setCloudQuality=function(tier){
+    tier=(tier==='high'||tier==='med'||tier==='low')?tier:'med';
+    if(window.__cloudTier===tier)return tier;
+    if(!_cloudMats[tier])_cloudMats[tier]=_buildCloudMat(tier);
+    cloudDome.material=_cloudMats[tier];
+    window.__cloudTier=tier;
+    return tier;
+  };
 })();

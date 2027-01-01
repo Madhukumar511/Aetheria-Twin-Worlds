@@ -7,7 +7,10 @@ var sunDir=new THREE.Vector3(),moonDir=new THREE.Vector3();
 var cDay=new THREE.Color(0xb2c0c4),cDawn=new THREE.Color(0xcfa193),cDusk=new THREE.Color(0xc6b092),cTwilight=new THREE.Color(0x4c485a),cNight=new THREE.Color(0x0f1b2b);
 var cSunWarm=new THREE.Color(0xf2a85a),cSunDawn=new THREE.Color(0xf7b999),cSunNoon=new THREE.Color(0xfff4dd),cMoon=new THREE.Color(0x9bc0f0);
 var cCloudDay=new THREE.Color(0xe6eaed),cCloudGold=new THREE.Color(0x7c807c),cCloudDawn=new THREE.Color(0xcfaea8),cCloudDusk=new THREE.Color(0x6c595e),cCloudNight=new THREE.Color(0x3a4a66);
-var tmpC=new THREE.Color(),tmpC2=new THREE.Color(),tmpC2v=new THREE.Vector3();
+var tmpC=new THREE.Color(),tmpC2=new THREE.Color(),tmpC3=new THREE.Color(),tmpC2v=new THREE.Vector3();
+var _clNightShade=new THREE.Color(0x283650),_clDayShade=new THREE.Color(0x88a4c4),
+    _clDuskShade=new THREE.Color(0x6e6c8e),_clDawnShade=new THREE.Color(0x7c6882),
+    _clTwiShade=new THREE.Color(0x4c4462);
 var dayFactor=1;
 var goldenFactor=0; /* 0..1 dusk/golden-hour amount, drives grade+mist */
 var nightRayFactor=0; /* 0..1 silver moonlight ray strength at night */
@@ -126,15 +129,15 @@ function updateSun(){
   }
   if('environmentIntensity' in scene)
     scene.environmentIntensity=lerp(0.38,0.82,dayFactor)+goldenFactor*0.18;
-  /* Luminous cloud lit/shade palette shared by cloudDome & water reflections */
+  /* Luminous cloud lit/shade palette shared by cloudDome & water reflections (zero alloc) */
   var _clLit=tmpC.set(0x6e85a8).lerp(tmpC2.set(0xfffbf4),dayFactor)
     .lerp(tmpC2.set(0xffdfa8),dusk*0.82)
     .lerp(tmpC2.set(0xffc9b0),dawn*0.76)
     .lerp(tmpC2.set(0xd99b96),twilight*0.65);
-  var _clShade=new THREE.Color(0x283650).lerp(new THREE.Color(0x88a4c4),dayFactor)
-    .lerp(new THREE.Color(0x6e6c8e),dusk*0.65)
-    .lerp(new THREE.Color(0x7c6882),dawn*0.58)
-    .lerp(new THREE.Color(0x4c4462),twilight*0.68);
+  var _clShade=tmpC3.copy(_clNightShade).lerp(_clDayShade,dayFactor)
+    .lerp(_clDuskShade,dusk*0.65)
+    .lerp(_clDawnShade,dawn*0.58)
+    .lerp(_clTwiShade,twilight*0.68);
   var _wCover=(typeof weatherState!=='undefined'&&weatherState.active==='clear')?0.46
     :(typeof weatherState!=='undefined'&&weatherState.active==='cloudy')?0.68
     :(typeof weatherState!=='undefined'&&(weatherState.active==='rain'||weatherState.active==='storm'))?0.86:0.56;
