@@ -213,13 +213,16 @@ function updateWaterFX(dt){
         window.__waterParticleImpact({type:driving?'car':'horse',
           x:P.pos.x,z:P.pos.z,radius:driving?2.2:1.2,
           strength:driving?(sp>8?1.2:0.4):0.6});
-      var sprayMul=(inSmall?0.48:1)*(driving?(sp>8?1.5:0.35):1);
-      var n=Math.round(clamp(sp*(driving?2.6:riding?1.7:1.25)*sprayMul,2,42));
-      spawnSplash(bx,surfY+0.03,bz,n,driving?0.85:0.45,clamp(0.65+sp*0.14,0.65,3.2));
-      var _sfxNow2=performance.now();
-      if(sp>2.0&&_sfxNow2-waterFX._lastSfxMs>220&&Math.random()<0.55){
-        waterFX._lastSfxMs=_sfxNow2;
-        noiseBurst(0.14,inSmall?980:740,inSmall?0.022:0.03);
+      var _splashThr=driving?3.2:(riding?2.2:1.8);
+      if(sp>=_splashThr){
+        var sprayMul=(inSmall?0.45:1)*(driving?(sp>8?1.5:0.42):1);
+        var n=Math.round(clamp(sp*(driving?2.4:riding?1.6:1.2)*sprayMul,2,38));
+        spawnSplash(bx,surfY+0.03,bz,n,driving?0.85:0.42,clamp(0.65+sp*0.14,0.65,3.2));
+        var _sfxNow2=performance.now();
+        if(sp>2.6&&_sfxNow2-waterFX._lastSfxMs>220&&Math.random()<0.48){
+          waterFX._lastSfxMs=_sfxNow2;
+          noiseBurst(0.14,inSmall?980:740,inSmall?0.022:0.03);
+        }
       }
     }
   }else if(wetNow){
@@ -234,15 +237,18 @@ function updateWaterFX(dt){
   }else{
     waterFX.disturb=Math.max(0,waterFX.disturb-dt*0.35);
   }
-  /* drive the reflective water shader + physical Kelvin V-wake (world.js) */
+  /* drive the reflective water shader + velocity-matched Kelvin V-wake (world.js) */
   if(typeof waterUniforms!=='undefined'){
     waterUniforms.uTime.value=elapsed;
     waterUniforms.uDisturb.value=waterFX.disturb;
     if(waterUniforms.uWakePos){
       var wAct=(wetNow&&!inSmall&&P.speedNow>0.35);
       if(wAct){
+        var _mvL=Math.hypot(P.vel.x,P.vel.z);
+        var _wDx=_mvL>0.25?(P.vel.x/_mvL):Math.sin(P.facing);
+        var _wDz=_mvL>0.25?(P.vel.z/_mvL):Math.cos(P.facing);
         waterUniforms.uWakePos.value.set(P.pos.x,P.pos.z);
-        waterUniforms.uWakeDir.value.set(Math.sin(P.facing),Math.cos(P.facing));
+        waterUniforms.uWakeDir.value.set(_wDx,_wDz);
         waterUniforms.uWakeSpeed.value=lerp(waterUniforms.uWakeSpeed.value,Math.min(18,P.speedNow*(driving?1.35:riding?1.15:1.0)),Math.min(1,dt*8));
       }else{
         waterUniforms.uWakeSpeed.value*=Math.exp(-dt*2.4);
