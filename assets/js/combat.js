@@ -993,8 +993,27 @@ window.__applyGenshinSword=function(dt,t){
   }
 };
 function ensureSwordAttached(){
+  /* Always attach directly onto Wade's REAL RightHand bone when wade-rigged.glb is loaded! */
+  var bones=_gsGetBones();
+  if(bones&&bones.rh){
+    if(window.weaponMount.parent!==bones.rh){
+      var prevP=window.weaponMount.parent?(window.weaponMount.parent.name||window.weaponMount.parent.type):'none';
+      bones.rh.add(window.weaponMount);
+      /* Exact palm center between RightHandIndex1/Middle1/Ring1 (+0.040Y) */
+      window.weaponMount.position.set(0.008,0.052,0.002);
+      /* Aim blade cleanly forward out of Wade's clenched right fist */
+      window.weaponMount.rotation.set(0,-Math.PI/2,Math.PI*0.04);
+      window.weaponMount.scale.setScalar(0.95);
+      if(window.console&&ensureSwordAttached._lastPrev!==prevP){
+        ensureSwordAttached._lastPrev=prevP;
+        console.info('[sword] attached to RightHand (was parent:',prevP,')');
+      }
+    }
+    return;
+  }
+  /* Legacy unrigged deformRigs.wade fallback ONLY when rigged hero is NOT loaded */
   var wr=(typeof deformRigs!=='undefined')?deformRigs.wade:null;
-  if(wr&&wr.orient&&player&&player.deformed){
+  if(!window.__heroRigged&&!window.__heroMixer&&wr&&wr.orient&&player&&player.deformed){
     if(window.weaponMount.parent!==wr.orient){
       wr.orient.add(window.weaponMount);
       window.weaponMount.scale.setScalar(0.56); /* counter orient 1.9x -> world scale */
@@ -1022,19 +1041,6 @@ function ensureSwordAttached(){
     __wmQtmp.setFromAxisAngle(__axZ,aArm+aElb*0.55);__wmQ.multiply(__wmQtmp);
     window.weaponMount.quaternion.copy(__wmQ);
     if(window.weaponMode!=='sword')window.weaponMount.rotateZ(0.08+__gunRecoil*0.35);
-    return;
-  }
-  /* Attach directly onto Wade's REAL RightHand bone in wade-rigged.glb! */
-  var bones=_gsGetBones();
-  if(bones&&bones.rh){
-    if(window.weaponMount.parent!==bones.rh){
-      bones.rh.add(window.weaponMount);
-      /* Exact palm center between RightHandIndex1/Middle1/Ring1 (+0.040Y) */
-      window.weaponMount.position.set(0.008,0.052,0.002);
-      /* Aim blade cleanly forward out of Wade's clenched right fist */
-      window.weaponMount.rotation.set(0,-Math.PI/2,Math.PI*0.04);
-      window.weaponMount.scale.setScalar(0.95);
-    }
     return;
   }
   if(player&&player.armR&&player.armR.el&&window.weaponMount.parent!==player.armR.el){
