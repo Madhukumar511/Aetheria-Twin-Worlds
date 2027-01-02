@@ -515,11 +515,12 @@ window.__isInCity=function(x,z){
           bz<135?[103,127]:[143,167];
         bw=Math.min(bw,xInt[1]-xInt[0]-1.6);
         bd=Math.min(bd,zInt[1]-zInt[0]-1.6);
-        var px=clamp(bx+rr(-3.5,3.5),xInt[0]+bw/2,xInt[1]-bw/2);
-        var pz=clamp(bz+rr(-3.5,3.5),zInt[0]+bd/2,zInt[1]-bd/2);
-        /* keep central avenue, plaza fountain, and our 3 walk-in shops completely clear */
+        var px=(xInt[0]+xInt[1])*0.5;
+        var pz=(n===1)?(zInt[0]+zInt[1])*0.5:(i===0?zInt[0]+bd/2+0.6:zInt[1]-bd/2-0.6);
+        /* keep central avenue, plaza fountain, our 3 walk-in shops, and Sofia's Boutique completely clear */
         if(Math.abs(px-145)<11&&Math.abs(pz-95)<11)continue;
         if(Math.hypot(px-132,pz-82)<11)continue;
+        if(Math.hypot(px-126,pz-80.5)<13)continue;
         if(Math.hypot(px-126,pz-109.5)<13)continue;
         if(Math.hypot(px-164,pz-109.5)<13)continue;
         if(Math.hypot(px-164,pz-80.5)<13)continue;
