@@ -10,13 +10,6 @@
       file: 'assets/models/saloon-enterable.glb',
       x: -13.5, z: -26.5, ry: 0.0,
       W: 11.0, D: 9.0, doorW: 2.4
-    },
-    {
-      id: 'safehouse',
-      name: 'Trail Safehouse',
-      file: 'assets/models/safehouse-enterable.glb',
-      x: -26.5, z: 52.0, ry: 1.05,
-      W: 8.6, D: 7.6, doorW: 2.2
     }
   ];
 
