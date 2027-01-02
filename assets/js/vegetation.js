@@ -724,10 +724,15 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
       'float cEdge=max(cax,caz);\n'+
       'if(cEdge<0.0){\n'+
       '  transformed=vec3(0.0);\n'+
-      '}else if(cEdge<0.95){\n'+
-      '  float cp=1.0-cEdge/0.95;\n'+
-      '  transformed.y*=1.0-cp*0.80;\n'+
-      '  transformed.xz*=1.0-cp*0.45;\n'+
+      '}else if(cEdge<2.15){\n'+
+      '  float cp=1.0-cEdge/2.15;\n'+
+      '  float cp2=cp*cp;\n'+
+      '  float sideSign=clx>=0.0?1.0:-1.0;\n'+
+      '  vec2 latDir=vec2(uCarDir.y,-uCarDir.x)*sideSign;\n'+
+      '  transformed.x+=(latDir.x*0.62+uCarDir.x*0.32)*cp2*bend;\n'+
+      '  transformed.z+=(latDir.y*0.62+uCarDir.y*0.32)*cp2*bend;\n'+
+      '  transformed.y*=1.0-cp*0.86;\n'+
+      '  transformed.xz*=1.0-cp2*0.28;\n'+
       '}\n'+
       'vGrassWP=(instanceMatrix*vec4(transformed,1.0)).xyz;');
     /* Soft root AO + wrap-around sunlit emerald + golden-hour backlit translucency */

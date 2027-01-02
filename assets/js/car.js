@@ -541,6 +541,58 @@ window.__spawnRealParkedFleet=function(gtModel,coupeModel){
   });
 })();
 
+/* ---------- Mud / Dirt Car Tire Tracks (pooled InstancedMesh ring buffer) ---------- */
+(function carTireTracks(){
+  var MAX_TRACKS=IS_DESKTOP?96:56;
+  var trackGeo=new THREE.PlaneGeometry(0.38,1.18);
+  trackGeo.rotateX(-Math.PI/2);
+  var treadTex=canvasTex(64,128,function(gg,w,h){
+    gg.clearRect(0,0,w,h);
+    gg.fillStyle='rgba(34,22,12,0.78)';
+    for(var y=6;y<h-6;y+=16){
+      gg.fillRect(6,y,w*0.38,9);
+      gg.fillRect(w*0.52,y+6,w*0.38,9);
+    }
+  });
+  var trackMat=std({
+    map:treadTex,transparent:true,opacity:0.60,depthWrite:false,roughness:0.95,
+    polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3
+  });
+  var trackMesh=new THREE.InstancedMesh(trackGeo,trackMat,MAX_TRACKS);
+  trackMesh.name='car-tire-tracks';
+  trackMesh.frustumCulled=false;
+  var dummy=new THREE.Object3D();
+  dummy.position.set(0,-999,0);dummy.scale.set(0,0,0);dummy.updateMatrix();
+  for(var i=0;i<MAX_TRACKS;i++)trackMesh.setMatrixAt(i,dummy.matrix);
+  trackMesh.instanceMatrix.needsUpdate=true;
+  scene.add(trackMesh);
+  var head=0,lastX=1e9,lastZ=1e9;
+  surrealUpdaters.push(function(){
+    if(typeof driving==='undefined'||!driving||typeof carState==='undefined')return;
+    var sp=Math.abs(carState.speed||0);
+    if(sp<0.8)return;
+    if(window.__isInCity&&window.__isInCity(carState.x,carState.z))return;
+    var dist=Math.hypot(carState.x-lastX,carState.z-lastZ);
+    if(dist<0.92)return;
+    lastX=carState.x;lastZ=carState.z;
+    var sideX=Math.cos(carState.ry),sideZ=-Math.sin(carState.ry);
+    var fwdX=Math.sin(carState.ry),fwdZ=Math.cos(carState.ry);
+    [-0.90,0.90].forEach(function(off){
+      var wx=carState.x+sideX*off-fwdX*1.38;
+      var wz=carState.z+sideZ*off-fwdZ*1.38;
+      var wy=groundAt(wx,wz)+0.045;
+      if(wy<(window.WATER_LEVEL||-0.22)+0.02)return;
+      dummy.position.set(wx,wy,wz);
+      dummy.rotation.set(0,carState.ry,0);
+      dummy.scale.set(1,1,1);
+      dummy.updateMatrix();
+      trackMesh.setMatrixAt(head,dummy.matrix);
+      head=(head+1)%MAX_TRACKS;
+    });
+    trackMesh.instanceMatrix.needsUpdate=true;
+  });
+})();
+
 
 
 

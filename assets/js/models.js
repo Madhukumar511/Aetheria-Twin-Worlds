@@ -1239,14 +1239,19 @@ function releaseHeroGate(){
       crate(fx+rr(-6,6),fz+rr(-6,6),rr(0,3));
       farms++;
     }
-    /* Neon City suburbs: houses ringing the city plateau */
-    if(M.house){
-      for(var hi=0;hi<(IS_DESKTOP?12:8);hi++){
-        var ha=hi/(IS_DESKTOP?12:8)*6.283+rr(-0.12,0.12);
-        var hxx=145+Math.cos(ha)*rr(88,102),hzz=95+Math.sin(ha)*rr(88,102);
+    /* Neon City suburbs & City->Forest transition ring: real GLB buildings */
+    if(M.house||M.storefront||M.cabin){
+      var subCount=IS_DESKTOP?18:10;
+      for(var hi=0;hi<subCount;hi++){
+        var ha=hi/subCount*6.283+rr(-0.1,0.1);
+        var rad=rr(82,114);
+        var hxx=145+Math.cos(ha)*rad,hzz=95+Math.sin(ha)*rad;
         if(Math.abs(hxx)>275||Math.abs(hzz)>275)continue;
-        if(!flatSpot(hxx,hzz,0.4)&&heightAt(hxx,hzz)>14)continue;
-        placeBuilding(M.house,'house',hxx,hzz,Math.atan2(145-hxx,95-hzz)+Math.PI,rr(0.95,1.12));
+        if(Math.abs(hxx-riverX(hzz))<10)continue;
+        if(!flatSpot(hxx,hzz,0.45)&&heightAt(hxx,hzz)>14)continue;
+        var kind=rad<92&&M.storefront?'storefront':(rad<104&&M.house?'house':(M.cabin?'cabin':'house'));
+        if(!M[kind])continue;
+        placeBuilding(M[kind],kind,hxx,hzz,Math.atan2(145-hxx,95-hzz)+Math.PI,rr(0.95,1.14));
       }
     }
     /* far props so the rim is not empty: rocks, bushes, logs */
@@ -1336,8 +1341,21 @@ function releaseHeroGate(){
       var glbTreeNames=['tree-oak','tree-pine','tree-cherry','tree-maple','tree-birch','tree-willow','tree-dead'];
       var glbTreeSet=await loadSet(glbTreeNames);
       await nextFrame();
+      if(typeof window.__upgradeCityTrees==='function')window.__upgradeCityTrees(glbTreeSet);
       var glbTreePlacements={};
       glbTreeNames.forEach(function(n){glbTreePlacements[n]=[];});
+      /* Lush City->Forest transition ring of real GLB trees around Neon City */
+      var ctKinds=['tree-oak','tree-maple','tree-birch','tree-pine','tree-cherry'];
+      var ctCount=IS_DESKTOP?34:18;
+      for(var cti=0;cti<ctCount;cti++){
+        var ca=(cti/ctCount)*6.283+rr(-0.08,0.08);
+        var cr=rr(92,118);
+        var ctx=145+Math.cos(ca)*cr,ctz=95+Math.sin(ca)*cr;
+        var ch=heightAt(ctx,ctz);
+        if(ch<0.4||pathDist(ctx,ctz)<5.5||Math.abs(ctx-riverX(ctz))<8.5)continue;
+        var ck=ctKinds[cti%ctKinds.length];
+        glbTreePlacements[ck].push({x:ctx,y:ch-0.25,z:ctz,ry:rr(0,6.283),s:rr(0.95,1.42)});
+      }
       var arenaX=(typeof ARENA!=='undefined'?ARENA.x:-132),arenaZ=(typeof ARENA!=='undefined'?ARENA.z:-2),arenaR=(typeof ARENA!=='undefined'?ARENA.r:34);
       /* Haunting dead trees ringing the Emberfall Boss Arena */
       for(var ati=0;ati<(IS_DESKTOP?18:12);ati++){

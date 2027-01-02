@@ -194,6 +194,66 @@ function talk(){
       }
     }
   }
+  /* Steal any moving Neon City NPC traffic car! */
+  if(!riding&&window.__cityTraffic&&window.__cityTraffic.length){
+    var bestTC=null,bestTCD=4.9;
+    for(var tci=0;tci<window.__cityTraffic.length;tci++){
+      var tc=window.__cityTraffic[tci];
+      if(!tc.active)continue;
+      var tcd=Math.hypot(tc.x-P.pos.x,tc.z-P.pos.z);
+      if(tcd<bestTCD){bestTCD=tcd;bestTC=tc;}
+    }
+    if(bestTC){
+      if(typeof window.setActiveVehicle==='function')window.setActiveVehicle(bestTC.k||'hyper',false);
+      carState.x=bestTC.x;carState.z=bestTC.z;carState.ry=bestTC.ry;carState.speed=0;
+      carGroup.position.set(bestTC.x,groundAt(bestTC.x,bestTC.z),bestTC.z);
+      carGroup.rotation.y=bestTC.ry;
+      bestTC.active=false;bestTC.respawnT=22;
+      if(bestTC.c&&bestTC.c.g)bestTC.c.g.visible=false;
+      if(bestTC.col)bestTC.col.active=false;
+      if(window.__syncDynamicColliders)window.__syncDynamicColliders();
+      toast('Car Stolen!','You grabbed a city '+bestTC.k.toUpperCase()+' · E to exit');
+      if(typeof noiseBurst==='function')noiseBurst(0.22,360,0.08);
+      if(typeof animPlay==='function')animPlay('interact-carEnter',0.95,0.55);
+      if(typeof ANIM!=='undefined')ANIM.pendingDrive=0.35;
+      else enterCar();
+      return;
+    }
+  }
+  /* Interact with enterable city building stations (Wardrobe / Phone / Cafe) */
+  if(!riding&&window.__cityStations&&window.__cityStations.length){
+    for(var sti=0;sti<window.__cityStations.length;sti++){
+      var st=window.__cityStations[sti];
+      if(Math.hypot(st.x-P.pos.x,st.z-P.pos.z)<3.6){
+        if(st.kind==='wardrobe'&&window.openWardrobe){
+          window.openWardrobe();return;
+        }else if(st.kind==='phone'){
+          window.__cityPhoneUnlocked=true;
+          if(window.toggleCityPhone)window.toggleCityPhone();
+          toast('Nexus Phones','City Phone unlocked! Press P anytime.');
+          return;
+        }else if(st.kind==='cafe'){
+          P.hp=100;P.stamina=100;
+          spawnBurst(P.pos.x,P.pos.y+1.2,P.pos.z,14,0.6,1.4,0xffcb7a);
+          toast('Sunset Cafe','Fresh espresso! HP & Stamina restored.');
+          if(typeof showSubtitle==='function')showSubtitle('Barista','One Sunset roast — keep your head up out there!',3.4);
+          return;
+        }
+      }
+    }
+  }
+  /* Manually swing open a nearby city building door on E */
+  if(!riding&&window.__cityDoors&&window.__cityDoors.length){
+    for(var dri=0;dri<window.__cityDoors.length;dri++){
+      var dr=window.__cityDoors[dri];
+      if(Math.hypot(dr.x-P.pos.x,dr.z-P.pos.z)<4.0){
+        dr.manualHold=4.5;
+        toast(dr.title,'Door open — walk right inside!');
+        tone(340,0.16,0.035,'triangle');
+        return;
+      }
+    }
+  }
   if(riding){
     riding=false;
     horseState.x=P.pos.x;horseState.z=P.pos.z;horseState.ry=P.facing;
@@ -435,8 +495,10 @@ window.addEventListener('keydown',function(e){
     if(combat.drawn&&window.weaponMode&&window.weaponMode!=='sword'&&window.weaponMode!=='unarmed'&&typeof window.reloadGun==='function')window.reloadGun();
     else startAttack('kick');
   }
-  if(e.code==='KeyP'&&!e.repeat&&typeof ANIM!=='undefined'&&ANIM.preview.on)
-    ANIM.preview.paused=!ANIM.preview.paused;
+  if(e.code==='KeyP'&&!e.repeat){
+    if(typeof ANIM!=='undefined'&&ANIM.preview.on)ANIM.preview.paused=!ANIM.preview.paused;
+    else if(typeof window.toggleCityPhone==='function')window.toggleCityPhone();
+  }
   if(e.code==='ControlLeft'||e.code==='ControlRight')e.preventDefault();
   if(e.code==='KeyF'&&!e.repeat&&!riding&&!driving){
     if(typeof window.setWeaponMode==='function'){

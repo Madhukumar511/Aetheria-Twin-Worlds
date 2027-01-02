@@ -195,31 +195,66 @@ function updateWaterFX(dt){
       waterFX.splashTimer=clamp(0.32-sp*0.015,0.09,0.32);
       var back=driving?2.1:riding?1.1:0.22;
       var bx=P.pos.x-Math.sin(P.facing)*back,bz=P.pos.z-Math.cos(P.facing)*back;
+      var inRiver=(typeof riverX==='function')&&Math.abs(P.pos.x-riverX(P.pos.z))<14.5;
+      var rivDx=inRiver?(riverX(P.pos.z+2.0)-riverX(P.pos.z-2.0))*0.25:0;
+      var rivFlowX=inRiver?rivDx:0,rivFlowZ=inRiver?1.0:0;
       if(!inSmall&&window.__pushWaterRipple)
-        window.__pushWaterRipple(bx,bz,clamp(0.45+sp*0.09,0.45,1.55));
-      spawnRipple(bx,bz,inSmall?(driving?1.8:1.05):(driving?5.2:riding?3.4:1.9),clamp(0.45+sp*0.05,0.45,1),false,surfY);
-      spawnRipple(P.pos.x,P.pos.z,inSmall?0.9:driving?3.4:2.1,0.58,false,surfY);
+        window.__pushWaterRipple(bx+rivFlowX*0.55,bz+rivFlowZ*0.55,clamp(0.45+sp*0.09,0.45,1.55));
+      if(inRiver){
+        /* River wake stretches & drifts downstream with the current (distinct from still lake!) */
+        for(var ri=0;ri<2;ri++){
+          var rd=(ri+1)*0.85+Math.min(1.6,sp*0.08);
+          spawnRipple(bx+rivFlowX*rd,bz+rivFlowZ*rd,driving?3.1:1.65,clamp(0.48+sp*0.04,0.48,0.95),true,surfY);
+        }
+      }else{
+        /* Still lake: wide concentric ripples + bright tire reflection shimmer ring */
+        spawnRipple(bx,bz,inSmall?(driving?1.8:1.05):(driving?5.4:riding?3.4:1.9),clamp(0.45+sp*0.05,0.45,1),false,surfY);
+        spawnRipple(P.pos.x,P.pos.z,inSmall?0.9:driving?3.8:2.1,0.62,false,surfY);
+      }
       if(driving||riding){
         var sideX=Math.cos(P.facing),sideZ=-Math.sin(P.facing);
-        var bow=driving?2.05:1.25,off=driving?0.92:0.48;
-        [-1,1].forEach(function(sd){
-          var wx=P.pos.x+Math.sin(P.facing)*bow+sideX*off*sd;
-          var wz=P.pos.z+Math.cos(P.facing)*bow+sideZ*off*sd;
-          spawnRipple(wx,wz,inSmall?1.3:(driving?3.8:2.5),clamp(0.35+sp*0.035,0.35,0.95),true,surfY);
-          if(!inSmall&&window.__pushWaterRipple)window.__pushWaterRipple(wx,wz,driving?1.15:0.75,true);
-        });
+        var fwdX=Math.sin(P.facing),fwdZ=Math.cos(P.facing);
+        if(driving){
+          /* All 4 car tire positions: FL, FR, RL, RR */
+          var wheelOffsets=[[0.92,1.42],[-0.92,1.42],[0.92,-1.42],[-0.92,-1.42]];
+          for(var wi=0;wi<wheelOffsets.length;wi++){
+            var wo=wheelOffsets[wi];
+            var wx=P.pos.x+sideX*wo[0]+fwdX*wo[1];
+            var wz=P.pos.z+sideZ*wo[0]+fwdZ*wo[1];
+            spawnRipple(wx+rivFlowX*0.35,wz+rivFlowZ*0.35,inSmall?1.25:(inRiver?2.4:3.6),clamp(0.42+sp*0.045,0.42,1.0),true,surfY);
+            if(!inSmall&&wi<2&&window.__pushWaterRipple)window.__pushWaterRipple(wx,wz,1.25,true);
+            if(sp>=1.1){
+              var wn=Math.round(clamp(sp*(inSmall?0.8:1.45),2,14));
+              spawnSplash(wx,surfY+0.05,wz,wn,clamp(0.55+sp*0.05,0.55,1.25),clamp(0.75+sp*0.12,0.75,3.0));
+            }
+          }
+          /* Extra reflection glint burst near tires on calm lake */
+          if(!inRiver&&!inSmall&&typeof spawnBurst==='function'&&sp>=1.4){
+            spawnBurst(P.pos.x,surfY+0.12,P.pos.z,3,1.6,0.45,0xe6f4ff);
+          }
+        }else{
+          var bow=1.25,off=0.48;
+          [-1,1].forEach(function(sd){
+            var wx=P.pos.x+fwdX*bow+sideX*off*sd;
+            var wz=P.pos.z+fwdZ*bow+sideZ*off*sd;
+            spawnRipple(wx+rivFlowX*0.35,wz+rivFlowZ*0.35,inSmall?1.1:2.5,clamp(0.35+sp*0.035,0.35,0.95),true,surfY);
+            if(!inSmall&&window.__pushWaterRipple)window.__pushWaterRipple(wx,wz,0.75,true);
+          });
+        }
       }
       if(!inSmall&&(driving||riding)&&window.__waterParticleImpact)
         window.__waterParticleImpact({type:driving?'car':'horse',
-          x:P.pos.x,z:P.pos.z,radius:driving?2.2:1.2,
-          strength:driving?(sp>8?1.2:0.4):0.6});
-      var _splashThr=driving?3.2:(riding?2.2:1.8);
+          x:P.pos.x,z:P.pos.z,radius:driving?2.4:1.2,
+          strength:driving?(sp>6?1.25:0.5):0.6});
+      var _splashThr=driving?1.4:(riding?2.2:1.8);
+      if(!driving&&sp>=_splashThr){
+        var sprayMul=(inSmall?0.45:1);
+        var n=Math.round(clamp(sp*(riding?1.6:1.2)*sprayMul,2,28));
+        spawnSplash(bx,surfY+0.03,bz,n,0.42,clamp(0.65+sp*0.14,0.65,3.2));
+      }
       if(sp>=_splashThr){
-        var sprayMul=(inSmall?0.45:1)*(driving?(sp>8?1.5:0.42):1);
-        var n=Math.round(clamp(sp*(driving?2.4:riding?1.6:1.2)*sprayMul,2,38));
-        spawnSplash(bx,surfY+0.03,bz,n,driving?0.85:0.42,clamp(0.65+sp*0.14,0.65,3.2));
         var _sfxNow2=performance.now();
-        if(sp>2.6&&_sfxNow2-waterFX._lastSfxMs>220&&Math.random()<0.48){
+        if(sp>2.2&&_sfxNow2-waterFX._lastSfxMs>220&&Math.random()<0.48){
           waterFX._lastSfxMs=_sfxNow2;
           noiseBurst(0.14,inSmall?980:740,inSmall?0.022:0.03);
         }
