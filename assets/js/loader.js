@@ -16,7 +16,7 @@
   /* Asset version: defeats stale browser cache (an old cached
      module/model set is how a player can end up staring at the
      old procedural hero after an update). Bump on model changes. */
-  var V = '?v=20270102e';
+  var V = '?v=20270102f';
   window.AETHERIA_ASSET_V = V;
   /* Device class before first paint: laptop (fine pointer + hover)
      gets keyboard/mouse HUD only — no phone joystick/buttons.

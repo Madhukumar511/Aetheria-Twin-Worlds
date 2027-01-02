@@ -5,6 +5,7 @@
 /* ---------- vegetation & rocks ---------- */
 function scatterOK(x,z,opts){
   if(Math.hypot(x-145,z-95)<84)return false;
+  if(window.__isClearOfVehicles&&!window.__isClearOfVehicles(x,z,6.5))return false;
   opts=opts||{};
   var h=heightAt(x,z);
   if(h<0.55||h>(opts.maxH||30))return false;
@@ -535,6 +536,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
   while(rocks.length<Math.round(320*DENS)&&tries++<6000){
     var rx2=rr(-255,255),rz2=rr(-255,255),rh=heightAt(rx2,rz2);
     if(rh<-0.6||rh>26||pathDist(rx2,rz2)<3||Math.hypot(rx2-145,rz2-95)<84)continue;
+    if(window.__isClearOfVehicles&&!window.__isClearOfVehicles(rx2,rz2,5.6))continue;
     var rslope=Math.max(Math.abs(heightAt(rx2+2,rz2)-rh),Math.abs(heightAt(rx2,rz2+2)-rh))/2;
     if(rslope>0.85)continue;
     if(placementAt(rx2,rz2)!=='R'&&rnd()<0.72)continue;
@@ -542,7 +544,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
     rocks.push({p:new THREE.Vector3(rx2,rh-rs*0.34,rz2),ry:rr(0,6.28),rx:rr(-0.3,0.3),rz:rr(-0.3,0.3),
       s:new THREE.Vector3(rs,rs*rr(0.55,0.9),rs*rr(0.7,1.15)),
       c:tmpCol.setHSL(0.08,rr(0.03,0.1),rr(0.42,0.62)).clone()});
-    if(rs>0.85)colliders.push({x:rx2,z:rz2,r:rs*0.82});
+    if(rs>0.42)colliders.push({x:rx2,z:rz2,r:rs*0.78});
   }
   instanced(window.SCAN_ROCK.lod0,MAT.scanRock,rocks,true,{maxDist:280,castDist:56,cell:120});
 
@@ -912,7 +914,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
         var eb=ebs[ebi],dx=wx-eb.x,dz=wz-eb.z;
         var s=Math.sin(eb.ry||0),c=Math.cos(eb.ry||0);
         var lx=dx*c-dz*s,lz=dx*s+dz*c;
-        if(Math.abs(lx)<eb.W*0.5+1.35&&Math.abs(lz)<eb.D*0.5+1.95){ok=false;break;}
+        if(Math.abs(lx)<eb.W*0.5+1.8&&Math.abs(lz)<eb.D*0.5+3.4){ok=false;break;}
       }
     }
     var didCol=false;

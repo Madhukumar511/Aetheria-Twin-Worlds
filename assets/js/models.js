@@ -1030,6 +1030,7 @@ function releaseHeroGate(){
       var th=heightAt(tx,tz);
       if(th<0.45||th>26)continue;
       if(Math.hypot(tx-145,tz-95)<84)continue;
+      if(window.__isClearOfVehicles&&!window.__isClearOfVehicles(tx,tz,6.8))continue;
       if(Math.abs(tx-riverX(tz))<9.5)continue;
       if(pathDist(tx,tz)<6.2)continue;
       var td2=Math.hypot(tx-TOWN.x,tz-TOWN.z);
@@ -1085,6 +1086,7 @@ function releaseHeroGate(){
      ['twig-shrub',8,-11],['twig-shrub',-9,-9]].forEach(function(g){
       var gx=g[1],gz=58+g[2],gh=heightAt(gx,gz);
       if(gh<0.45||pathDist(gx,gz)<4.6)return;
+      if(window.__isClearOfVehicles&&!window.__isClearOfVehicles(gx,gz,6.8))return;
       var gspec=SPECIES[g[0]];
       placements[g[0]].push({x:gx,z:gz,y:gh-0.15,ry:rr(0,6.283),
         targetH:rr(gspec.h[0],gspec.h[1])*0.92,wob:1,wob2:1,
@@ -1303,10 +1305,15 @@ function releaseHeroGate(){
       var pa=rr(0,6.283),prad=120+Math.pow(rnd(),0.7)*165;
       var px=Math.cos(pa)*prad,pz=Math.sin(pa)*prad,ph=heightAt(px,pz);
       if(ph<0.4||ph>34||Math.hypot(px-145,pz-95)<84)continue;
-      if(fi%3===0)farRocks.push({p:new THREE.Vector3(px,ph-0.3,pz),ry:rr(0,6.28),
-        rx:rr(-0.3,0.3),s:new THREE.Vector3(rr(0.7,2.6),rr(0.5,1.6),rr(0.7,2.2)),
-        c:tmpCol.setHSL(0.08,rr(0.03,0.1),rr(0.42,0.62)).clone()});
-      else if(fi%3===1)farBushes.push({p:new THREE.Vector3(px,ph+0.3,pz),ry:rr(0,6.28),
+      if(window.__isClearOfVehicles&&!window.__isClearOfVehicles(px,pz,6.0))continue;
+      if(fi%3===0){
+        var frx=rr(0.7,2.6),fry=rr(0.5,1.6),frz=rr(0.7,2.2);
+        farRocks.push({p:new THREE.Vector3(px,ph-0.3,pz),ry:rr(0,6.28),
+          rx:rr(-0.3,0.3),s:new THREE.Vector3(frx,fry,frz),
+          c:tmpCol.setHSL(0.08,rr(0.03,0.1),rr(0.42,0.62)).clone()});
+        var fRad=Math.max(frx,frz)*0.72;
+        if(fRad>=0.55)colliders.push({x:px,z:pz,r:fRad});
+      }else if(fi%3===1)farBushes.push({p:new THREE.Vector3(px,ph+0.3,pz),ry:rr(0,6.28),
         s:new THREE.Vector3(rr(0.8,1.9),rr(0.55,1.1),rr(0.8,1.9)),
         c:tmpCol.setHSL(0.24+rnd()*0.06,rr(0.28,0.44),rr(0.42,0.58)).clone()});
       else farLogs.push({p:new THREE.Vector3(px,ph+0.18,pz),ry:rr(0,6.28),rz:Math.PI/2,
@@ -1326,6 +1333,7 @@ function releaseHeroGate(){
       var ba=rr(0,6.283),brad=18+Math.pow(rnd(),0.75)*258;
       var bx3=Math.cos(ba)*brad,bz3=Math.sin(ba)*brad,bh=heightAt(bx3,bz3);
       if(bh<0.35||bh>32||Math.hypot(bx3-145,bz3-95)<84||pathDist(bx3,bz3)<2.6)continue;
+      if(window.__isClearOfVehicles&&!window.__isClearOfVehicles(bx3,bz3,6.0))continue;
       var moisture=Math.exp(-Math.pow(Math.abs(bx3-riverX(bz3))/26,2));
       var slopeB=Math.max(Math.abs(heightAt(bx3+2,bz3)-bh),Math.abs(heightAt(bx3,bz3+2)-bh))/2;
       var kids=1+Math.floor(rnd()*3);
@@ -1334,9 +1342,12 @@ function releaseHeroGate(){
         if(kh<0.3)continue;
         var sizeK=Math.exp(rr(-0.45,0.55));
         if(slopeB>0.42&&rnd()<0.75){
+          var brx=sizeK*rr(0.7,1.7),bry=sizeK*rr(0.5,1.1),brz=sizeK*rr(0.7,1.5);
           biomeRock.push({p:new THREE.Vector3(kx,kh-0.25*sizeK,kz),ry:rr(0,6.28),rx:rr(-0.35,0.35),
-            s:new THREE.Vector3(sizeK*rr(0.7,1.7),sizeK*rr(0.5,1.1),sizeK*rr(0.7,1.5)),
+            s:new THREE.Vector3(brx,bry,brz),
             c:tmpCol.setHSL(0.08,rr(0.02,0.09),rr(0.4,0.64)).clone()});
+          var bRad=Math.max(brx,brz)*0.72;
+          if(bRad>=0.55)colliders.push({x:kx,z:kz,r:bRad});
         }else if(moisture>0.45&&rnd()<0.7){
           biomeFern.push({p:new THREE.Vector3(kx,kh-0.02,kz),ry:rr(0,6.28),
             s:new THREE.Vector3(sizeK*rr(0.9,1.6),sizeK*rr(0.8,1.5),1),

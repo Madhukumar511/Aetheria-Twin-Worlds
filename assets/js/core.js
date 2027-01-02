@@ -96,8 +96,55 @@ function groundAt(x,z){
       else if(x>81&&x<213&&z>33&&z<161)g=Math.max(g,cgy+0.08);
     }
   }
+  /* Enterable GLB building interior floors & front porches (e.g. Dustfall Saloon) */
+  if(window.__enterableBuildings&&window.__enterableBuildings.length){
+    var ebs=window.__enterableBuildings;
+    for(var ei=0;ei<ebs.length;ei++){
+      var eb=ebs[ei];
+      if(!eb||eb.gy==null)continue;
+      var edx=x-eb.x,edz=z-eb.z;
+      var ec=Math.cos(eb.ry||0),es=Math.sin(eb.ry||0);
+      var elx=edx*ec-edz*es,elz=edx*es+edz*ec;
+      if(Math.abs(elx)<=eb.W*0.5+0.15&&elz>=-eb.D*0.5-0.15&&elz<=eb.D*0.5+2.3){
+        g=Math.max(g,eb.gy+0.16);
+      }
+    }
+  }
   return g;
 }
+/* Shared static vehicle/building clearance check so trees/rocks never spawn inside cars or doorways */
+window.__isClearOfVehicles=function(x,z,pad){
+  pad=pad||6.0;
+  var fixed=[
+    [4.8,50.2],   /* primary GT spawn */
+    [-9.2,52.8],  /* Ember horse spawn */
+    [0,58],       /* Wade spawn */
+    [-33.5,-9.5], /* parked muscle (Dustfall) */
+    [-146,-64],   /* parked SUV (Pinefall Hamlet) */
+    [136,91],     /* parked hyper (Neon City) */
+    [154,98]      /* parked sedan (Neon City) */
+  ];
+  for(var fi=0;fi<fixed.length;fi++){
+    var dx=x-fixed[fi][0],dz=z-fixed[fi][1];
+    if(dx*dx+dz*dz<pad*pad)return false;
+  }
+  if(typeof carState!=='undefined'&&Math.hypot(x-carState.x,z-carState.z)<pad)return false;
+  if(typeof horseState!=='undefined'&&Math.hypot(x-horseState.x,z-horseState.z)<pad)return false;
+  if(window.__parkedCars){
+    for(var pi=0;pi<window.__parkedCars.length;pi++){
+      var pc=window.__parkedCars[pi];
+      if(Math.hypot(x-pc.x,z-pc.z)<pad)return false;
+    }
+  }
+  if(window.__enterableBuildings){
+    for(var ei=0;ei<window.__enterableBuildings.length;ei++){
+      var eb=window.__enterableBuildings[ei];
+      var r=Math.max(eb.W||11,eb.D||9)*0.5+3.8;
+      if(Math.hypot(x-eb.x,z-eb.z)<r)return false;
+    }
+  }
+  return true;
+};
 var PATH=MAP_FRONTIER.path||[[0,58],[-14,34],[-30,8],[-40,-14],[-16,-4],[8,0],[riverX(0)-16,0],[riverX(0)+16,0],[86,-26],[104,-70]];
 function pathDist(x,z){var m=1e9;for(var i=0;i<PATH.length-1;i++)m=Math.min(m,distSeg(x,z,PATH[i][0],PATH[i][1],PATH[i+1][0],PATH[i+1][1]));return m;}
 

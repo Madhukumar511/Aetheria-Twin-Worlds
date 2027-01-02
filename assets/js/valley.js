@@ -98,25 +98,44 @@ function glowSprite(color,scale,opacity){
       ry:rr(0,6.28),rx:rr(-0.4,0.4),
       s:new THREE.Vector3(rs,rs*rr(0.8,1.25),rs),
       c:tmpCol.setHSL(0.07,rr(0.08,0.2),rr(0.4,0.6)).clone()});
+    if(fy<0.45)colliders.push({x:rx,z:rz,r:rs*0.72});
   }
   instanced(window.SCAN_ROCK.lod1,MAT.scanRock,rockList,true,{maxDist:300});
   colliders.push({x:cx+2,z:cz,r:4.6});
   var fallTex=canvasTex(128,256,function(g,w,h){
     g.clearRect(0,0,w,h);
-    for(var i=0;i<130;i++){
-      g.strokeStyle='rgba(235,250,255,'+rr(0.25,0.85)+')';
-      g.lineWidth=rr(0.8,3);
-      var x=rnd()*w,y=rnd()*h;
-      g.beginPath();g.moveTo(x,y);g.lineTo(x+rr(-3,3),y+rr(26,90));g.stroke();
+    var bg=g.createLinearGradient(0,0,w,0);
+    bg.addColorStop(0,'rgba(190,228,248,0.0)');
+    bg.addColorStop(0.18,'rgba(205,238,255,0.42)');
+    bg.addColorStop(0.5,'rgba(232,248,255,0.58)');
+    bg.addColorStop(0.82,'rgba(205,238,255,0.42)');
+    bg.addColorStop(1,'rgba(190,228,248,0.0)');
+    g.fillStyle=bg;g.fillRect(0,0,w,h);
+    for(var i=0;i<150;i++){
+      g.strokeStyle='rgba(245,252,255,'+rr(0.32,0.88)+')';
+      g.lineWidth=rr(0.9,2.8);
+      var x=rr(w*0.08,w*0.92),y=rnd()*h;
+      g.beginPath();g.moveTo(x,y);g.lineTo(x+rr(-2,2),y+rr(32,96));g.stroke();
     }
   },1,2);
-  var fallMat=new THREE.MeshBasicMaterial({map:fallTex,transparent:true,opacity:0.82,
+  fallTex.wrapS=THREE.ClampToEdgeWrapping;
+  fallTex.wrapT=THREE.RepeatWrapping;
+  var fallAlpha=canvasTex(64,128,function(g,w,h){
+    var gr=g.createLinearGradient(0,0,0,h);
+    gr.addColorStop(0,'#000000');
+    gr.addColorStop(0.12,'#ffffff');
+    gr.addColorStop(0.84,'#ffffff');
+    gr.addColorStop(1,'#000000');
+    g.fillStyle=gr;g.fillRect(0,0,w,h);
+  },1,1);
+  fallAlpha.wrapS=fallAlpha.wrapT=THREE.ClampToEdgeWrapping;
+  var fallMat=new THREE.MeshBasicMaterial({map:fallTex,alphaMap:fallAlpha,transparent:true,opacity:0.86,
     depthWrite:false,side:THREE.DoubleSide});
-  var falls=new THREE.Mesh(new THREE.PlaneGeometry(3.6,12.6,1,8),fallMat);
+  var falls=new THREE.Mesh(new THREE.PlaneGeometry(3.8,12.6,1,8),fallMat);
   falls.position.set(cx-2.6,baseY+6.1,cz);falls.rotation.y=-Math.PI/2-0.12;
   scene.add(falls);
-  var falls2=new THREE.Mesh(new THREE.PlaneGeometry(2.1,12.2),fallMat.clone());
-  falls2.material.opacity=0.55;
+  var falls2=new THREE.Mesh(new THREE.PlaneGeometry(2.3,12.2),fallMat.clone());
+  falls2.material.opacity=0.58;
   falls2.position.set(cx-3.15,baseY+5.9,cz+0.4);falls2.rotation.y=-Math.PI/2+0.2;
   scene.add(falls2);
   /* pool surface draped on the basin: the old flat disc sliced
@@ -150,26 +169,47 @@ function glowSprite(color,scale,opacity){
     var msc=rr(3.4,6.4);ms.scale.set(msc,msc*0.55,1);
     scene.add(ms);mists.push(ms);
   }
-  var rainbowCols=[0xff6b5e,0xffb84e,0xffe97a,0x7fd97f,0x5ea8ff,0x9a7fd4];
-  var rainbow=new THREE.Group();
-  rainbowCols.forEach(function(col,i){
-    var arc=new THREE.Mesh(new THREE.TorusGeometry(8.6-i*0.34,0.16,6,42,Math.PI),
-      new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.2,
-        depthWrite:false,blending:THREE.AdditiveBlending}));
-    rainbow.add(arc);
+  /* Soft continuous spectral rainbow arch (replaces harsh 6-ring torus hoops) */
+  var rInner=6.4,rOuter=9.6;
+  var rbMat=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    blending:THREE.AdditiveBlending,
+    uniforms:{uOpacity:{value:0.18},uInner:{value:rInner},uOuter:{value:rOuter}},
+    vertexShader:'varying vec2 vLP;void main(){vLP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader:[
+      'varying vec2 vLP;',
+      'uniform float uOpacity,uInner,uOuter;',
+      'vec3 spec(float t){',
+      '  vec3 c=mix(vec3(0.52,0.34,0.92),vec3(0.22,0.58,1.00),smoothstep(0.00,0.22,t));',
+      '  c=mix(c,vec3(0.28,0.88,0.68),smoothstep(0.22,0.40,t));',
+      '  c=mix(c,vec3(0.95,0.92,0.36),smoothstep(0.40,0.58,t));',
+      '  c=mix(c,vec3(1.00,0.62,0.24),smoothstep(0.58,0.78,t));',
+      '  c=mix(c,vec3(0.98,0.32,0.28),smoothstep(0.78,1.00,t));',
+      '  return c;}',
+      'void main(){',
+      '  float r=length(vLP);',
+      '  float t=clamp((r-uInner)/(uOuter-uInner),0.0,1.0);',
+      '  float band=smoothstep(0.0,0.22,t)*(1.0-smoothstep(0.78,1.0,t));',
+      '  float footFade=smoothstep(0.02,0.34,clamp(vLP.y/max(r,0.001),0.0,1.0));',
+      '  float a=band*footFade*uOpacity;',
+      '  if(a<0.004)discard;',
+      '  gl_FragColor=vec4(spec(t),a);}'
+    ].join('\n')
   });
-  rainbow.position.set(cx-8,baseY+0.4,cz);
+  var rainbow=new THREE.Mesh(new THREE.RingGeometry(rInner,rOuter,72,1,0,Math.PI),rbMat);
+  rainbow.position.set(cx-8.4,baseY+0.6,cz);
   rainbow.rotation.y=Math.PI/2;
+  rainbow.renderOrder=3;
   scene.add(rainbow);
   surrealUpdaters.push(function(dt,t){
-    fallTex.offset.y-=dt*1.5;
+    /* +offset.y shifts UV sampling upward so water streaks visibly pour DOWN into the pool */
+    fallTex.offset.y+=dt*1.85;
     mists.forEach(function(ms,i){
       ms.position.y+=Math.sin(t*0.9+i*2.1)*dt*0.35;
       ms.material.opacity=0.2+0.14*Math.sin(t*1.3+i)+0.08*dayFactor;
     });
-    rainbow.children.forEach(function(arc){
-      arc.material.opacity=0.2*dayFactor;
-    });
+    var wBoost=(typeof weatherState!=='undefined'&&(weatherState.active==='rain'||weatherState.active==='storm'))?1.35:1.0;
+    rbMat.uniforms.uOpacity.value=clamp(0.16*dayFactor*wBoost,0,0.24);
   });
 })();
 /* standing stones + floating crystal */
