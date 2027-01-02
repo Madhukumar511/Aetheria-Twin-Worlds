@@ -1064,7 +1064,7 @@ window.__applyWadeOutfit=function(id){
     '<div class="phSideL"></div><div class="phSideL2"></div><div class="phSideR"></div>',
     '<div class="phScreen">',
     '<div class="phTop">',
-    '<span>5G · Aetheria</span>',
+    '<span>5G</span>',
     '<div class="phIsland"><span class="phCam"></span></div>',
     '<span class="phBat"><span id="cpBatPct">98%</span><span class="phBatBox"><span class="phBatFill"></span></span></span>',
     '</div>',

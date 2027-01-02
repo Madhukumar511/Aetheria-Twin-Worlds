@@ -1449,8 +1449,9 @@
     if (groundMistMesh) {
       var mistOp = clamp((0.12 + duskK * 0.26 + (1 - dayK) * 0.05) * U.uMistBoost.value, 0, 0.42);
       if (IS_PHONE) {
-        var nearWaterM = (typeof riverX === 'function' && Math.abs(P.pos.x - riverX(P.pos.z)) < 26) ||
-          Math.hypot(P.pos.x + 12, P.pos.z - 108) < 55 || heightAt(P.pos.x, P.pos.z) < 1.2;
+        var _mp = (typeof P !== 'undefined' && P && P.pos) ? P.pos : camera.position;
+        var nearWaterM = (typeof riverX === 'function' && Math.abs(_mp.x - riverX(_mp.z)) < 26) ||
+          Math.hypot(_mp.x + 12, _mp.z - 108) < 55 || heightAt(_mp.x, _mp.z) < 1.2;
         var isDawnM = (typeof timeHours === 'number' && timeHours >= 5 && timeHours <= 8.6);
         var isRainM = (typeof weatherState !== 'undefined' && /rain|storm|fog/i.test(weatherState.active || ''));
         if (!nearWaterM && !isDawnM && !isRainM) mistOp = 0;
