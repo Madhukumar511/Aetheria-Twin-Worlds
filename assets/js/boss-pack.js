@@ -642,7 +642,7 @@
           eb.x=eb.def.x+(eb.x-eb.def.x)/aRad*maxR;
           eb.z=eb.def.z+(eb.z-eb.def.z)/aRad*maxR;
         }
-        if(dist<cd){cd=dist;closest=eb;}
+        if(eb.state!=='idle'&&!eb.defeated&&dist<=(eb.def.aggro+8)&&dist<cd){cd=dist;closest=eb;}
       }
       /* Animate ambient elemental motes in each boss arena when nearby */
       if(eb.arena&&eb.arena.userData&&eb.arena.userData.motes&&dist<75){
@@ -674,22 +674,27 @@
       }
     }
 
-    /* Bind top Boss HP / Posture bar automatically to whichever extra boss you're fighting */
+    /* Bind top Boss HP / Posture bar ONLY while actively engaged in range */
     window.__activeExtraBoss=closest;
+    var mainActive=(typeof boss!=='undefined'&&boss.state!=='sleep'&&!boss.defeated);
     var mainDist=(typeof boss!=='undefined'&&!boss.defeated)?Math.hypot(boss.x-P.pos.x,boss.z-P.pos.z):999;
     var bb=document.getElementById('bossBar');
     var bf=document.getElementById('bossFill');
     var bp=document.getElementById('bossPostureFill');
     var bn=bb?bb.querySelector('.bossName'):null;
-    if(closest&&cd<mainDist&&mainDist>34){
+    if(closest&&(!mainActive||cd<mainDist)){
       if(bb&&bf){
         bb.style.display='block';
+        document.body.classList.add('boss-bar-on');
         if(bn)bn.textContent=closest.name;
         bf.style.width=clamp((closest.hp/closest.maxHp)*100,0,100)+'%';
         if(bp)bp.style.width=clamp((closest.posture/closest.maxPosture)*100,0,100)+'%';
       }
-    }else if(bn&&mainDist<=36){
+    }else if(bn&&mainActive){
       bn.textContent='EMBERFALL GIANT';
+    }else if(!mainActive&&bb){
+      bb.style.display='none';
+      document.body.classList.remove('boss-bar-on');
     }
   };
 })();

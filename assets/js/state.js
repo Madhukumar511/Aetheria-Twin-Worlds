@@ -57,7 +57,16 @@ function refreshObjective(){
   if(elapsed<objOverrideUntil)return;
   setObjective(objectiveLine(),'Gold '+P.gold+' / 8 · Landmarks '+P.found+' / '+landmarks.length);
 }
+var __weatherToastTimer=null;
 function toast(big,small){
+  var bb=document.getElementById('bossBar');
+  var bossOn=!!(bb&&bb.style.display==='block');
+  document.body.classList.toggle('boss-bar-on',bossOn);
+  if(bossOn&&/^Weather shift$/i.test(String(big||''))){
+    clearTimeout(__weatherToastTimer);
+    __weatherToastTimer=setTimeout(function(){toast(big,small);},5000);
+    return;
+  }
   $('toastBig').textContent=big;$('toastSmall').textContent=small||'';
   $('toast').classList.add('show');
   clearTimeout(toastTimer);

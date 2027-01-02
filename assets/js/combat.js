@@ -1496,6 +1496,7 @@ function updateBossHUD(){
   if(!bar)return;
   var show=boss.state!=='sleep'&&!boss.defeated;
   bar.style.display=show?'block':'none';
+  document.body.classList.toggle('boss-bar-on',show||!!window.__activeExtraBoss);
   if(show){
     document.getElementById('bossFill').style.width=
       Math.max(0,boss.hp/boss.maxHp*100)+'%';
