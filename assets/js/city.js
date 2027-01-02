@@ -975,51 +975,121 @@ window.__applyWadeOutfit=function(id){
   if(typeof tone==='function'){tone(523,0.16,0.04,'triangle');tone(659,0.22,0.04,'triangle',0.1);}
 };
 
-/* ---------- City Phone & Wardrobe Overlay DOM ---------- */
+/* ---------- City Phone & Wardrobe Overlay DOM (realistic smartphone UI) ---------- */
 (function buildCityUI(){
   var style=document.createElement('style');
   style.textContent=[
-    '#cityPhoneBtn{position:fixed;right:14px;top:92px;z-index:42;display:none;align-items:center;gap:6px;',
-    'padding:7px 12px;border-radius:999px;background:rgba(14,22,34,.82);border:1px solid rgba(69,232,255,.55);',
-    'color:#dff8ff;font:600 12px system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 4px 16px rgba(0,0,0,.35);}',
+    '#cityPhoneBtn{position:fixed;left:16px;top:66px;z-index:42;display:none;align-items:center;justify-content:center;',
+    'width:42px;height:42px;border-radius:13px;padding:0;',
+    'background:linear-gradient(155deg,rgba(24,28,36,.88),rgba(12,15,20,.92));',
+    'border:1px solid rgba(255,255,255,.24);color:#f2f6fb;cursor:pointer;',
+    'backdrop-filter:blur(10px);box-shadow:0 6px 18px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.18);',
+    'transition:transform .12s,border-color .15s;}',
+    '#cityPhoneBtn:active{transform:scale(.92);}',
+    '#cityPhoneBtn:hover{border-color:rgba(125,211,252,.7);}',
+    '#cityPhoneBtn .cpDot{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;',
+    'background:#34d399;box-shadow:0 0 6px #34d399;}',
     '#cityPhoneModal,#wardrobeModal{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;',
-    'background:rgba(4,8,14,.55);backdrop-filter:blur(6px);}',
-    '.cpCard{width:280px;max-width:92vw;border-radius:28px;background:linear-gradient(165deg,#0f1724,#141e2e);',
-    'border:2px solid rgba(69,232,255,.45);box-shadow:0 20px 60px rgba(0,0,0,.65);padding:16px 16px 20px;color:#edf4fa;font-family:system-ui,sans-serif;}',
-    '.cpHead{display:flex;justify-content:space-between;align-items:center;font-size:11px;opacity:.8;margin-bottom:10px;}',
-    '.cpTitle{font-size:17px;font-weight:700;margin-bottom:12px;letter-spacing:.3px;display:flex;justify-content:space-between;align-items:center;}',
-    '.cpGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;}',
-    '.cpApp{padding:12px 10px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);',
-    'color:#f4f8fc;font:600 12.5px system-ui,sans-serif;cursor:pointer;text-align:center;transition:transform .12s,background .12s;}',
-    '.cpApp:hover{background:rgba(69,232,255,.18);transform:translateY(-1px);}',
-    '.cpClose{background:none;border:none;color:#9eb3c8;font-size:18px;cursor:pointer;padding:2px 6px;}',
+    'background:rgba(4,7,12,.48);backdrop-filter:blur(4px);padding:10px;}',
+    '.phShell{position:relative;width:274px;max-width:88vw;max-height:92vh;border-radius:42px;padding:9px;',
+    'background:linear-gradient(145deg,#3e434d,#1b1e24 45%,#30353e);',
+    'box-shadow:0 28px 70px rgba(0,0,0,.78),0 0 0 1px rgba(255,255,255,.22),inset 0 1px 2px rgba(255,255,255,.35);}',
+    '.phSideL{position:absolute;left:-3px;top:76px;width:3px;height:28px;border-radius:3px 0 0 3px;background:#484d58;}',
+    '.phSideL2{position:absolute;left:-3px;top:116px;width:3px;height:42px;border-radius:3px 0 0 3px;background:#484d58;}',
+    '.phSideR{position:absolute;right:-3px;top:98px;width:3px;height:48px;border-radius:0 3px 3px 0;background:#484d58;}',
+    '.phScreen{position:relative;border-radius:34px;overflow:hidden;display:flex;flex-direction:column;',
+    'padding:10px 14px 10px;min-height:460px;max-height:calc(92vh - 18px);',
+    'background:radial-gradient(circle at 20% 15%,#3b2654 0%,rgba(59,38,84,0) 52%),',
+    'radial-gradient(circle at 85% 28%,#d97b43 0%,rgba(217,123,67,0) 48%),',
+    'linear-gradient(175deg,#131b30 0%,#1f2942 52%,#111622 100%);',
+    'color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}',
+    '.phTop{display:flex;align-items:center;justify-content:space-between;font-size:10.5px;font-weight:700;',
+    'letter-spacing:.2px;padding:0 4px;position:relative;z-index:2;height:22px;}',
+    '.phIsland{position:absolute;left:50%;top:0;transform:translateX(-50%);width:82px;height:22px;border-radius:999px;',
+    'background:#050608;display:flex;align-items:center;justify-content:flex-end;padding-right:8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);}',
+    '.phCam{width:7px;height:7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#3b82f6,#0f172a 70%);}',
+    '.phBat{display:inline-flex;align-items:center;gap:4px;}',
+    '.phBatBox{width:19px;height:9.5px;border:1px solid rgba(255,255,255,.72);border-radius:2.5px;padding:1px;display:flex;}',
+    '.phBatFill{flex:1;background:#4ade80;border-radius:1px;}',
+    '.phWidget{margin:16px 2px 14px;padding:12px 14px;border-radius:20px;',
+    'background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(14px);',
+    'display:flex;align-items:center;justify-content:space-between;}',
+    '.phBigClock{font-size:28px;font-weight:700;letter-spacing:-0.8px;line-height:1;}',
+    '.phSub{font-size:10px;opacity:.82;margin-top:3px;text-transform:uppercase;letter-spacing:.6px;}',
+    '.phWeather{text-align:right;font-size:11px;font-weight:600;}',
+    '.phApps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 8px;padding:2px 2px;flex:1;}',
+    '.phApp{display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:none;color:#f4f7fb;',
+    'cursor:pointer;padding:2px 0;font-family:inherit;transition:transform .12s;}',
+    '.phApp:active{transform:scale(.90);}',
+    '.phIco{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;',
+    'font-size:21px;box-shadow:0 6px 14px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.32);}',
+    '.phLbl{font-size:10px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.65);letter-spacing:.15px;}',
+    '.phDock{margin-top:12px;padding:8px 12px;border-radius:22px;background:rgba(255,255,255,.14);',
+    'border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(16px);',
+    'display:flex;align-items:center;justify-content:space-around;}',
+    '.phDockBtn{width:40px;height:40px;border-radius:12px;border:none;cursor:pointer;font-size:17px;',
+    'display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.28);}',
+    '.phHome{width:96px;height:4px;border-radius:99px;background:rgba(255,255,255,.78);margin:9px auto 0;}',
+    '@media (max-height:540px) and (orientation:landscape){',
+    '  .phShell{width:246px;padding:7px;border-radius:34px;}',
+    '  .phScreen{min-height:0;padding:8px 11px 8px;border-radius:28px;}',
+    '  .phWidget{margin:8px 0 8px;padding:8px 11px;}',
+    '  .phBigClock{font-size:22px;}',
+    '  .phApps{gap:7px 6px;}',
+    '  .phIco{width:38px;height:38px;border-radius:11px;font-size:17px;}',
+    '  .phDock{margin-top:8px;padding:6px 10px;}',
+    '  .phDockBtn{width:34px;height:34px;font-size:15px;}',
+    '}',
+    '.wbShell{width:296px;max-width:92vw;border-radius:28px;background:linear-gradient(165deg,#171c26,#0e1218);',
+    'border:1.5px solid rgba(255,203,107,.5);box-shadow:0 24px 60px rgba(0,0,0,.72);padding:16px;color:#edf4fa;font-family:system-ui,sans-serif;}',
+    '.wbHead{display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:700;margin-bottom:12px;}',
+    '.cpClose{background:rgba(255,255,255,.10);border:none;color:#dbe4ee;width:28px;height:28px;border-radius:50%;font-size:14px;cursor:pointer;}',
     '.wbList{display:flex;flex-direction:column;gap:8px;}',
-    '.wbRow{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;',
+    '.wbRow{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:13px;',
     'background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#f5f7fa;cursor:pointer;text-align:left;}',
     '.wbSwatch{width:18px;height:18px;border-radius:50%;border:2px solid #fff;flex-shrink:0;}'
   ].join('');
   document.head.appendChild(style);
 
   var pBtn=document.createElement('button');
-  pBtn.id='cityPhoneBtn';pBtn.type='button';pBtn.innerHTML='📱 PHONE';
+  pBtn.id='cityPhoneBtn';pBtn.type='button';pBtn.setAttribute('aria-label','City Phone');
+  pBtn.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><line x1="10" y1="18" x2="14" y2="18"/></svg><span class="cpDot"></span>';
   pBtn.onclick=function(){window.toggleCityPhone();};
   document.body.appendChild(pBtn);
 
   var pMod=document.createElement('div');
   pMod.id='cityPhoneModal';
   pMod.innerHTML=[
-    '<div class="cpCard">',
-    '<div class="cpHead"><span>NEXUS 5G</span><span id="cpTime">--:--</span><span>98% 🔋</span></div>',
-    '<div class="cpTitle"><span>City Phone</span><button class="cpClose" id="cpCloseBtn" type="button">✕</button></div>',
-    '<div class="cpGrid">',
-    '<button class="cpApp" data-app="wardrobe">👕 Wardrobe</button>',
-    '<button class="cpApp" data-app="car">🏎️ Call GT</button>',
-    '<button class="cpApp" data-app="horse">🐎 Call Ember</button>',
-    '<button class="cpApp" data-app="weather">⛅ Weather</button>',
-    '<button class="cpApp" data-app="time">🌅 Time Skip</button>',
-    '<button class="cpApp" data-app="plaza">🏙️ City Plaza</button>',
-    '<button class="cpApp" data-app="spawn">🌲 Spawn</button>',
-    '<button class="cpApp" data-app="boss">⚔️ Boss Arena</button>',
+    '<div class="phShell">',
+    '<div class="phSideL"></div><div class="phSideL2"></div><div class="phSideR"></div>',
+    '<div class="phScreen">',
+    '<div class="phTop">',
+    '<span>5G · Aetheria</span>',
+    '<div class="phIsland"><span class="phCam"></span></div>',
+    '<span class="phBat"><span id="cpBatPct">98%</span><span class="phBatBox"><span class="phBatFill"></span></span></span>',
+    '</div>',
+    '<div class="phWidget">',
+    '<div><div class="phBigClock" id="cpTime">--:--</div><div class="phSub" id="cpStats">Gold 0/8 · HP 100</div></div>',
+    '<div class="phWeather" id="cpWeather">CLEAR<br><span style="opacity:.75;font-weight:500">Neon City</span></div>',
+    '</div>',
+    '<div class="phApps">',
+    '<button class="phApp" data-app="wardrobe"><span class="phIco" style="background:linear-gradient(145deg,#f59e0b,#b45309)">👕</span><span class="phLbl">Wardrobe</span></button>',
+    '<button class="phApp" data-app="car"><span class="phIco" style="background:linear-gradient(145deg,#ef4444,#991b1b)">🏎️</span><span class="phLbl">Valet GT</span></button>',
+    '<button class="phApp" data-app="horse"><span class="phIco" style="background:linear-gradient(145deg,#d97706,#78350f)">🐎</span><span class="phLbl">Ember</span></button>',
+    '<button class="phApp" data-app="weather"><span class="phIco" style="background:linear-gradient(145deg,#38bdf8,#1d4ed8)">⛅</span><span class="phLbl">Weather</span></button>',
+    '<button class="phApp" data-app="time"><span class="phIco" style="background:linear-gradient(145deg,#fb923c,#c2410c)">🌅</span><span class="phLbl">Time +6h</span></button>',
+    '<button class="phApp" data-app="map"><span class="phIco" style="background:linear-gradient(145deg,#34d399,#047857)">🗺️</span><span class="phLbl">World Map</span></button>',
+    '<button class="phApp" data-app="plaza"><span class="phIco" style="background:linear-gradient(145deg,#a78bfa,#5b21b6)">🏙️</span><span class="phLbl">City Plaza</span></button>',
+    '<button class="phApp" data-app="spawn"><span class="phIco" style="background:linear-gradient(145deg,#4ade80,#166534)">🌲</span><span class="phLbl">Frontier</span></button>',
+    '<button class="phApp" data-app="boss"><span class="phIco" style="background:linear-gradient(145deg,#fb7185,#881337)">⚔️</span><span class="phLbl">Boss Arena</span></button>',
+    '</div>',
+    '<div class="phDock">',
+    '<button class="phDockBtn" data-app="wardrobe" style="background:linear-gradient(145deg,#f59e0b,#b45309)" title="Wardrobe">👕</button>',
+    '<button class="phDockBtn" data-app="car" style="background:linear-gradient(145deg,#ef4444,#991b1b)" title="Call GT">🏎️</button>',
+    '<button class="phDockBtn" data-app="map" style="background:linear-gradient(145deg,#10b981,#047857)" title="Map">🗺️</button>',
+    '<button class="phDockBtn" id="cpCloseBtn" style="background:linear-gradient(145deg,#475569,#1e293b)" title="Lock Phone">✕</button>',
+    '</div>',
+    '<div class="phHome"></div>',
     '</div></div>'
   ].join('');
   document.body.appendChild(pMod);
@@ -1031,8 +1101,8 @@ window.__applyWadeOutfit=function(id){
       '</div><div style="font-size:11px;opacity:.72">'+o.desc+'</div></div>'+
       '<span class="wbSwatch" style="background:'+o.accent+'"></span></button>';
   }).join('');
-  wMod.innerHTML='<div class="cpCard" style="border-color:rgba(255,203,107,.55)">'+
-    '<div class="cpTitle"><span>👕 Aetheria Wardrobe</span><button class="cpClose" id="wbCloseBtn" type="button">✕</button></div>'+
+  wMod.innerHTML='<div class="wbShell">'+
+    '<div class="wbHead"><span>👕 Aetheria Wardrobe</span><button class="cpClose" id="wbCloseBtn" type="button">✕</button></div>'+
     '<div class="wbList">'+wbHtml+'</div></div>';
   document.body.appendChild(wMod);
 
@@ -1040,6 +1110,25 @@ window.__applyWadeOutfit=function(id){
   document.getElementById('wbCloseBtn').onclick=function(){wMod.style.display='none';};
   pMod.addEventListener('click',function(e){if(e.target===pMod)pMod.style.display='none';});
   wMod.addEventListener('click',function(e){if(e.target===wMod)wMod.style.display='none';});
+
+  function syncPhoneHeader(){
+    var ct=document.getElementById('cpTime');
+    if(ct&&typeof timeHours==='number'){
+      var hh=Math.floor(timeHours),mm=Math.floor((timeHours-hh)*60);
+      ct.textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+    }
+    var st=document.getElementById('cpStats');
+    if(st&&typeof P!=='undefined'){
+      st.textContent='Gold '+(P.gold||0)+'/8 · HP '+Math.round(P.hp||100);
+    }
+    var cw=document.getElementById('cpWeather');
+    if(cw){
+      var wAct=(typeof weatherState!=='undefined'&&weatherState.active)||'clear';
+      var place=window.__isInCity&&window.__isInCity()?'Neon City':'Frontier';
+      cw.innerHTML=String(wAct).toUpperCase()+'<br><span style="opacity:.75;font-weight:500">'+place+'</span>';
+    }
+  }
+  window.__syncPhoneHeader=syncPhoneHeader;
 
   pMod.querySelectorAll('[data-app]').forEach(function(btn){
     btn.onclick=function(){
@@ -1069,12 +1158,18 @@ window.__applyWadeOutfit=function(id){
         var cur=(typeof weatherState!=='undefined'&&weatherState.active)||'clear';
         var nxt=list[(list.indexOf(cur)+1)%list.length];
         if(typeof setWeather==='function')setWeather(nxt);
-        toast('Weather App','Switched to '+nxt.toUpperCase());
+        syncPhoneHeader();
       }else if(app==='time'){
-        if(typeof timeOfDay!=='undefined'){
-          timeOfDay=(timeOfDay+6)%24;
-          toast('Clock App','Time set to '+Math.floor(timeOfDay)+':00');
+        if(typeof timeHours==='number'){
+          timeHours=(timeHours+6)%24;
+          syncPhoneHeader();
+          toast('Clock App','Time set to '+String(Math.floor(timeHours)).padStart(2,'0')+':00');
         }
+      }else if(app==='map'){
+        pMod.style.display='none';
+        var wm=document.getElementById('worldMapOverlay');
+        if(wm)wm.classList.add('open');
+        if(typeof window.openWorldMap==='function')window.openWorldMap();
       }else if(app==='plaza'){
         pMod.style.display='none';
         if(typeof P!=='undefined'){P.pos.set(145,groundAt(145,95),95);P.vel.set(0,0,0);}
@@ -1083,7 +1178,7 @@ window.__applyWadeOutfit=function(id){
         if(typeof P!=='undefined'){P.pos.set(0,groundAt(0,58),58);P.vel.set(0,0,0);}
       }else if(app==='boss'){
         pMod.style.display='none';
-        if(typeof P!=='undefined'&&typeof BOSS!=='undefined'){P.pos.set(BOSS.x+18,groundAt(BOSS.x+18,BOSS.z+18),BOSS.z+18);P.vel.set(0,0,0);}
+        if(typeof P!=='undefined'&&typeof boss!=='undefined'){P.pos.set(boss.x+18,groundAt(boss.x+18,boss.z+18),boss.z+18);P.vel.set(0,0,0);}
       }
     };
   });
@@ -1099,13 +1194,7 @@ window.toggleCityPhone=function(){
   if(!m)return;
   var show=m.style.display!=='flex';
   m.style.display=show?'flex':'none';
-  if(show){
-    var ct=document.getElementById('cpTime');
-    if(ct&&typeof timeOfDay!=='undefined'){
-      var hh=Math.floor(timeOfDay),mm=Math.floor((timeOfDay-hh)*60);
-      ct.textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
-    }
-  }
+  if(show&&window.__syncPhoneHeader)window.__syncPhoneHeader();
 };
 window.openWardrobe=function(){
   var m=document.getElementById('wardrobeModal');
