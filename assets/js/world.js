@@ -450,9 +450,11 @@ var waterMat=new THREE.ShaderMaterial({
     /* 2-lobe Gerstner swell + interactive ripple displacement on subdivided near patch */
     ' float ph1=dot(wp.xz,vec2(0.84,0.54))*0.42+uTime*1.55;',
     ' float ph2=dot(wp.xz,vec2(-0.38,0.92))*0.78+uTime*2.05;',
-    ' float g1=sin(ph1)*0.042,g2=sin(ph2)*0.022;',
-    ' wp.x+=cos(ph1)*0.018*0.84-cos(ph2)*0.010*0.38;',
-    ' wp.z+=cos(ph1)*0.018*0.54+cos(ph2)*0.010*0.92;',
+    ' float ph3=dot(wp.xz,vec2(0.20,-0.98))*1.25+uTime*2.9;',
+    ' float calm=1.0-smoothstep(14.0,22.0,distance(wp.xz,cameraPosition.xz));',
+    ' float g1=sin(ph1)*0.075*calm,g2=(sin(ph2)*0.040+sin(ph3)*0.022)*calm;',
+    ' wp.x+=cos(ph1)*0.018*0.84*calm-cos(ph2)*0.010*0.38*calm;',
+    ' wp.z+=cos(ph1)*0.018*0.54*calm+cos(ph2)*0.010*0.92*calm;',
     ' float rDisp=0.0;',
     ' for(int i=0;i<12;i++){',
     '  float age=uTime-uWaterRipples[i].z;',
@@ -487,13 +489,16 @@ var waterMat=new THREE.ShaderMaterial({
     ' for(int i=0;i<3;i++){v+=a*wnoise(p);p=p*2.04+vec2(1.7,9.2);a*=0.48;}',
     ' return v;}',
     'float waveH(vec2 p,float t,vec2 flowDir,float flowAmt){',
-    /* Still lake: calm broad glassy ripples. Moving river: downstream dual-phase flow along exact bends! */
+    /* Still lake: calm broad glassy ripples with wind-gust shimmer. Moving river: downstream flow! */
     ' vec2 w1uv=vec2(p.x*0.72+p.y*0.69,-p.x*0.69+p.y*0.72);',
     ' vec2 w2uv=vec2(p.x*0.92-p.y*0.39,p.x*0.39+p.y*0.92);',
     ' float stillC=wnoise(w1uv*vec2(0.42,1.15)+vec2(t*0.18,-t*0.26))*0.52'
     +' +wnoise(w2uv*vec2(0.78,1.95)+vec2(-t*0.22,t*0.18))*0.26'
     +' +sin(dot(p,vec2(0.84,0.54))*0.52+t*1.15)*0.084'
     +' +sin(dot(p,vec2(-0.42,0.91))*0.86+t*1.55)*0.050;',
+    ' float gust=0.55+0.45*wnoise(p*0.05+vec2(t*0.07,t*0.04));',
+    ' stillC+=gust*(sin(dot(p,vec2(0.84,0.54))*1.6+t*2.3)*0.045'
+    +' +sin(dot(p,vec2(-0.60,0.80))*2.7+t*3.1)*0.025);',
     ' if(flowAmt<0.01)return stillC;',
     ' vec2 fPerp=vec2(-flowDir.y,flowDir.x);',
     ' float ph0=fract(t*0.34);float ph1=fract(t*0.34+0.5);',
@@ -594,7 +599,7 @@ var waterMat=new THREE.ShaderMaterial({
     '  }',
     ' }',
     /* Moving river has stronger rippled normals than calm mirror lake */
-    ' float rip=mix(0.085,0.22,flowAmt)+uDisturb*0.14;',
+    ' float rip=mix(0.15,0.24,flowAmt)+uDisturb*0.14;',
     ' rip*=uRippleStrength*mix(1.0,0.38,smoothstep(32.0,150.0,camDist));',
     ' vec3 n=normalize(vec3((hC-hX)/e*rip-ripGrad.x*2.2-actGrad.x-wakeGrad.x,1.0,',
     '  (hC-hZ)/e*rip-ripGrad.y*2.2-actGrad.y-wakeGrad.y));',

@@ -104,10 +104,29 @@ function spawnSplash(x,y,z,count,spread,up){
   }
   waterFX._sWasAny=true;
 }
+var watNearGeo=null;
+function watWaveLOD(){
+  if(typeof water==='undefined'||!water||typeof waterMat==='undefined'||!waterMat)return;
+  if(!watNearGeo){
+    watNearGeo=new THREE.PlaneGeometry(160,160,96,96);
+    watNearGeo.rotateX(-Math.PI/2);
+  }
+  for(var i=0;i<water.children.length;i++){
+    var m=water.children[i],g=m.userData.farGeo||m.geometry;
+    if(m.material!==waterMat||!g||!g.parameters||g.parameters.width!==160)continue;
+    m.userData.farGeo=g;
+    var e=m.matrixWorld.elements;
+    var cx=(e&&isFinite(e[12]))?e[12]:m.position.x;
+    var cz=(e&&isFinite(e[14]))?e[14]:m.position.z;
+    var d=Math.hypot(Math.max(0,Math.abs(P.pos.x-cx)-80),Math.max(0,Math.abs(P.pos.z-cz)-80));
+    m.geometry=d<30?watNearGeo:g;
+  }
+}
 function updateWaterFX(dt){
   /* Keep subdivided near patch disabled for now so it does not double-draw
      on top of world.js chunk water planes (flicker / extra fill cost). */
   if(waterFX.nearPatch)waterFX.nearPatch.visible=false;
+  watWaveLOD();
   var inst=waterFX.rippleMesh,opArr=waterFX._ripOp,colArr=waterFX._ripCol;
   var m4=waterFX._ripM,vp=waterFX._ripPos,vs=waterFX._ripScale,vq=waterFX._ripQuat;
   var cnt=0,list=waterFX.ripples;
