@@ -28,7 +28,7 @@ var waterFX={disturb:0,ripples:[],splashTimer:0,rippleCap:26,splashScale:1,reflE
       'void main(){',
       ' float band=1.0-abs((vRad-0.84)/0.16);',
       ' float soft=clamp(band,0.0,1.0);soft*=soft;',
-      ' float a=vOp*soft*0.42;',
+      ' float a=vOp*soft*0.78;',
       ' if(a<0.005)discard;',
       ' gl_FragColor=vec4(vCol,a);',
       '}'
@@ -189,6 +189,13 @@ function updateWaterFX(dt){
       if(groundAt(rx2,rz2)<(window.WATER_LEVEL||-0.22)+0.02){
         spawnRipple(rx2,rz2,0.8,0.55,false,(window.WATER_LEVEL||-0.22)+0.05);
       }
+    }
+  }else if(Math.random()<dt*(IS_PHONE?0.9:1.6)){
+    /* Ambient inner lake surface ripples (reuses existing instanced ring mesh — 0 extra draw calls) */
+    var wl=(window.WATER_LEVEL||-0.22);
+    var lx=P.pos.x+rr(-18,18),lz=P.pos.z+rr(-18,18);
+    if(groundAt(lx,lz)<wl-0.08){
+      spawnRipple(lx,lz,rr(1.3,2.6),rr(0.45,0.78),false,wl+0.04);
     }
   }
   /* movement through ANY water (deep lake/river OR shallow edge/puddle/pool) */

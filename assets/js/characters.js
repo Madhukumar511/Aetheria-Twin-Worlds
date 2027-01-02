@@ -290,26 +290,6 @@ player.root.name='procedural-wade-HIDDEN-until-real-GLB';
 player.root.visible=false;
 scene.add(player.root);
 var npcs=[];
-(function makeNPCs(){
-  var defs=[
-    {x:-38.5,z:-12.5,ry:2.6,name:'Martha',line:'Martha: "Nuggets, stranger? Old prospector dropped eight of \'em — trail, bridge, ridge, all over. Follow that gold glint."',
-     cfg:{coat:'#6d3a4a',shirt:'#e6d7bd',vest:'#4a2c38',pants:'#4c4038',hat:'#7a5a34',scarf:'#b08a3e',hair:0x4a2c14,skin:'#d9a878',rifle:false}},
-    {x:-33,z:-19,ry:-0.7,name:'Silas',line:'Silas: "Mind the river after dark, and keep an eye on the sun — lanterns come on at dusk. Press T to hurry time along."',
-     cfg:{coat:'#2f3d33',shirt:'#cbb894',vest:'#23201c',pants:'#3a332a',hat:'#33261a',scarf:'#5a6e46',hair:0x777777,skin:'#b57e56'}},
-    {x:93,z:-52,ry:2.2,name:'June',line:'June: "You made it out to the homestead! There\'s gold up on Pine Ridge if your legs are up for the climb."',
-     cfg:{coat:'#7a4a26',shirt:'#e0d0ae',vest:'#54341e',pants:'#42506b',hat:'#8a6a3c',scarf:'#a03a2c',hair:0x1c120a,skin:'#a06a42',rifle:false}}
-  ];
-  defs.forEach(function(d,i){
-    if(d.cfg.shirt.indexOf(' ')>=0)d.cfg.shirt='#cbb894';
-    d.cfg.simple=true;
-    var c=buildCharacter(d.cfg);
-    c.root.userData.streamLive=true;c.root.userData.streamDist=75;
-    c.root.position.set(d.x,heightAt(d.x,d.z),d.z);
-    c.root.rotation.y=d.ry;
-    scene.add(c.root);
-    colliders.push({x:d.x,z:d.z,r:0.45});
-    npcs.push({c:c,x:d.x,z:d.z,ry:d.ry,name:d.name,line:d.line,phase:i*2.1,wave:0});
-  });
-})();
+/* Legacy procedural frontier NPCs removed — replaced by 20 rigged GLB NPCs in assets/js/npcs20.js */
 
 

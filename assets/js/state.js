@@ -339,6 +339,15 @@ function talk(){
     spawnBurst(P.pos.x,P.pos.y+0.15,P.pos.z,10,0.8,0.9,0xd8c49a);
     return;
   }
+  if(window.__nearestNPC20&&window.__interactNPC20){
+    var n20=window.__nearestNPC20(4.4);
+    if(n20){
+      window.__interactNPC20(n20);
+      setObjective('Talking with '+n20.name+' ('+n20.role+').',
+        'Gold '+P.gold+' / 8 · Landmarks '+P.found+' / '+landmarks.length,8);
+      return;
+    }
+  }
   var best=null,bd=1e9;
   npcs.forEach(function(n){
     var d=Math.hypot(n.x-P.pos.x,n.z-P.pos.z);
