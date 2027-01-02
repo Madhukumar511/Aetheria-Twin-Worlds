@@ -122,6 +122,7 @@ function resetGame(full){
   if(typeof chuteGroup!=='undefined')chuteGroup.visible=false;
   if(typeof setModeButtons==='function')setModeButtons();
   riding=false;driving=false;
+  window.__activeDrivenCar=null;window.__primaryCarState=null;
   carState.x=4.8;carState.z=50.2;carState.ry=-2.48;carState.speed=0;carState.steer=0;
   var __sp=document.getElementById('speedo');if(__sp)__sp.style.display='none';
   horseState.x=-9.2;horseState.z=52.8;horseState.ry=0.65;horseState.speed=0;
@@ -140,6 +141,7 @@ function resetGame(full){
 }
 function enterCar(){
     driving=true;
+    var ac=window.__activeDrivenCar;
     P.pos.x=carState.x;P.pos.z=carState.z;
     P.pos.y=groundAt(P.pos.x,P.pos.z);
     P.facing=carState.ry;P.vel.set(0,0,0);
@@ -147,7 +149,8 @@ function enterCar(){
     camDist=Math.max(camDist,10.5);
     camYaw=P.facing+Math.PI;
     $('speedo').style.display='block';
-    toast('Aetheria GT','W/S drive · A/D steer · Shift boost · Space handbrake · E exit');
+    var cTitle=(ac&&ac.spec&&ac.spec.name)||'Aetheria GT';
+    toast(cTitle,'W/S drive · A/D steer · Shift boost · Space handbrake · E exit');
     setObjective('Drive the valley roads. Recover the gold nuggets — nearest glints near '+
       (nearestNugget()?nearestNugget().label:'the trail')+'.',
       'Gold '+P.gold+' / 8 · Landmarks '+P.found+' / '+landmarks.length,6);
@@ -165,36 +168,58 @@ function enterCar(){
 function talk(){
   if(driving){
     driving=false;
-    carState.x=P.pos.x;carState.z=P.pos.z;carState.ry=P.facing;carState.speed=0;
+    var ac=window.__activeDrivenCar;
+    var exX=P.pos.x,exZ=P.pos.z,exRy=P.facing;
+    var carName=(ac&&ac.spec&&ac.spec.name)||'Aetheria GT';
+    if(ac&&ac.kind&&ac.kind!=='primary'&&ac.ref){
+      ac.ref.x=exX;ac.ref.z=exZ;ac.ref.ry=exRy;
+      if(ac.ref.col){ac.ref.col.x=exX;ac.ref.col.z=exZ;ac.ref.col.rot=exRy;ac.ref.col.active=true;}
+      if(window.__primaryCarState){
+        carState.x=window.__primaryCarState.x;
+        carState.z=window.__primaryCarState.z;
+        carState.ry=window.__primaryCarState.ry;
+      }
+      carState.speed=0;carState.steer=0;
+      window.__activeDrivenCar=null;window.__primaryCarState=null;
+    }else{
+      carState.x=exX;carState.z=exZ;carState.ry=exRy;carState.speed=0;
+      window.__activeDrivenCar=null;window.__primaryCarState=null;
+    }
     if(window.__syncDynamicColliders)window.__syncDynamicColliders();
-    var ex=window.__findSafeExit?window.__findSafeExit(P.pos.x,P.pos.z,P.facing,2.05)
-      :{x:P.pos.x+Math.cos(P.facing)*2.05,z:P.pos.z-Math.sin(P.facing)*2.05};
+    var ex=window.__findSafeExit?window.__findSafeExit(exX,exZ,exRy,2.05)
+      :{x:exX+Math.cos(exRy)*2.05,z:exZ-Math.sin(exRy)*2.05};
     P.pos.x=ex.x;P.pos.z=ex.z;
     P.pos.y=groundAt(P.pos.x,P.pos.z);
     P.vel.set(0,0,0);
-    if(window.__setGrassHeroPad)window.__setGrassHeroPad(carState.x,carState.z);
+    if(window.__setGrassHeroPad)window.__setGrassHeroPad(exX,exZ);
     $('speedo').style.display='none';
     if(window.__engineGain)window.__engineGain.gain.value=0;
     if(typeof animPlay==='function')animPlay('interact-carExit',0.95,0.6);
-    toast('Aetheria GT','Parked. Press E beside it to drive again');
+    toast(carName,'Parked. Press E beside it to drive again');
     noiseBurst(0.12,500,0.05);
     return;
   }
   if(!riding&&Math.hypot(carState.x-P.pos.x,carState.z-P.pos.z)<3.9){
+    window.__activeDrivenCar={kind:'primary',g:carGroup,wheels:carWheels,steerWheels:carSteerWheels,spec:window.__carSpec};
+    window.__primaryCarState=null;
     if(typeof animPlay==='function')animPlay('interact-carEnter',0.95,0.55);
     if(typeof ANIM!=='undefined')ANIM.pendingDrive=0.42;
     else enterCar();
     return;
   }
+  /* Drive parked world fleet cars DIRECTLY — zero model swap! */
   if(!riding&&window.__parkedCars){
     for(var pci=0;pci<window.__parkedCars.length;pci++){
       var pc=window.__parkedCars[pci];
-      if(pc.m.visible&&Math.hypot(pc.x-P.pos.x,pc.z-P.pos.z)<4.2){
-        if(typeof window.setActiveVehicle==='function')window.setActiveVehicle(pc.k,false);
-        carState.x=pc.x;carState.z=pc.z;carState.ry=pc.ry;carState.speed=0;
-        carGroup.position.set(pc.x,groundAt(pc.x,pc.z),pc.z);
-        carGroup.rotation.y=pc.ry;
-        pc.m.visible=false;if(pc.col){pc.col.active=false;pc.col.r=0;}
+      if(pc.m&&pc.m.visible&&Math.hypot(pc.x-P.pos.x,pc.z-P.pos.z)<4.2){
+        window.__primaryCarState={x:carState.x,z:carState.z,ry:carState.ry};
+        window.__activeDrivenCar={
+          kind:'parked',ref:pc,g:pc.m,
+          wheels:pc.wheels||[],steerWheels:pc.steerWheels||[],
+          spec:(typeof VEHICLE_SPECS!=='undefined'&&VEHICLE_SPECS[pc.k])||{name:'Parked '+pc.k.toUpperCase(),maxSpeed:36,torque:15.2,offroad:0.72,drift:0.28,lift:0.035}
+        };
+        carState.x=pc.x;carState.z=pc.z;carState.ry=pc.ry;carState.speed=0;carState.steer=0;
+        if(pc.col)pc.col.active=false;
         if(window.__syncDynamicColliders)window.__syncDynamicColliders();
         if(typeof animPlay==='function')animPlay('interact-carEnter',0.95,0.55);
         if(typeof ANIM!=='undefined')ANIM.pendingDrive=0.42;
@@ -203,7 +228,7 @@ function talk(){
       }
     }
   }
-  /* Steal any moving Neon City NPC traffic car! */
+  /* Steal any Neon City traffic car DIRECTLY — zero model swap, stays parked where exited! */
   if(!riding&&window.__cityTraffic&&window.__cityTraffic.length){
     var bestTC=null,bestTCD=4.9;
     for(var tci=0;tci<window.__cityTraffic.length;tci++){
@@ -212,16 +237,19 @@ function talk(){
       var tcd=Math.hypot(tc.x-P.pos.x,tc.z-P.pos.z);
       if(tcd<bestTCD){bestTCD=tcd;bestTC=tc;}
     }
-    if(bestTC){
-      if(typeof window.setActiveVehicle==='function')window.setActiveVehicle(bestTC.k||'hyper',false);
-      carState.x=bestTC.x;carState.z=bestTC.z;carState.ry=bestTC.ry;carState.speed=0;
-      carGroup.position.set(bestTC.x,groundAt(bestTC.x,bestTC.z),bestTC.z);
-      carGroup.rotation.y=bestTC.ry;
-      bestTC.active=false;bestTC.respawnT=22;
-      if(bestTC.c&&bestTC.c.g)bestTC.c.g.visible=false;
+    if(bestTC&&bestTC.c&&bestTC.c.g){
+      window.__primaryCarState={x:carState.x,z:carState.z,ry:carState.ry};
+      bestTC.stolen=true;bestTC.active=true;bestTC.respawnT=0;
       if(bestTC.col)bestTC.col.active=false;
+      bestTC.c.g.visible=true;
+      window.__activeDrivenCar={
+        kind:'traffic',ref:bestTC,g:bestTC.c.g,
+        wheels:bestTC.c.wheels||[],steerWheels:[],
+        spec:{name:'City '+(bestTC.k||'GT').toUpperCase(),maxSpeed:38,torque:15.5,offroad:0.72,drift:0.30,lift:0}
+      };
+      carState.x=bestTC.x;carState.z=bestTC.z;carState.ry=bestTC.ry;carState.speed=0;carState.steer=0;
       if(window.__syncDynamicColliders)window.__syncDynamicColliders();
-      toast('Car Stolen!','You grabbed a city '+bestTC.k.toUpperCase()+' · E to exit');
+      toast('Car Entered!','Driving this '+bestTC.k.toUpperCase()+' directly · E to park');
       if(typeof noiseBurst==='function')noiseBurst(0.22,360,0.08);
       if(typeof animPlay==='function')animPlay('interact-carEnter',0.95,0.55);
       if(typeof ANIM!=='undefined')ANIM.pendingDrive=0.35;

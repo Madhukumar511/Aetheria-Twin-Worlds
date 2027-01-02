@@ -283,23 +283,23 @@ function std(o){var m=new THREE.MeshStandardMaterial(o);m.envMapIntensity=0.18;r
 var MAT={
   wood:std({map:texWood,color:0xb28a68,roughness:0.85}),
   woodDark:std({map:texWoodDark,color:0x9a7a5e,roughness:0.88}),
-  roof:std({map:texRoof,color:0xa88972,roughness:0.92}),
-  stone:std({map:texStone,color:0x8f8a82,roughness:0.95}),
-  iron:std({color:0x3a3d42,roughness:0.45,metalness:0.85}),
-  brass:std({color:0xc9973f,roughness:0.3,metalness:0.95}),
+  roof:std({map:texRoof,color:0xa88972,roughness:0.72,metalness:0.06}),
+  stone:std({map:texStone,color:0x8f8a82,roughness:0.88}),
+  iron:std({color:0x3a3d42,roughness:0.42,metalness:0.85}),
+  brass:std({color:0xc9973f,roughness:0.28,metalness:0.95}),
   gold:std({color:0xffc63e,roughness:0.22,metalness:1,emissive:0x8a5a00,emissiveIntensity:0.55}),
-  glassDark:std({color:0x1c2a30,roughness:0.12,metalness:0.4}),
-  windowLit:std({color:0x59431c,roughness:0.4,emissive:0xffa63e,emissiveIntensity:0}),
+  glassDark:std({color:0x1b2d38,roughness:0.09,metalness:0.55}),
+  windowLit:std({color:0x4b5c66,roughness:0.16,metalness:0.35,emissive:0xffa63e,emissiveIntensity:0}),
   lampGlass:std({color:0x6b4c1c,roughness:0.3,emissive:0xffb84e,emissiveIntensity:0.15}),
   rock:std({map:texStone,color:0x8a7c6a,roughness:0.97}),
   trunk:std({map:texBark,color:0x8a6f55,roughness:0.97}),
   pine:std({map:texNeedles,color:0x5f7f52,roughness:1}),
   leaf:std({map:texOakPhoto||texLeaves,color:0xffffff,roughness:1})
 };
-MAT.gold.envMapIntensity=1.4;MAT.brass.envMapIntensity=1.1;
-MAT.iron.envMapIntensity=1.25;MAT.glassDark.envMapIntensity=1.7;
-MAT.wood.envMapIntensity=0.2;MAT.woodDark.envMapIntensity=0.18;
-MAT.roof.envMapIntensity=0.14;MAT.stone.envMapIntensity=0.14;MAT.leaf.envMapIntensity=0.05;MAT.pine.envMapIntensity=0.1;
-MAT.windowLit.envMapIntensity=0.9;
+MAT.gold.envMapIntensity=1.45;MAT.brass.envMapIntensity=1.25;
+MAT.iron.envMapIntensity=1.35;MAT.glassDark.envMapIntensity=1.95;
+MAT.wood.envMapIntensity=0.34;MAT.woodDark.envMapIntensity=0.30;
+MAT.roof.envMapIntensity=0.45;MAT.stone.envMapIntensity=0.28;MAT.leaf.envMapIntensity=0.05;MAT.pine.envMapIntensity=0.1;
+MAT.windowLit.envMapIntensity=1.65;
 
 

@@ -119,7 +119,7 @@ function watWaveLOD(){
     var cx=(e&&isFinite(e[12]))?e[12]:m.position.x;
     var cz=(e&&isFinite(e[14]))?e[14]:m.position.z;
     var d=Math.hypot(Math.max(0,Math.abs(P.pos.x-cx)-80),Math.max(0,Math.abs(P.pos.z-cz)-80));
-    m.geometry=d<30?watNearGeo:g;
+    m.geometry=d<55?watNearGeo:g;
   }
 }
 function updateWaterFX(dt){

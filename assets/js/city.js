@@ -365,6 +365,16 @@ window.__isInCity=function(x,z){
     /* interior floor */
     var fl=new THREE.Mesh(new THREE.BoxGeometry(W,0.16,D),floorM);
     fl.position.y=0.08;fl.receiveShadow=true;sg.add(fl);
+    /* solid terrain-anchored foundation skirt + front doorway step */
+    var sMinH=Math.min(
+      heightAt(cfg.x-W/2,cfg.z-D/2),heightAt(cfg.x+W/2,cfg.z-D/2),
+      heightAt(cfg.x-W/2,cfg.z+D/2),heightAt(cfg.x+W/2,cfg.z+D/2),GY
+    );
+    var sSkirtH=(GY+0.14-sMinH)+1.4;
+    var sPlinth=box(W+0.55,sSkirtH,D+0.55,trimMat,0,-sSkirtH/2+0.08,0);
+    sPlinth.receiveShadow=true;sg.add(sPlinth);
+    var stepM=std({color:0x9c9890,roughness:0.78,metalness:0.06});
+    sg.add(box(DW+1.2,0.12,0.62,stepM,0,0.06,D/2+0.30));
     /* roof + overhang canopy */
     var rf=box(W+0.6,0.45,D+0.6,trimMat,0,H+0.2,0);rf.castShadow=true;sg.add(rf);
     var canopy=box(W+0.4,0.18,1.9,trimMat,0,DH+0.55,D/2+0.88);canopy.castShadow=true;sg.add(canopy);
@@ -384,7 +394,8 @@ window.__isInCity=function(x,z){
     sg.add(box(sideW,H,T,wallExt,(DW/2+sideW/2),H/2,D/2-T/2));
     sg.add(box(DW,H-DH,T,wallExt,0,DH+(H-DH)/2,D/2-T/2));
     /* Front display windows on left/right panels */
-    var winGlass=std({color:0x1b3446,emissive:cfg.accentInt,emissiveIntensity:0.28,roughness:0.15,metalness:0.6});
+    var winGlass=std({color:0x36607d,emissive:cfg.accentInt,emissiveIntensity:0.52,roughness:0.09,metalness:0.70});
+    winGlass.envMapIntensity=2.1;
     sg.add(box(sideW*0.68,2.2,0.08,winGlass,-(DW/2+sideW/2),1.75,D/2+0.02));
     sg.add(box(sideW*0.68,2.2,0.08,winGlass,(DW/2+sideW/2),1.75,D/2+0.02));
 
@@ -521,15 +532,28 @@ window.__isInCity=function(x,z){
         if(overlap)continue;
 
         var fMat=facades[Math.floor(rnd()*facades.length)];
+        var tMinH=Math.min(
+          heightAt(px-bw/2-1,pz-bd/2-1),heightAt(px+bw/2+1,pz-bd/2-1),
+          heightAt(px-bw/2-1,pz+bd/2+1),heightAt(px+bw/2+1,pz+bd/2+1),
+          heightAt(px,pz),GY
+        );
+        var baseTop=GY+0.72;
+        var baseBot=tMinH-2.2;
+        var baseH=baseTop-baseBot;
         var tower=new THREE.Mesh(new THREE.BoxGeometry(bw,bh,bd),fMat);
-        tower.position.set(px,GY+bh/2,pz);
+        tower.position.set(px,baseTop+bh/2-0.08,pz);
         tower.castShadow=true;tower.receiveShadow=true;g.add(tower);
-        /* recessed parapet + roof slab + grounded plinth */
-        var cap=box(bw+0.6,0.75,bd+0.6,roofMat,px,GY+bh+0.35,pz);g.add(cap);
-        g.add(box(bw+1.5,1.5,bd+1.5,trimMat,px,GY-0.45,pz));
+        /* recessed parapet + roof slab + deep terrain-anchored stepped base plinth */
+        var cap=box(bw+0.6,0.75,bd+0.6,roofMat,px,baseTop+bh+0.28,pz);g.add(cap);
+        var plinthDeep=box(bw+1.9,baseH,bd+1.9,trimMat,px,baseBot+baseH/2,pz);
+        plinthDeep.receiveShadow=true;g.add(plinthDeep);
+        var ledgeMat=std({color:0x7c7a74,roughness:0.64,metalness:0.14});
+        var plinthLedge=box(bw+2.0,0.28,bd+2.0,ledgeMat,px,baseTop-0.14,pz);
+        plinthLedge.receiveShadow=true;g.add(plinthLedge);
+        var topY=baseTop+bh+0.68;
         /* penthouse box on taller towers */
         if(bh>20&&!helipadTowerPos){
-          helipadTowerPos={x:px,y:GY+bh+0.78,z:pz};
+          helipadTowerPos={x:px,y:topY+0.02,z:pz};
           var padTex=canvasTex(256,256,function(gg,w,h){
             gg.fillStyle='#3a3e44';gg.fillRect(0,0,w,h);
             gg.strokeStyle='#f5c442';gg.lineWidth=14;
@@ -540,35 +564,69 @@ window.__isInCity=function(x,z){
           });
           var pad=new THREE.Mesh(new THREE.PlaneGeometry(9.5,9.5),
             std({map:padTex,roughness:0.75}));
-          pad.rotation.x=-Math.PI/2;pad.position.set(px,GY+bh+0.78,pz);g.add(pad);
+          pad.rotation.x=-Math.PI/2;pad.position.set(px,topY+0.02,pz);g.add(pad);
         }else if(bh>22){
-          g.add(box(bw*0.45,2.6,bd*0.42,roofMat,px,GY+bh+2.0,pz));
+          g.add(box(bw*0.45,2.6,bd*0.42,roofMat,px,topY+1.22,pz));
         }
-        var lobby=box(bw*0.66,3.4,0.42,MAT.glassDark,px,GY+1.7,pz+bd/2+0.2);g.add(lobby);
-        var awning=box(bw*0.74,0.16,2.2,awningMats[Math.floor(rnd()*awningMats.length)],
-          px,GY+3.75,pz+bd/2+1.1);
-        awning.rotation.x=0.25;g.add(awning);
-        boxes.push({x:px,z:pz,hw:bw/2+0.2,hd:bd/2+0.2,rot:0,y:GY,skirt:1.3,city:true});
+        /* Framed reflective glass lobby + double doors + 4 granite entrance stairs + handrails */
+        var lobbyW=bw*0.58,frontZ=pz+bd/2+0.02;
+        var lobbyGlass=std({color:0x3e6c8c,roughness:0.08,metalness:0.72,emissive:0x23384c,emissiveIntensity:0.55});
+        lobbyGlass.envMapIntensity=2.3;
+        var doorFrame=box(lobbyW+0.56,3.55,0.52,trimMat,px,baseTop+1.74,frontZ+0.12);
+        doorFrame.castShadow=true;g.add(doorFrame);
+        var lobby=box(lobbyW,3.22,0.44,lobbyGlass,px,baseTop+1.62,frontZ+0.20);g.add(lobby);
+        g.add(box(0.14,3.22,0.50,MAT.iron,px,baseTop+1.62,frontZ+0.24));
+        [-0.28,0.28].forEach(function(hx){
+          g.add(box(0.06,0.52,0.10,MAT.brass,px+hx,baseTop+1.28,frontZ+0.48));
+        });
+        var stairW=lobbyW*0.72,stairBaseY=GY+0.08,steps=4;
+        var rise=(baseTop-stairBaseY)/steps,run=0.42;
+        var stairStartZ=frontZ+0.08,stairRunLen=run*steps+0.42;
+        for(var si=0;si<steps;si++){
+          var sh=stairBaseY+rise*(si+1);
+          var stDepth=run*(steps-si)+0.42;
+          var stBox=box(stairW,sh-(tMinH-0.4),stDepth,ledgeMat,
+            px,(sh+(tMinH-0.4))/2,stairStartZ+stDepth/2);
+          stBox.receiveShadow=true;g.add(stBox);
+        }
+        var stairEndZ=stairStartZ+stairRunLen;
+        [-1,1].forEach(function(sd){
+          var rx=px+sd*(stairW/2+0.18);
+          var cwH=baseTop-stairBaseY+0.45;
+          g.add(box(0.34,cwH,stairRunLen,ledgeMat,
+            rx,stairBaseY+cwH/2-0.08,stairStartZ+stairRunLen/2));
+          var railLen=Math.hypot(stairRunLen,baseTop-stairBaseY);
+          var railAng=Math.atan2(baseTop-stairBaseY,stairRunLen);
+          var rail=box(0.07,0.07,railLen,MAT.iron,rx,
+            (baseTop+stairBaseY)/2+0.68,stairStartZ+stairRunLen/2);
+          rail.rotation.x=railAng;g.add(rail);
+          g.add(box(0.07,0.72,0.07,MAT.iron,rx,stairBaseY+0.36,stairEndZ-0.08));
+          g.add(box(0.07,0.72,0.07,MAT.iron,rx,baseTop+0.36,stairStartZ+0.12));
+        });
+        var awning=box(lobbyW+1.2,0.18,2.2,awningMats[Math.floor(rnd()*awningMats.length)],
+          px,baseTop+3.72,frontZ+1.18);
+        awning.rotation.x=0.22;g.add(awning);
+        boxes.push({x:px,z:pz,hw:bw/2+0.45,hd:bd/2+0.45,rot:0,y:baseTop,skirt:baseH,city:true});
         [-bw/2,bw/2].forEach(function(off){
-          towerFins.push({p:new THREE.Vector3(px+off,GY+bh/2,pz+bd/2+0.12),s:new THREE.Vector3(1,bh,1)});
-          towerFins.push({p:new THREE.Vector3(px+off,GY+bh/2,pz-bd/2-0.12),s:new THREE.Vector3(1,bh,1)});
+          towerFins.push({p:new THREE.Vector3(px+off,baseTop+bh/2-0.08,pz+bd/2+0.12),s:new THREE.Vector3(1,bh,1)});
+          towerFins.push({p:new THREE.Vector3(px+off,baseTop+bh/2-0.08,pz-bd/2-0.12),s:new THREE.Vector3(1,bh,1)});
         });
         for(var ai=0;ai<3;ai++){
-          acUnits.push({p:new THREE.Vector3(px+rr(-bw/3,bw/3),GY+bh+1.1,pz+rr(-bd/3,bd/3)),
+          acUnits.push({p:new THREE.Vector3(px+rr(-bw/3,bw/3),topY+0.45,pz+rr(-bd/3,bd/3)),
             ry:rr(0,3),s:new THREE.Vector3(1,1,1)});
         }
         if(bh>24){
           var neonCols=[0xffca72,0xffb156,0xffe8c2];
           var stripM=new THREE.MeshBasicMaterial({color:neonCols[Math.floor(rnd()*neonCols.length)]});
           var strip=new THREE.Mesh(new THREE.BoxGeometry(bw+0.64,0.34,bd+0.64),stripM);
-          strip.position.set(px,GY+bh-0.42,pz);g.add(strip);
+          strip.position.set(px,baseTop+bh-0.46,pz);g.add(strip);
         }
         if(bh>29){
           var beacon=new THREE.Mesh(new THREE.SphereGeometry(0.34,10,8),
             std({color:0x440d0d,emissive:0xff2233,emissiveIntensity:2}));
-          beacon.position.set(px,GY+bh+1.8,pz);beacon.userData.noMerge=true;g.add(beacon);
+          beacon.position.set(px,topY+1.6,pz);beacon.userData.noMerge=true;g.add(beacon);
           beacons.push(beacon);
-          g.add(cyl(0.05,0.08,3.6,MAT.iron,px,GY+bh+1.8,pz,7));
+          g.add(cyl(0.05,0.08,3.6,MAT.iron,px,topY+1.6,pz,7));
         }
       }
     });
@@ -834,8 +892,20 @@ window.__isInCity=function(x,z){
 
     var distCity=Math.hypot(px-CX,pz-CZ);
     if(window.__cityHeli)heli.visible=distCity<(IS_DESKTOP?260:155);
-    /* Traffic cars (distance-culled + gentle slowdown near player so you can steal them!) */
+    /* Traffic cars (distance-culled + stealable directly with zero model swap!) */
     window.__cityTraffic.forEach(function(tc){
+      var isDriven=window.__activeDrivenCar&&window.__activeDrivenCar.ref===tc;
+      if(isDriven){
+        tc.c.g.visible=true;
+        if(tc.col)tc.col.active=false;
+        return;
+      }
+      if(tc.stolen){
+        var dSt=Math.hypot(px-tc.x,pz-tc.z);
+        tc.c.g.visible=dSt<(IS_DESKTOP?220:130);
+        if(tc.col){tc.col.x=tc.x;tc.col.z=tc.z;tc.col.rot=tc.ry;tc.col.active=true;}
+        return;
+      }
       if(!tc.active){
         tc.respawnT-=dt;
         if(tc.respawnT<=0){
@@ -852,7 +922,7 @@ window.__isInCity=function(x,z){
       tc.x=pt.x;tc.z=pt.z;tc.ry=pt.ry;
       tc.col.x=pt.x;tc.col.z=pt.z;tc.col.rot=pt.ry;
       if(!visCar)return;
-      tc.c.g.position.set(pt.x,GY+0.12,pt.z);
+      tc.c.g.position.set(pt.x,groundAt(pt.x,pt.z),pt.z);
       tc.c.g.rotation.y=pt.ry;
       tc.c.wheels.forEach(function(w){w.rotation.x+=dt*9*mult;});
     });
@@ -896,7 +966,7 @@ window.__isInCity=function(x,z){
       var nx=lerp(n.x1,n.x2,n.t),nz=lerp(n.z1,n.z2,n.t);
       n.ry=Math.atan2((n.x2-n.x1)*n.dir,(n.z2-n.z1)*n.dir);
       n.x=nx;n.z=nz;
-      n.c.root.position.set(nx,GY+0.16,nz);
+      n.c.root.position.set(nx,groundAt(nx,nz),nz);
       n.c.root.rotation.y=n.ry;
       poseWalk(n.c,t*4.6+n.phase,0.72,0.04);
     });

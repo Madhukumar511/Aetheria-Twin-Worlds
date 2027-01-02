@@ -419,16 +419,21 @@ window.__spawnRealParkedFleet=function(gtModel,coupeModel){
     });
     clone.name='parked-'+sp.k;
     clone.position.set(sp.x,groundAt(sp.x,sp.z)+(spec.lift||0),sp.z);
+    clone.rotation.order='YXZ';
     clone.rotation.y=sp.ry;
     applyVehicleLivery(clone,spec);
+    var pWheels=['wheelFL','wheelFR','wheelRL','wheelRR'].map(function(n){
+      return typeof nodeByName==='function'?nodeByName(clone,n+'_spin'):null;}).filter(Boolean);
+    var pSteer=['wheelFL','wheelFR'].map(function(n){
+      return typeof nodeByName==='function'?nodeByName(clone,n+'_steer'):null;}).filter(Boolean);
     clone.userData.streamDist=IS_DESKTOP?180:115;
     scene.add(clone);
     if(typeof registerStreamable==='function')registerStreamable(clone);
     else (window.__pendingStreamables=window.__pendingStreamables||[]).push(clone);
-    var col={x:sp.x,z:sp.z,hw:1.0,hd:2.4,rot:sp.ry,active:true,tag:'parked-car'};
+    var col={x:sp.x,z:sp.z,hw:1.0,hd:2.4,rot:sp.ry,active:true,tag:'parked-'+sp.k};
     window.__dynamicColliders=window.__dynamicColliders||[];
     window.__dynamicColliders.push(col);
-    window.__parkedCars.push({k:sp.k,x:sp.x,z:sp.z,ry:sp.ry,m:clone,col:col});
+    window.__parkedCars.push({k:sp.k,x:sp.x,z:sp.z,ry:sp.ry,m:clone,col:col,wheels:pWheels,steerWheels:pSteer});
     if(window.__refreshGrassNear)window.__refreshGrassNear(sp.x,sp.z,3.6);
   });
 };

@@ -160,15 +160,20 @@ function animateWorld(dt){
     }
     if(ANIM.debugOn&&frameCount%8===0)animUpdateDebugHUD();
   }
-  /* supercar: body pitch/roll from terrain, wheels, lights */
-  var suspension=driving?Math.sin(elapsed*23)*0.008*clamp(P.speedNow/20,0,1)
+  /* supercar / directly-driven world car: body pitch/roll from terrain, road-flush wheels */
+  var activeCar=window.__activeDrivenCar;
+  var altDriven=driving&&activeCar&&activeCar.kind&&activeCar.kind!=='primary'&&activeCar.g;
+  var drivenObj=altDriven?activeCar.g:carGroup;
+  var drivenWheels=altDriven?(activeCar.wheels||[]):carWheels;
+  var drivenSteer=altDriven?(activeCar.steerWheels||[]):carSteerWheels;
+  var suspension=driving?Math.sin(elapsed*23)*0.006*clamp(P.speedNow/20,0,1)
     +(pathDist(carState.x,carState.z)>4.2&&gameMode==='open'
-      ?Math.sin(elapsed*31)*0.02*clamp(P.speedNow/16,0,1):0):0;
-  var carLift=(window.__carSpec&&window.__carSpec.lift)||0;
-  carGroup.position.set(carState.x,
-    (driving?P.pos.y:heightAt(carState.x,carState.z))+carLift+suspension,carState.z);
-  carGroup.rotation.order='YXZ';
-  carGroup.rotation.y=carState.ry;
+      ?Math.sin(elapsed*31)*0.016*clamp(P.speedNow/16,0,1):0):0;
+  var carLift=(altDriven&&activeCar.spec&&activeCar.spec.lift!=null)?activeCar.spec.lift:((window.__carSpec&&window.__carSpec.lift)||0);
+  var baseGround=driving?P.pos.y:groundAt(carState.x,carState.z);
+  drivenObj.position.set(carState.x,baseGround+carLift+suspension,carState.z);
+  drivenObj.rotation.order='YXZ';
+  drivenObj.rotation.y=carState.ry;
   var cSin=Math.sin(carState.ry),cCos=Math.cos(carState.ry);
   var gAhead=groundAt(carState.x+cSin*2.0,carState.z+cCos*2.0);
   var gBehind=groundAt(carState.x-cSin*2.0,carState.z-cCos*2.0);
@@ -180,19 +185,31 @@ function animateWorld(dt){
   var spK=Math.min(1,(dt||0.016)*9.5);
   carState._spPitch=lerp(carState._spPitch,targetPitch,spK);
   carState._spRoll=lerp(carState._spRoll,targetRoll,spK);
-  carGroup.position.y+=Math.abs(carState._spPitch)*0.18+Math.abs(carState._spRoll)*0.12;
-  carGroup.rotation.x=carState._spPitch+(driving?carDyn.pitch:0);
-  carGroup.rotation.z=carState._spRoll+(driving?carDyn.roll:0);
+  /* Only add tiny underbody clearance on steep off-road slopes; zero hover on flat roads/streets */
+  var slopeLift=Math.max(0,Math.abs(carState._spPitch)-0.08)*0.10+Math.max(0,Math.abs(carState._spRoll)-0.08)*0.08;
+  drivenObj.position.y+=slopeLift;
+  drivenObj.rotation.x=carState._spPitch+(driving?carDyn.pitch:0);
+  drivenObj.rotation.z=carState._spRoll+(driving?carDyn.roll:0);
+  if(altDriven&&activeCar.ref){
+    activeCar.ref.x=carState.x;activeCar.ref.z=carState.z;activeCar.ref.ry=carState.ry;
+    if(window.__primaryCarState){
+      var pcs=window.__primaryCarState;
+      var pLift=(window.__carSpec&&window.__carSpec.lift)||0;
+      carGroup.position.set(pcs.x,groundAt(pcs.x,pcs.z)+pLift,pcs.z);
+      carGroup.rotation.order='YXZ';
+      carGroup.rotation.set(0,pcs.ry,0);
+    }
+  }
   if(!window.__carAO&&typeof actorAO==='function'){
-    window.__carAO=actorAO(2.6);window.__carAO.material.opacity=0.42;}
+    window.__carAO=actorAO(2.6);window.__carAO.material.opacity=0.48;}
   if(window.__carAO){
     window.__carAO.position.set(carState.x,
-      groundAt(carState.x,carState.z)+0.04,carState.z);
+      groundAt(carState.x,carState.z)+0.025,carState.z);
     window.__carAO.rotation.y=carState.ry;
     window.__carAO.scale.set(1,1,1.9);
   }
-  carWheels.forEach(function(w){w.rotation.x=carState.wheelSpin;});
-  carSteerWheels.forEach(function(w){w.rotation.y=-carState.steer*0.52;});
+  drivenWheels.forEach(function(w){w.rotation.x=carState.wheelSpin;});
+  drivenSteer.forEach(function(w){w.rotation.y=-carState.steer*0.52;});
   /* GT rig: per-wheel suspension travel from ground under each
      corner + bounce spring; body lean/dive already in carDyn
      pitch/roll springs (physics.js). Doors/hood swing on their
@@ -1069,7 +1086,10 @@ function _stepDynamicRes(ema){
     }
   }else __perf.thermalBreachCount=0;
   var effFloor=__perf.thermalActive?Math.min(qualityFloor,thFloor):qualityFloor;
-  if(ema>(IS_DESKTOP?19.5:18.5)&&renderScale>effFloor){
+  __perf.targetFps=IS_DESKTOP?60:30;
+  var dropMs=IS_DESKTOP?16.5:18.5;
+  var climbMs=IS_DESKTOP?14.8:17.2;
+  if(ema>dropMs&&renderScale>effFloor){
     __perf.goodEvals=0;
     __perf.slowEvals=(__perf.slowEvals||0)+1;
     if(__perf.slowEvals>=2){
@@ -1081,18 +1101,18 @@ function _stepDynamicRes(ema){
       if(renderScale<=0.85){useBloom=false;setGrass(0.45);}
       return 75;
     }
-  }else if(ema>0&&ema<(IS_DESKTOP?15.8:17.2)&&renderScale<qualityMaxScale&&
-      (IS_DESKTOP||++__perf.goodEvals>=8)){
+  }else if(ema>0&&ema<climbMs&&renderScale<qualityMaxScale&&
+      ++__perf.goodEvals>=(IS_DESKTOP?2:8)){
     __perf.goodEvals=0;
     __perf.slowEvals=0;
-    renderScale=Math.min(qualityMaxScale,+(renderScale+0.05).toFixed(2));
+    renderScale=Math.min(qualityMaxScale,+(renderScale+(IS_DESKTOP?0.06:0.05)).toFixed(2));
     renderer.setPixelRatio(renderScale);
     if(composer)composer.setPixelRatio(renderScale);
     if(composer)onResize();
     if(renderScale>0.98&&composer&&!__composerFailed){
       useBloom=IS_DESKTOP;setGrass(IS_PHONE?0.60:1);}
     return 110;
-  }else __perf.slowEvals=0;
+  }else if(ema>=climbMs){__perf.goodEvals=0;__perf.slowEvals=0;}
   return 0;
 }
 window.__stepDynamicRes=_stepDynamicRes;
@@ -1327,13 +1347,18 @@ function frame(ts){
       if(started&&!__perf.govReset){__perf.govReset=true;
         if(__drawScale<0.85){__drawScale=0.85;
           window.__drawScale=__drawScale;updateStreaming();}}
-      if(__perf.draws>180&&
+      var maxDS=IS_DESKTOP?1.25:1.0;
+      var drawHi=IS_DESKTOP?260:180;
+      var drawLo=IS_DESKTOP?220:150;
+      var slowMS=(IS_DESKTOP&&__perf.ms>16.5);
+      var fastMS=(!IS_DESKTOP||__perf.ms<14.8);
+      if((__perf.draws>drawHi||slowMS)&&
          __drawScale>(started?0.50:0.65)){
-        __drawScale=Math.max(started?0.50:0.65,__drawScale*0.84);
+        __drawScale=Math.max(started?0.50:0.65,__drawScale*(IS_DESKTOP?0.90:0.84));
         window.__drawScale=__drawScale;
         updateStreaming();
-      }else if(__perf.draws<150&&__drawScale<1){
-        __drawScale=Math.min(1,__drawScale*1.08);
+      }else if(__perf.draws<drawLo&&fastMS&&__drawScale<maxDS){
+        __drawScale=Math.min(maxDS,__drawScale*1.08);
         window.__drawScale=__drawScale;
         updateStreaming();
       }

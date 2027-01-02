@@ -69,6 +69,13 @@
       root.name = 'enterable-' + def.id;
       root.position.set(def.x, gy, def.z);
       root.rotation.y = def.ry;
+      var hwS = def.W * 0.5 + 0.25, hdS = def.D * 0.5 + 0.25;
+      var minH = Math.min(cornerY(-hwS, -hdS), cornerY(hwS, -hdS), cornerY(-hwS, hdS), cornerY(hwS, hdS), gy);
+      var skirtH = (gy - minH) + 1.4;
+      var plinthS = new THREE.Mesh(new THREE.BoxGeometry(def.W + 0.45, skirtH, def.D + 0.45), MAT.stone);
+      plinthS.position.set(0, -skirtH / 2 + 0.14, 0);
+      plinthS.receiveShadow = true;
+      root.add(plinthS);
       root.traverse(function (o) {
         if (o.isMesh) {
           o.castShadow = IS_DESKTOP;
@@ -79,13 +86,19 @@
             if (!m || m.userData._warmed) return;
             m.userData._warmed = true;
             var nm = (m.name || '').toLowerCase();
-            if (nm.indexOf('glow') >= 0 || nm.indexOf('lamp') >= 0 || nm.indexOf('win') >= 0) {
+            if (nm.indexOf('glass') >= 0 || nm.indexOf('win') >= 0) {
+              if (m.emissive) { m.emissive.setHex(0xffd28a); m.emissiveIntensity = Math.max(m.emissiveIntensity || 0, 0.95); }
+              if (m.roughness !== undefined) m.roughness = 0.14;
+              if (m.metalness !== undefined) m.metalness = Math.max(m.metalness, 0.45);
+              m.envMapIntensity = 1.9;
+            } else if (nm.indexOf('glow') >= 0 || nm.indexOf('lamp') >= 0) {
               if (m.emissive) { m.emissive.setHex(0xffd28a); m.emissiveIntensity = Math.max(m.emissiveIntensity || 0, 1.35); }
+              m.envMapIntensity = 1.1;
             } else if (m.emissive) {
               m.emissive.setHex(0x523c26);
               m.emissiveIntensity = Math.max(m.emissiveIntensity || 0, 0.34);
+              m.envMapIntensity = 0.45;
             }
-            m.envMapIntensity = 0.65;
           });
         }
       });

@@ -46,12 +46,20 @@ function rebuildColliderHash(){
 window.__dynamicColliders=window.__dynamicColliders||[];
 window.__syncDynamicColliders=function(){
   if(typeof carCollider!=='undefined'&&carCollider&&typeof carState!=='undefined'){
-    carCollider.x=carState.x;
-    carCollider.z=carState.z;
+    var ac=window.__activeDrivenCar;
+    if(ac&&ac.kind&&ac.kind!=='primary'&&window.__primaryCarState){
+      carCollider.x=window.__primaryCarState.x;
+      carCollider.z=window.__primaryCarState.z;
+      carCollider.rot=window.__primaryCarState.ry;
+      carCollider.active=true;
+    }else{
+      carCollider.x=carState.x;
+      carCollider.z=carState.z;
+      carCollider.rot=carState.ry;
+      carCollider.active=(typeof driving==='undefined'||!driving);
+    }
     carCollider.hw=1.0;
     carCollider.hd=2.4;
-    carCollider.rot=carState.ry;
-    carCollider.active=(typeof driving==='undefined'||!driving);
   }
   if(typeof horseState!=='undefined'){
     var hs=Math.sin(horseState.ry),hc=Math.cos(horseState.ry);
@@ -230,7 +238,7 @@ function drivePhysics(dt){
   __evalWetState(P.pos.x,P.pos.z,P.pos.y,groundHere);
   var strCurved=Math.sign(str)*Math.pow(Math.abs(str),1.3);
   var offroad=pathDist(P.pos.x,P.pos.z)>4.2&&gameMode==='open';
-  var _cs=window.__carSpec||{maxSpeed:38,torque:14.2,offroad:0.68,drift:0.32};
+  var _cs=(window.__activeDrivenCar&&window.__activeDrivenCar.spec)||window.__carSpec||{maxSpeed:38,torque:14.2,offroad:0.68,drift:0.32};
   var gripBase=P.inWater?2.8:offroad?(6.4*(_cs.offroad/0.68)):10.2;
   var sinF=Math.sin(P.facing),cosF=Math.cos(P.facing);
   var vFwd=P.vel.x*sinF+P.vel.z*cosF;

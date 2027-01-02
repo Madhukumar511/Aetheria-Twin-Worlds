@@ -270,11 +270,34 @@ function placeBuilding(template,kind,x,z,ry,scale){
   /* floor sits on the HIGHEST footprint corner; a stone plinth
      skirt fills the downhill gap. The old centre-height base
      left downhill corners floating and uphill walls buried. */
-  var baseY=fh.max-0.1;
+  var baseY=fh.max-0.08;
   b.position.set(0,baseY,0);
   b.rotation.y=ry;b.scale.setScalar(scale);
+  if(!template.userData._reflTuned){
+    template.userData._reflTuned=true;
+    template.traverse(function(o){
+      if(!o.isMesh||!o.material)return;
+      var mats=Array.isArray(o.material)?o.material:[o.material];
+      mats.forEach(function(m){
+        if(!m)return;
+        var nm=(m.name||'').toLowerCase();
+        if(nm.indexOf('glass')>=0||nm.indexOf('win')>=0||nm.indexOf('pane')>=0){
+          m.envMapIntensity=1.85;
+          if(m.roughness!==undefined)m.roughness=Math.min(m.roughness,0.16);
+          if(m.metalness!==undefined)m.metalness=Math.max(m.metalness,0.45);
+        }else if(nm.indexOf('metal')>=0||nm.indexOf('iron')>=0||nm.indexOf('brass')>=0){
+          m.envMapIntensity=1.35;
+        }else if(nm.indexOf('roof')>=0||nm.indexOf('shingle')>=0){
+          m.envMapIntensity=0.45;
+          if(m.roughness!==undefined)m.roughness=Math.min(m.roughness,0.74);
+        }else{
+          m.envMapIntensity=Math.max(m.envMapIntensity||0.2,0.34);
+        }
+      });
+    });
+  }
   holder.add(b);
-  var skirtH=(baseY-fh.min)+1.1;
+  var skirtH=(baseY-fh.min)+1.5;
   var plinth=new THREE.Mesh(new THREE.BoxGeometry(hw*2+0.35,skirtH,hd*2+0.35),
     MAT.stone);
   plinth.position.set(0,baseY-skirtH/2+0.12,0);
@@ -1211,8 +1234,15 @@ function releaseHeroGate(){
         if(rnd()<0.8)barrel(bs[0]+rr(-5,5),bs[1]+rr(-5,5));
         if(rnd()<0.7)crate(bs[0]+rr(-5,5),bs[1]+rr(-5,5),rr(0,3));
       });
-      fenceRun(hx-14,hz+14,hx+14,hz+14);
-      fenceRun(hx+14,hz+14,hx+14,hz-6);
+      if(typeof fenceRunGated==='function'){
+        fenceRunGated(hx-18,hz+18,hx+18,hz+18,0.5,4.8);
+        fenceRun(hx+18,hz+18,hx+18,hz-18);
+        fenceRunGated(hx-18,hz-18,hx+18,hz-18,0.5,4.8);
+        fenceRun(hx-18,hz-18,hx-18,hz+18);
+      }else{
+        fenceRun(hx-14,hz+14,hx+14,hz+14);
+        fenceRun(hx+14,hz+14,hx+14,hz-6);
+      }
       landmarks.push({x:hx,z:hz,r:30,name:name,sub:sub,found:false});
     }
     hamlet(-155,-72,'Pinefall Hamlet','A frontier village in the west pines');
@@ -1239,8 +1269,15 @@ function releaseHeroGate(){
       if(M.barn)placeBuilding(M.barn,'barn',fx,fz,fry,rr(0.9,1.1));
       var hx2=fx+Math.cos(fry+1.2)*15,hz2=fz+Math.sin(fry+1.2)*15;
       if(flatSpot(hx2,hz2,0.3)&&M.cabin)placeBuilding(M.cabin,'cabin',hx2,hz2,fry+rr(-0.4,0.4),1);
-      fenceRun(fx-11,fz+11,fx+11,fz+11);
-      fenceRun(fx+11,fz+11,fx+11,fz-9);
+      if(typeof fenceRunGated==='function'){
+        fenceRunGated(fx-12,fz+12,fx+12,fz+12,0.5,4.2);
+        fenceRun(fx+12,fz+12,fx+12,fz-12);
+        fenceRun(fx-12,fz-12,fx+12,fz-12);
+        fenceRun(fx-12,fz-12,fx-12,fz+12);
+      }else{
+        fenceRun(fx-11,fz+11,fx+11,fz+11);
+        fenceRun(fx+11,fz+11,fx+11,fz-9);
+      }
       barrel(fx+rr(-6,6),fz+rr(-6,6));
       crate(fx+rr(-6,6),fz+rr(-6,6),rr(0,3));
       farms++;

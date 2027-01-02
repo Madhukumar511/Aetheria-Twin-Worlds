@@ -80,6 +80,22 @@ function groundAt(x,z){
     var dt2=clamp(((x+36)*ddx+(z-102.5)*ddz)/(ddx*ddx+ddz*ddz),0,1);
     g=Math.max(g,lerp(2.0,0.62,dt2));
   }
+  /* Neon City road / sidewalk / plaza contact heights (matches city.js planes) */
+  if(x>76&&x<222&&z>29&&z<173){
+    var cgy=(typeof MAP_CITY!=='undefined'&&MAP_CITY.groundY!=null)?MAP_CITY.groundY:3.0;
+    var onNS=(Math.abs(x-105)<5.75||Math.abs(x-145)<5.75||Math.abs(x-185)<5.75);
+    var onEW=(Math.abs(z-55)<5.75||Math.abs(z-95)<5.75||Math.abs(z-135)<5.75);
+    if(onNS||onEW){
+      g=Math.max(g,cgy+0.12);
+    }else{
+      var onSWX=(Math.abs(x-98.2)<1.3||Math.abs(x-111.8)<1.3||Math.abs(x-138.2)<1.3||
+                 Math.abs(x-151.8)<1.3||Math.abs(x-178.2)<1.3||Math.abs(x-191.8)<1.3);
+      var onSWZ=(Math.abs(z-48.2)<1.3||Math.abs(z-61.8)<1.3||Math.abs(z-88.2)<1.3||
+                 Math.abs(z-101.8)<1.3||Math.abs(z-128.2)<1.3||Math.abs(z-141.8)<1.3);
+      if(onSWX||onSWZ)g=Math.max(g,cgy+0.16);
+      else if(x>81&&x<213&&z>33&&z<161)g=Math.max(g,cgy+0.08);
+    }
+  }
   return g;
 }
 var PATH=MAP_FRONTIER.path||[[0,58],[-14,34],[-30,8],[-40,-14],[-16,-4],[8,0],[riverX(0)-16,0],[riverX(0)+16,0],[86,-26],[104,-70]];

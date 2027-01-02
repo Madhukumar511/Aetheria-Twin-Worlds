@@ -241,6 +241,58 @@ function fenceRun(x1,z1,x2,z2){
   }
   if(!__fenceTimer)__fenceTimer=setTimeout(flushFences,60);
 }
+/* Framed wooden entrance gate (twin taller posts + iron hinges + angled open gate leaf) */
+function fenceGate(x,z,yaw,width){
+  width=width||3.8;
+  var gy=heightAt(x,z);
+  if(gy<0.35)return;
+  var gg=new THREE.Group();
+  gg.position.set(x,gy,z);
+  gg.rotation.y=yaw||0;
+  var half=width/2;
+  [-half,half].forEach(function(sx){
+    var p=box(0.22,1.62,0.22,MAT.woodDark,sx,0.72,0);p.castShadow=true;gg.add(p);
+    gg.add(box(0.28,0.10,0.28,MAT.stone,sx,1.56,0));
+    colliders.push({x:x+sx*Math.cos(yaw||0),z:z-sx*Math.sin(yaw||0),r:0.34});
+  });
+  /* Open hinged wooden gate leaf (swung inward so player/car can walk right through) */
+  var leafW=width*0.48;
+  var leaf=new THREE.Group();
+  leaf.position.set(-half+0.08,0,0);
+  leaf.rotation.y=1.08;
+  leaf.add(box(leafW,0.10,0.06,MAT.wood,leafW/2,0.98,0));
+  leaf.add(box(leafW,0.10,0.06,MAT.wood,leafW/2,0.52,0));
+  leaf.add(box(leafW*1.02,0.08,0.05,MAT.woodDark,leafW/2,0.75,0));
+  leaf.add(box(0.08,0.78,0.07,MAT.woodDark,leafW-0.06,0.74,0));
+  leaf.add(box(0.20,0.07,0.09,MAT.iron,0.12,0.98,0));
+  leaf.add(box(0.20,0.07,0.09,MAT.iron,0.12,0.52,0));
+  gg.add(leaf);
+  var leafR=new THREE.Group();
+  leafR.position.set(half-0.08,0,0);
+  leafR.rotation.y=-1.02;
+  leafR.add(box(leafW,0.10,0.06,MAT.wood,-leafW/2,0.98,0));
+  leafR.add(box(leafW,0.10,0.06,MAT.wood,-leafW/2,0.52,0));
+  leafR.add(box(leafW*1.02,0.08,0.05,MAT.woodDark,-leafW/2,0.75,0));
+  leafR.add(box(0.08,0.78,0.07,MAT.woodDark,-leafW+0.06,0.74,0));
+  leafR.add(box(0.20,0.07,0.09,MAT.iron,-0.12,0.98,0));
+  leafR.add(box(0.20,0.07,0.09,MAT.iron,-0.12,0.52,0));
+  gg.add(leafR);
+  scene.add(gg);
+  if(typeof mergeStatic==='function')mergeStatic(gg);
+}
+function fenceRunGated(x1,z1,x2,z2,gateFrac,gateW){
+  gateFrac=(gateFrac==null)?0.5:gateFrac;
+  gateW=gateW||4.0;
+  var dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);
+  if(len<gateW+3.0){fenceRun(x1,z1,x2,z2);return;}
+  var ux=dx/len,uz=dz/len;
+  var gc=clamp(gateFrac*len,gateW/2+1.2,len-gateW/2-1.2);
+  var ax=x1+ux*(gc-gateW/2),az=z1+uz*(gc-gateW/2);
+  var bx=x1+ux*(gc+gateW/2),bz=z1+uz*(gc+gateW/2);
+  fenceRun(x1,z1,ax,az);
+  fenceRun(bx,bz,x2,z2);
+  fenceGate(x1+ux*gc,z1+uz*gc,-Math.atan2(dz,dx),gateW);
+}
 (function buildTown(){
   /* Dustfall village plan (mapdesign.js): aligned street lots,
      plaza, stable yard — buildings front the main street with
@@ -544,16 +596,22 @@ function fenceRun(x1,z1,x2,z2){
     window.__trailDressing={stones:stones.length,shrubs:shrubs.length,
       puddles:puddles.length,litLanterns:lit};
   })();
-  /* fences with gates: stable yard (gate to the street), back
-     garden behind the west lots (gate at the cross lane),
-     village south boundary (gate at the main street) */
+  /* fences with framed entrance gates: stable yard (gate to the street),
+     back garden behind the west lots (gate at the cross lane),
+     village south boundary (gate at the main street), far homestead */
   fenceRun(-25.5,-9,-25.5,1);fenceRun(-36,1,-25.5,1);
   fenceRun(-36,-9,-25.5,-9);
   fenceRun(-35,-9,-35,-6.5);fenceRun(-35,-1.5,-35,1);
+  fenceGate(-35,-4.0,Math.PI/2,4.4);
   fenceRun(-54,-32,-54,-16.5);fenceRun(-54,-11.5,-54,2);
+  fenceGate(-54,-14.0,Math.PI/2,4.4);
   fenceRun(-54,2,-44,2);
   fenceRun(-56,-34,-44.5,-34);fenceRun(-35.5,-34,-24,-34);
-  fenceRun(84,-44,108,-44);fenceRun(108,-44,108,-70);
+  fenceGate(-40.0,-34,0,4.6);
+  fenceRunGated(84,-44,108,-44,0.45,4.2);
+  fenceRun(108,-44,108,-70);
+  fenceRun(84,-70,108,-70);
+  fenceRun(84,-44,84,-70);
   /* hitching rail + trough */
   (function(){
     var x=-34.8,z=-10,gy=heightAt(x,z);
