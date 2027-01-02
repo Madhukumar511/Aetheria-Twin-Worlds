@@ -1705,7 +1705,7 @@ function updateCombat(dt,t){
     if(combat.comboTimer<=0)combat.comboCount=0;}
   if(P.grounded)combat.airDashUsed=false;
   /* Genshin-style 32-segment vertex-colored crescent slash trail (zero-GC!) */
-  var trailActive=swordGroup&&swordGroup.visible&&combat.attack>0.04;
+  var trailActive=!window.__vfx&&swordGroup&&swordGroup.visible&&combat.attack>0.04;
   trailMesh.visible=trailActive;
   if(trailActive){
     var TN=trailMesh.userData.n||32;
