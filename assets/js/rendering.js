@@ -68,7 +68,7 @@ var mistSprites=[],godRaySprites=[],volFogLayers=[];
       ' gl_FragColor=vec4(uColor,a);',
       '}'
     ].join('\n');
-    var rayN=IS_DESKTOP?8:4;
+    var rayN=IS_DESKTOP?6:3;
     for(var ri=0;ri<rayN;ri++){
       var rm=new THREE.ShaderMaterial({
         uniforms:{uColor:{value:new THREE.Color(0xffdfa6)},uOpacity:{value:0},uTime:{value:0},uPhase:{value:ri*1.91}},
@@ -76,12 +76,12 @@ var mistSprites=[],godRaySprites=[],volFogLayers=[];
         transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:IS_DESKTOP?THREE.DoubleSide:THREE.FrontSide
       });
       var rMesh=new THREE.Mesh(coneGeo,rm);
-      rMesh.userData={offA:rr(-0.75,0.75),dist:rr(32,96),yOff:rr(15,28),baseOp:rr(0.038,0.075),shimmer:rr(0.25,0.55),scaleW:rr(0.75,1.25),scaleH:rr(0.85,1.25)};
+      rMesh.userData={offA:rr(-0.62,0.62),dist:rr(36,96),yOff:rr(16,28),baseOp:rr(0.042,0.085),shimmer:rr(0.25,0.52),scaleW:rr(0.75,1.2),scaleH:rr(0.85,1.2)};
       scene.add(rMesh);godRaySprites.push(rMesh);
     }
     /* Non-occluded screen-space starburst disabled: it drew fake radial rays
        straight on top of solid tree canopies and trunks. Real directional
-       sun shadows + backlit leaf translucency handle tree light cleanly. */
+       sun shadows + backlit leaf translucency + Fresnel sun shafts handle tree light cleanly. */
     var crepQuad=null;
     window.__crepuscularMesh=null;
   }
@@ -94,14 +94,14 @@ function updateVolumetricMist(dt,t){
   var wAct=(typeof weatherState!=='undefined')?weatherState.active:'clear';
   var wBoost=(wAct==='fog'?2.1:wAct==='rain'?1.4:wAct==='storm'?1.6:wAct==='snow'?1.35:1.0);
   var _phMistOK=!IS_PHONE||(wAct==='rain'||wAct==='storm'||wAct==='fog')||
-    (typeof timeHours==='number'&&timeHours>=5&&timeHours<=8.6)||
+    (typeof timeHours==='number'&&((timeHours>=5&&timeHours<=8.6)||(timeHours>=16.4&&timeHours<=19.4)))||
     (typeof P!=='undefined'&&((typeof riverX==='function'&&Math.abs(P.pos.x-riverX(P.pos.z))<26)||Math.hypot(P.pos.x+12,P.pos.z-108)<55||heightAt(P.pos.x,P.pos.z)<1.2));
-  var density=(renderTier.mist&&_phMistOK)?(0.55+dawnDusk*1.25+(1-dayFactor)*0.65)*wBoost:0;
+  var density=(renderTier.mist&&_phMistOK)?(0.55+dawnDusk*1.35+(1-dayFactor)*0.65)*wBoost:0;
   for(var mi=0;mi<mistSprites.length;mi++){
     var m=mistSprites[mi],mud=m.userData;
     var mop=Math.min(0.32,mud.baseOp*density);
     m.material.opacity=mop;
-    m.material.color.copy(scene.fog.color).lerp(tmpC.set(dayFactor>0.18?0xebd2a4:0x6d8eb8),dawnDusk*0.42+(1-dayFactor)*0.25);
+    m.material.color.copy(scene.fog.color).lerp(tmpC.set(dayFactor>0.18?0xebd2a4:0x6d8eb8),dawnDusk*0.48+(1-dayFactor)*0.25);
     var mvis=mop>0.008;
     m.visible=mvis;
     if(mvis){
@@ -135,31 +135,33 @@ function updateVolumetricMist(dt,t){
   var rayStrength=0;
   if(rayAllowed){
     if(isSunRay){
-      rayStrength=(0.72+dawnDusk*1.2)*(wAct==='fog'?1.35:wAct==='cloudy'?0.65:1.0)*Math.max(0.45,dayFactor);
+      rayStrength=(0.75+dawnDusk*1.35)*(wAct==='fog'?1.35:wAct==='cloudy'?0.65:1.0)*Math.max(0.45,dayFactor);
     }else{
-      rayStrength=(0.78+0.45*(1-dayFactor))*(wAct==='fog'?1.35:wAct==='cloudy'?0.65:1.0);
+      rayStrength=(0.70+0.42*(1-dayFactor))*(wAct==='fog'?1.35:wAct==='cloudy'?0.65:1.0);
     }
   }
   if(godRaySprites.length){
-    if(IS_PHONE||rayStrength<=0.02){
+    camera.matrixWorld.extractBasis(_rayRight,_rayCamUp,tmpC2v);
+    _rayDir.copy(lDir).normalize();
+    /* Cull shafts cleanly when looking away from the sun/moon (zero wasted fill-rate) */
+    var facingLight=-(tmpC2v.x*_rayDir.x+tmpC2v.y*_rayDir.y+tmpC2v.z*_rayDir.z);
+    var viewGate=sstep(0.05,0.58,facingLight);
+    if(rayStrength<=0.02||viewGate<=0.02){
       for(var hi=0;hi<godRaySprites.length;hi++)godRaySprites[hi].visible=false;
     }else{
-      _rayDir.copy(lDir).normalize();
       _rayQ.setFromUnitVectors(_rayUp,_rayDir);
-      var lAng=Math.atan2(lDir.x,lDir.z);
-      camera.matrixWorld.extractBasis(_rayRight,_rayCamUp,tmpC2v);
-      var fwdAng=Math.atan2(-tmpC2v.x,-tmpC2v.z);
+      var lAng=Math.atan2(_rayDir.x,_rayDir.z);
+      var phoneScale=IS_PHONE?0.68:1.0;
       for(var gi=0;gi<godRaySprites.length;gi++){
         var gm=godRaySprites[gi],ud=gm.userData;
         gm.visible=true;
-        var baseAng=(gi%3===0)?lAng:fwdAng;
-        var a=baseAng+ud.offA+Math.sin(t*0.14+gi)*0.035;
+        var a=lAng+ud.offA+Math.sin(t*0.14+gi)*0.03;
         gm.position.set(P.pos.x+Math.sin(a)*ud.dist,P.pos.y+ud.yOff,P.pos.z+Math.cos(a)*ud.dist);
         gm.quaternion.copy(_rayQ);
         gm.scale.set(ud.scaleW,ud.scaleH,ud.scaleW);
         gm.material.uniforms.uColor.value.copy(isSunRay?sun.color:_rayMoonCol);
         gm.material.uniforms.uTime.value=t;
-        gm.material.uniforms.uOpacity.value=Math.min(0.40,ud.baseOp*rayStrength*(0.76+0.24*Math.sin(t*ud.shimmer+gi*1.7)));
+        gm.material.uniforms.uOpacity.value=Math.min(0.32,ud.baseOp*rayStrength*viewGate*phoneScale*(0.78+0.22*Math.sin(t*ud.shimmer+gi*1.7)));
       }
     }
   }
