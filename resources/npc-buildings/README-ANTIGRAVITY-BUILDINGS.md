@@ -1,120 +1,96 @@
-# AETHERIA — 4 NPC Buildings for Antigravity
+# AETHERIA — 4 Enterable NPC Houses for Antigravity
 
-Image-to-3D building models for important NPC workplaces. Each model is a single
-fused textured mesh, decimated to about 20,000 triangles. Fronts come from the
-reference images in `images/`; backs are inferred by the generator, not captured.
+Procedural modular buildings (not image-to-3D fused shells). Player walks
+straight in through the front door of every house, real interior, no loading.
 
-## Important model truth — read first
+## Files / measured numbers
 
-- **No interior.** These are fused shell meshes. The forge bay, saloon porch,
-  boutique shop window and clinic porch look open in texture/geometry, but there
-  is no walkable room, floor plan, stairs or separate door mesh inside.
-- **No door animation.** Doors are fused into the mesh (saloon swing doors and
-  clinic door are texture/geometry blobs, not separate objects).
-- **Collision:** add invisible collision boxes yourself — one main box per
-  building footprint, plus porch/balcony/awning boxes where listed. Do not use
-  the raw mesh as collider (wavy surface, fused base slab).
-- **Door/entrance:** place a door trigger volume in front of the entrance.
-  On interact, either teleport/fade to a separate interior scene you build, or
-  open a shop/dialogue UI. Do not let the player walk into the fused mesh.
-- **Base slab:** every model has a fused flat ground slab from the reference
-  image. Sink it slightly below terrain/road level or cover its edge with
-  pavement/dirt so it does not look like a floating plate.
-- **Scale:** models are normalised (~0.95 units wide). Scale uniformly to the
-  suggested width below; depth/height follow from the model proportions.
-  Feet/base at model min-Y; ground the base, then sink slab ~0.05–0.1 m.
-- **Orientation:** entrance/front faces **-Z** in model space (verified in
-  render check). Rotate so front faces the road/player path.
-- **Signs are blank** on saloon and boutique. Add your own sign mesh/text
-  ("SALOON", "SOFIA'S BOUTIQUE") in front of the blank board; do not rely on
-  baked text — there is none readable.
-- **LOD:** 20k tris is fine near/mid distance. Beyond ~60 m swap to a simple
-  box+roof HLOD with flat colours, or hide detail buildings behind fog/LOD
-  streaming like the NPCs. Do not load all full buildings + 20 NPCs at spawn
-  if the player is far away. One material/draw call per building — keep it so.
+| House | NPC | File | Triangles | Bytes | Nodes | COL boxes |
+|---|---|---|---:|---:|---:|---:|
+| Sofia Boutique | Sofia Rossi, clothing | `sofia-boutique-enterable.glb` | 22,334 | 3,083,840 | 255 | 23 |
+| Elias Forge | Elias Thorn, blacksmith | `elias-forge-enterable.glb` | 16,150 | 2,568,804 | 214 | 24 |
+| Rosa Saloon | Rosa Delgado, saloon keeper | `rosa-saloon-enterable.glb` | 20,302 | 3,125,448 | 408 | 33 |
+| June Clinic | June Park, frontier doctor | `june-clinic-enterable.glb` | 22,550 | 2,980,076 | 302 | 30 |
 
-## Buildings
+Realistic interior texture upgrade (`upgrade_realistic_textures.py`, textures in
+`textures_realistic/`): procedural 1024px PBR baseColor + normal + roughness maps
+embedded in each GLB — wood floor planks with grain/knots/gaps, aged plaster with
+stains/cracks (clean painted clinic, sooty forge), stone, wood paneling/wainscot
+with trim rail + baseboards inside, fabric weave/brocade garments, linen bedding,
+detailed rug pattern, bottle glass with labels, scratched/rusted metal, roof
+shingles/terracotta. File size grew to ~2.6–3.1 MB per house from textures.
+Builders: `build_house.py` (boutique), `build_houses.py` (forge/saloon/clinic,
+Blender, arg after `--`). Previews: `previews/contact-sheet-enterable-houses.jpg`
+(exteriors), `previews/contact-sheet-enterable-houses-interior.jpg` (interiors),
+`previews/houses/*-exterior|interior|door.png`, boutique `previews/walkthrough.mp4`.
 
-### 01 — Elias Thorn Forge — `models/building-01-elias-forge.glb`
-- NPC: Elias Thorn, blacksmith (NPC 01). Repair/upgrade/sell metal parts.
-- Placement: Dustfall frontier village, forge yard beside main street, open
-  bay facing street so player sees Elias hammering at the anvil.
-- Suggested size: **9.0 m wide × 9.1 m deep × 5.8 m high** (incl. chimney).
-- Entrance: open forge bay, no door. Elias `Task_Hammer` spot under the bay
-  roof near fused anvil; player talk trigger at bay edge, keep player out of
-  the dark fused interior with a collision box across the bay back half.
-- Collision: main box for stone house part + two post boxes + bay back box.
-- Flaws (visual check): front bay interior very dark, anvil/forge/tools are
-  fused blobs; roof shingles wavy/melted; stone side wall texture smeared;
-  back is plain wood with faint ghost windows, no stone, no back door; roof
-  ridge dips slightly. Chimney reads well.
+## Shared dimensions (metres, glTF Y-up, front faces +Z)
 
-### 02 — Rosa Delgado Saloon — `models/building-02-rosa-saloon.glb`
-- NPC: Rosa Delgado, saloon keeper (NPC 03). Food/drink/rumours/bounty board.
-- Placement: frontier main street, porch facing street, near sheriff office.
-- Suggested size: **10.0 m wide × 9.5 m deep × 7.4 m high** (two storeys).
-- Entrance: centre porch steps + fused swing doors. Door trigger on porch;
-  interior is a separate scene/UI, not inside this mesh. Rosa `Task_WipeCounter`
-  behind a counter prop you place on the porch or in interior scene.
-- Collision: main box + porch floor box (walkable step height) + balcony box
-  (block jumping onto balcony unless you add a real floor).
-- Flaws: balcony railing melted into a wavy solid band; sign board blank;
-  windows are glowing orange blobs, frames soft; porch posts thin/warped;
-  swing doors not readable as doors; back is plain orange-brown wood with
-  ghost window rectangles, no back door/stairs; chimney small and offset.
+- Footprint 9.0 wide (X) × 8.0 deep (Z), ground wall height 3.4, ceiling 3.4
+  with beams, upper facade to ~4.56, roof ridge ~5.95. Floor top Y = 0.12.
+- **Door opening 1.2 m wide × 2.3 m high, centred X = 0, front wall Z = +4.**
+  No `COL_*` mesh blocks the doorway in any house — walk straight in.
+  Boutique/forge/clinic door panel ajar inward; saloon has two swinging
+  half-doors ajar, centre path clear.
+- Back room Z -2.2 → -4.0 through partition doorway 1.2 × 2.2 m at X = -2.5,
+  also walkable, no collision in opening.
+- Blank sign board on every house — add name text in game.
+- Forge extra: open forge bay in front wall right side (X 1.1→3.9, height 2.6,
+  no glass) so forge/anvil visible from street; player can also enter there.
+- Saloon extra: porch deck + balcony with railing across front (Z +4 → +5.75),
+  interior stairs along right wall to a landing (upper floor is facade only).
+- Clinic extra: porch + herb planters. Boutique extra: striped awning.
 
-### 03 — Sofia Rossi Boutique — `models/building-03-sofia-boutique.glb`
-- NPC: Sofia Rossi, boutique shopkeeper (NPC 16). Outfits/coat colours.
-- Placement: Neon City commercial street, shopfront + awning facing pavement.
-- Suggested size: **9.0 m wide × 8.5 m deep × 6.9 m high** (two storeys).
-- Entrance: centre glass door under striped awning (fused). Door trigger on
-  pavement; shop UI or separate interior. Sofia `Task_FoldClothes` at window
-  or inside interior scene. Mannequin/clothes in window are fused texture
-  blobs — add real clothing rack props if player can get close.
-- Collision: main box + awning box overhead (head clearance ~2.6 m at scale).
-- Flaws: shop-window interior melted (mannequin, racks unreadable up close);
-  sign board blank; most upper windows lost, one arched window survives;
-  roof is a flat dark slab, slightly warped; back is a blank cream box with
-  teal trim lines — no windows, no back door. Keep back against another
-  building/alley wall so blank back is not a hero view.
+## Interiors
 
-### 04 — Dr June Park Clinic — `models/building-04-june-clinic.glb`
-- NPC: Dr June Park, frontier doctor (NPC 05). Heal/medicine/cure.
-- Placement: frontier village, quieter side street near herb garden.
-- Suggested size: **9.0 m wide × 9.1 m deep × 5.1 m high**.
-- Entrance: centre porch door (fused, faint). Door trigger on porch steps;
-  heal UI or separate interior. June `Task_CheckPatient` on porch or inside.
-- Collision: main box + porch floor/steps box + porch roof box.
-- Flaws: door and front windows faint/washed; window planters are green
-  blobs; porch posts thin; roof tile texture good but edges wavy; back plain
-  cream with ghost windows, no back door; chimney reads well. Cleanest of
-  the four overall.
+- **Boutique:** counter + glass case, 3 clothing racks, shelves, 3 mannequins,
+  mirror, rug, lamps, back storage. Sofia behind counter.
+- **Forge:** stone hearth with emissive fire + hood/flue/chimney, anvil,
+  workbench with tools, weapon rack with 6 swords, quench barrel, grindstone,
+  crates, bellows, back storage. Elias at anvil (Task_Hammer).
+- **Saloon:** bar counter + stools + bottle shelves, 4 round tables with chairs,
+  stage + piano corner, stairs, rug, back bottle storage. Rosa behind bar.
+- **Clinic:** 2 beds, exam table, desk + lamp, medicine/herb jar shelves,
+  waiting chairs, privacy screen, rug, back storage. June at desk/exam table.
 
-## Verification table
+## Collision / triggers — IMPORTANT
 
-Rendered in Three.js (GLTFLoader, headless Chrome), front (-Z) and back (+Z)
-three-quarter views. See `previews/contact-sheet-front.jpg` and
-`previews/contact-sheet-back.jpg`. All 4 GLBs parse and load: 1 mesh,
-1 material, textured, no animations, `KHR_mesh_quantization`.
+Nodes named `COL_*` are simple invisible collision boxes (walls, pillars,
+windows, partition, porch posts, major furniture). `Door_Trigger`
+(1.4 × 2.3 × 1.2 m) sits in each doorway.
 
-| Building | File | Triangles | Size | Front check | Back check |
-|---|---|---:|---:|---|---|
-| 01 Elias Forge | building-01-elias-forge.glb | 20,000 | 1,006,296 B | Open bay, chimney, dark fused interior | Plain wood, ghost windows |
-| 02 Rosa Saloon | building-02-rosa-saloon.glb | 19,998 | 1,015,660 B | Balcony/porch read, railing melted, blank sign | Plain wood, ghost windows |
-| 03 Sofia Boutique | building-03-sofia-boutique.glb | 20,000 | 1,004,252 B | Awning/shopfront read, interior melted | Blank cream box, no windows |
-| 04 June Clinic | building-04-june-clinic.glb | 20,000 | 1,042,440 B | Porch/roof read, door faint | Plain cream, ghost windows |
+```js
+model.traverse(o => {
+  if (o.name.startsWith('COL_') || o.name === 'Door_Trigger') o.visible = false;
+});
+```
 
-Total: 79,998 triangles, 4,068,648 bytes (~3.9 MiB) for all 4 buildings.
+Use `COL_*` world AABBs for player capsule collision / physics colliders.
+Do NOT collide against visual meshes. Doorway, partition doorway and forge
+bay have no blocking COL mesh. Use `Door_Trigger` for enter/exit events,
+interior lighting, NPC greet. Add warm point lights inside each house
+(shop centre, work area, back room); emissive lamps/fire alone do not light
+Three.js scenes. Preview point lights: (-2,2.6,1), (2,2.6,-0.8), (0,2.6,-0.6),
+(-1,2.6,-3.1) glTF coords.
 
-## Integration order for Antigravity
+## Performance / LOD
 
-1. Place buildings at suggested sizes, front (-Z) to road, slab sunk.
-2. Add invisible collision boxes + door triggers as listed. No mesh colliders.
-3. Add sign text meshes for saloon/boutique blank boards.
-4. Place owner NPC task spots (forge bay, saloon porch/interior, boutique
-   window/interior, clinic porch) with existing NPC state logic:
-   far = Task, schedule = Walk, player near = stop/face/Talk.
-5. Props (anvil, counter, racks, bed) are separate game props — fused mesh
-   props are decoration only, do not attach gameplay to them.
-6. LOD/HLOD beyond ~60 m; report FPS/draw calls with buildings + NPCs loaded.
-   Phone performance UNVERIFIED until Madhu tests on device.
+16k–22k triangles each is fine near player. Node counts 206–400 = many draw
+calls unmerged: merge static meshes by material at load (keep `COL_*`,
+`Door_Trigger`, door panels separate), or use only as hero buildings near
+player. Beyond ~60 m swap to box+roof LOD / hide interior nodes. Phone
+performance UNVERIFIED — test on Madhu's phone.
+
+## Honest flaws
+
+- Stylized low-poly geometry with realistic procedural textures, not photoreal.
+  Props are simple shapes:
+  garments/bottles/jars are slabs/cylinders, piano/mannequins simple,
+  mirror has no real reflection, forge flames are emissive blobs (pale in
+  bright preview lighting).
+- Upper floor is facade only in all 4 (no upstairs interior; saloon stairs
+  end at a landing below ceiling, balcony is exterior dressing).
+- Doors fixed ajar / swinging doors static, no open-close animation.
+- Sign boards blank. Back exteriors plain — place against alley/wall.
+- Not tested in game or on phone. Replace old image-to-3D building shells
+  (`resources/npc-buildings/`) with these enterable versions.
