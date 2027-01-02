@@ -583,9 +583,9 @@ function animateWorld(dt){
           (combat.combo===1?'sword_light_b':combat.combo===2?'sword_light_c':combat.combo===3?'sword_light_d':'sword_light_a');
         if(!hActs[cand])cand='sword_light_a';
         if(hActs[cand]){
-          nextKey=cand;wantFade=0.07;
+          nextKey=cand;wantFade=0.06;
           var cdur=hActs[cand].getClip().duration||0.45;
-          wantScale=clamp(cdur/Math.max(0.22,combat.attackDur||0.42),0.85,2.4);
+          wantScale=clamp(cdur/Math.max(0.26,combat.attackDur||0.42),0.85,1.85);
         }
       }else if(window.weaponMode==='sword'&&combat.blocking&&hActs.sword_block){
         nextKey='sword_block';wantFade=0.1;
@@ -613,7 +613,7 @@ function animateWorld(dt){
     }
     if(!hActs[nextKey])nextKey='idle';
     /* Retrigger same attack clip cleanly when chaining combos back-to-back */
-    var attackRestart=hasFull&&combat.attack>0&&combat.attack>(combat.attackDur||0.42)-0.04&&window.__heroAttackStamp!==combat.attackSeq;
+    var attackRestart=hasFull&&combat.attack>0&&combat.attack>(combat.attackDur||0.42)-0.10&&window.__heroAttackStamp!==combat.attackSeq;
     if((nextKey!==window.__heroActiveAnim||attackRestart)&&hActs[nextKey]){
       if(attackRestart)window.__heroAttackStamp=combat.attackSeq;
       var prevA=hActs[window.__heroActiveAnim],nextA=hActs[nextKey];

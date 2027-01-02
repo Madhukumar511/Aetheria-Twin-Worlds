@@ -18,9 +18,9 @@ var combat={drawn:false,attack:0,attackKind:null,combo:0,comboTimer:0,comboCount
   swordDmg:1,airDashUsed:false,hurt:0,attackDur:0.42,comboInit:true,blockHit:0,parryPose:0,
   posture:0,maxPosture:100,
   hurtDir:0,dodgeDirRel:0,dodgeAir:false};
-var __bossHp=(MAP_ARENA.boss&&MAP_ARENA.boss.hp)||1200;
-var boss={hp:__bossHp,maxHp:__bossHp,poise:(MAP_ARENA.boss&&MAP_ARENA.boss.poise)||100,
-  posture:0,maxPosture:100,deathblows:2,maxDeathblows:2,deathblowReady:false,
+var __bossHp=Math.max(1500,(MAP_ARENA.boss&&MAP_ARENA.boss.hp)||1500);
+var boss={hp:__bossHp,maxHp:__bossHp,poise:(MAP_ARENA.boss&&MAP_ARENA.boss.poise)||120,
+  posture:0,maxPosture:120,deathblows:2,maxDeathblows:2,deathblowReady:false,
   perilous:null,perilT:0,mikiriDone:false,
   state:'sleep',t:0,phase:1,x:ARENA.x,z:ARENA.z-8,
   ry:0,attackKind:null,flash:0,stagger:0,defeated:false,respawn:0};
@@ -30,67 +30,140 @@ var projectiles=[],pillars=[],debris=[];
 window.__combatStats={hits:0,damage:0,lastHitAt:0,lastDamage:0,bossDeaths:0,playerDeaths:0};
 (function buildArenaAndBoss(){
   var gy=heightAt(ARENA.x,ARENA.z);
-  /* purple arena disc + glowing green cracks and pools */
-  var disc=new THREE.Mesh(new THREE.CircleGeometry(ARENA.r,40),
-    std({color:0x2a1e38,roughness:0.92}));
-  disc.rotation.x=-Math.PI/2;disc.position.set(ARENA.x,gy+0.06,ARENA.z);
+  /* Procedural carved obsidian-stone arena floor with concentric rune rings & cracked plates */
+  var _ac=document.createElement('canvas');_ac.width=512;_ac.height=512;
+  var _ax=_ac.getContext('2d');
+  var _ag=_ax.createRadialGradient(256,256,18,256,256,256);
+  _ag.addColorStop(0,'#22192f');_ag.addColorStop(0.55,'#1d1727');_ag.addColorStop(0.88,'#16121d');_ag.addColorStop(1,'#0e0b12');
+  _ax.fillStyle=_ag;_ax.fillRect(0,0,512,512);
+  /* Radial stone flagstone seams */
+  _ax.strokeStyle='rgba(8,6,12,0.75)';_ax.lineWidth=3;
+  for(var _si=0;_si<16;_si++){
+    var _sa=_si/16*Math.PI*2;
+    _ax.beginPath();_ax.moveTo(256+Math.cos(_sa)*42,256+Math.sin(_sa)*42);
+    _ax.lineTo(256+Math.cos(_sa)*250,256+Math.sin(_sa)*250);_ax.stroke();
+  }
+  [54,108,162,212,240].forEach(function(_rr,idx){
+    _ax.beginPath();_ax.arc(256,256,_rr,0,Math.PI*2);
+    _ax.strokeStyle=idx%2===0?'rgba(57,255,122,0.22)':'rgba(10,8,14,0.8)';
+    _ax.lineWidth=idx%2===0?3:5;_ax.stroke();
+  });
+  /* Subtle mossy stone speckle & emerald inner sigil */
+  for(var _ni=0;_ni<900;_ni++){
+    var _nx=Math.random()*512,_ny=Math.random()*512,_nr=1+Math.random()*2.8;
+    _ax.fillStyle=Math.random()<0.25?'rgba(62,48,80,0.28)':'rgba(12,10,16,0.34)';
+    _ax.fillRect(_nx,_ny,_nr,_nr);
+  }
+  _ax.strokeStyle='rgba(57,255,122,0.34)';_ax.lineWidth=2.5;
+  for(var _ri0=0;_ri0<8;_ri0++){
+    var _ra0=_ri0/8*Math.PI*2;
+    _ax.beginPath();
+    _ax.moveTo(256+Math.cos(_ra0)*54,256+Math.sin(_ra0)*54);
+    _ax.lineTo(256+Math.cos(_ra0+0.39)*108,256+Math.sin(_ra0+0.39)*108);
+    _ax.lineTo(256+Math.cos(_ra0+0.78)*54,256+Math.sin(_ra0+0.78)*54);
+    _ax.stroke();
+  }
+  var arenaTex=new THREE.CanvasTexture(_ac);
+  arenaTex.encoding=THREE.sRGBEncoding;
+  arenaTex.anisotropy=MAX_ANISO||4;
+  var disc=new THREE.Mesh(new THREE.CircleGeometry(ARENA.r,56),
+    std({map:arenaTex,roughness:0.84,metalness:0.08}));
+  disc.rotation.x=-Math.PI/2;disc.position.set(ARENA.x,gy+0.07,ARENA.z);
   disc.receiveShadow=true;scene.add(disc);
+  /* Raised carved stone perimeter curb ring */
+  var curbMat=std({color:0x362d40,roughness:0.88,metalness:0.1});
+  var curb=new THREE.Mesh(new THREE.TorusGeometry(ARENA.r-0.35,0.65,8,56),curbMat);
+  curb.rotation.x=Math.PI/2;curb.position.set(ARENA.x,gy+0.12,ARENA.z);
+  curb.scale.set(1,1,0.55);curb.receiveShadow=true;curb.castShadow=IS_DESKTOP;scene.add(curb);
+  /* Inner glowing emerald rune ring inlaid into stone floor */
+  var runeRing=new THREE.Mesh(new THREE.RingGeometry(ARENA.r*0.44,ARENA.r*0.455,56),
+    new THREE.MeshBasicMaterial({color:0x39ff7a,transparent:true,opacity:0.42,
+      side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+  runeRing.rotation.x=-Math.PI/2;runeRing.position.set(ARENA.x,gy+0.11,ARENA.z);
+  scene.add(runeRing);
   var __dm=new THREE.Object3D();
-  var crackMat=new THREE.MeshBasicMaterial({color:0x39ff7a,transparent:true,opacity:0.85});
+  var crackMat=new THREE.MeshBasicMaterial({color:0x39ff7a,transparent:true,opacity:0.78,
+    blending:THREE.AdditiveBlending,depthWrite:false});
   var crackGeo=new THREE.PlaneGeometry(1,1);crackGeo.rotateX(-Math.PI/2);
-  var crackIM=new THREE.InstancedMesh(crackGeo,crackMat,46);
-  for(var i=0;i<46;i++){
-    var a=rr(0,6.28),rad=rr(3,ARENA.r-2);
-    __dm.position.set(ARENA.x+Math.cos(a)*rad,gy+0.1,ARENA.z+Math.sin(a)*rad);
-    __dm.rotation.set(0,rr(0,3.14),0);
-    __dm.scale.set(rr(1.2,4.2),1,rr(0.09,0.22));
+  var crackIM=new THREE.InstancedMesh(crackGeo,crackMat,52);
+  for(var i=0;i<52;i++){
+    var a=rr(0,6.283),rad=rr(4,ARENA.r-3);
+    __dm.position.set(ARENA.x+Math.cos(a)*rad,gy+0.12,ARENA.z+Math.sin(a)*rad);
+    __dm.rotation.set(0,a+rr(-0.55,0.55),0);
+    __dm.scale.set(rr(1.5,4.8),1,rr(0.08,0.20));
     __dm.updateMatrix();crackIM.setMatrixAt(i,__dm.matrix);
   }
   crackIM.instanceMatrix.needsUpdate=true;crackIM.computeBoundingSphere();scene.add(crackIM);
-  var poolMat=std({color:0x0d3d1e,emissive:0x1fe05e,emissiveIntensity:1.1,roughness:0.25});
-  var poolGeo=new THREE.CircleGeometry(1,20);poolGeo.rotateX(-Math.PI/2);
+  /* Layered emerald toxin pools with dark obsidian outer crust rims */
+  var poolRimMat=std({color:0x141219,roughness:0.92,metalness:0.06});
+  var poolRimGeo=new THREE.CircleGeometry(1.18,22);poolRimGeo.rotateX(-Math.PI/2);
+  var poolRimIM=new THREE.InstancedMesh(poolRimGeo,poolRimMat,7);
+  var poolMat=std({color:0x0a381d,emissive:0x22e868,emissiveIntensity:0.85,roughness:0.18,metalness:0.18});
+  var poolGeo=new THREE.CircleGeometry(1,22);poolGeo.rotateX(-Math.PI/2);
   var poolIM=new THREE.InstancedMesh(poolGeo,poolMat,7);
   for(var pi=0;pi<7;pi++){
-    var pa=rr(0,6.28),prad=rr(9,ARENA.r-5),pr=rr(1.1,2.3);
+    var pa=(pi/7)*Math.PI*2+rr(-0.22,0.22),prad=rr(11,ARENA.r-6),pr=rr(1.4,2.5);
     var px2=ARENA.x+Math.cos(pa)*prad,pz2=ARENA.z+Math.sin(pa)*prad;
-    __dm.position.set(px2,gy+0.09,pz2);
-    __dm.rotation.set(0,0,0);
-    __dm.scale.set(pr,1,pr);
+    __dm.position.set(px2,gy+0.10,pz2);__dm.rotation.set(0,0,0);__dm.scale.set(pr,1,pr);
+    __dm.updateMatrix();poolRimIM.setMatrixAt(pi,__dm.matrix);
+    __dm.position.set(px2,gy+0.115,pz2);__dm.scale.set(pr*0.88,1,pr*0.88);
     __dm.updateMatrix();poolIM.setMatrixAt(pi,__dm.matrix);
-    if(window.__registerSmallWater)window.__registerSmallWater(px2,gy+0.11,pz2,pr,'pool');
+    if(window.__registerSmallWater)window.__registerSmallWater(px2,gy+0.12,pz2,pr,'pool');
   }
+  poolRimIM.instanceMatrix.needsUpdate=true;poolRimIM.computeBoundingSphere();scene.add(poolRimIM);
   poolIM.instanceMatrix.needsUpdate=true;poolIM.computeBoundingSphere();scene.add(poolIM);
-  /* ring of rocks + ruined pillars (instanced: 35 meshes -> 2 draw calls) */
-  var rockIM=new THREE.InstancedMesh(window.SCAN_ROCK.lod1,MAT.scanRock,26);
-  var pillarGeo=new THREE.CylinderGeometry(0.55,0.7,1,9);
+  /* Ring of grounded rim rocks (seated INTO slope) + ruined brazier pillars with plinths & colliders */
+  var rockIM=new THREE.InstancedMesh(window.SCAN_ROCK.lod1,MAT.scanRock,28);
+  var pillarGeo=new THREE.CylinderGeometry(0.54,0.74,1,9);
+  var plinthGeo=new THREE.CylinderGeometry(0.96,1.12,0.65,8);
+  var bowlGeo=new THREE.CylinderGeometry(0.88,0.48,0.42,8);
   var pillarPos=[];
-  for(var ri=0;ri<26;ri++){
-    var ra=ri/26*6.283,rx=ARENA.x+Math.cos(ra)*(ARENA.r+3),rz=ARENA.z+Math.sin(ra)*(ARENA.r+3);
-    var rockS=rr(1.2,2.6);
-    __dm.position.set(rx,heightAt(rx,rz)+rr(0.4,1.4),rz);
-    __dm.rotation.set(rr(0,3),rr(0,3),rr(0,3));
-    __dm.scale.set(rockS,rockS*0.82,rockS);
+  for(var ri=0;ri<28;ri++){
+    var ra=ri/28*6.283,rx=ARENA.x+Math.cos(ra)*(ARENA.r+2.2),rz=ARENA.z+Math.sin(ra)*(ARENA.r+2.2);
+    var rockS=rr(1.5,3.1);
+    /* Seat firmly into crater slope so rocks never float above hillside */
+    __dm.position.set(rx,heightAt(rx,rz)-rockS*0.62,rz);
+    __dm.rotation.set(rr(-0.22,0.22),rr(0,6.28),rr(-0.22,0.22));
+    __dm.scale.set(rockS*1.25,rockS*1.05,rockS*1.12);
     __dm.updateMatrix();rockIM.setMatrixAt(ri,__dm.matrix);
-    colliders.push({x:rx,z:rz,r:1.7});
+    colliders.push({x:rx,z:rz,r:rockS*0.68});
     if(ri%3===0){
-      pillarPos.push({x:ARENA.x+Math.cos(ra)*(ARENA.r-4),z:ARENA.z+Math.sin(ra)*(ARENA.r-4),h:rr(3,6.5),rz:rr(-0.09,0.09)});
+      var ppx=ARENA.x+Math.cos(ra)*(ARENA.r-4.2),ppz=ARENA.z+Math.sin(ra)*(ARENA.r-4.2);
+      var ppy=heightAt(ppx,ppz);
+      pillarPos.push({x:ppx,y:ppy,z:ppz,h:rr(3.8,6.2),rz:rr(-0.04,0.04),lit:(pillarPos.length%2===0)});
+      colliders.push({x:ppx,z:ppz,r:0.95});
     }
   }
-  rockIM.castShadow=IS_DESKTOP;rockIM.instanceMatrix.needsUpdate=true;rockIM.computeBoundingSphere();scene.add(rockIM);
+  rockIM.castShadow=IS_DESKTOP;rockIM.receiveShadow=true;rockIM.instanceMatrix.needsUpdate=true;rockIM.computeBoundingSphere();scene.add(rockIM);
   var pillarIM=new THREE.InstancedMesh(pillarGeo,MAT.stone,pillarPos.length);
+  var plinthIM=new THREE.InstancedMesh(plinthGeo,curbMat,pillarPos.length);
+  var bowlIM=new THREE.InstancedMesh(bowlGeo,curbMat,pillarPos.length);
+  var brazierMat=new THREE.SpriteMaterial({map:texPuff,color:0x42ff8a,transparent:true,
+    opacity:0.75,depthWrite:false,blending:THREE.AdditiveBlending});
   for(var pli=0;pli<pillarPos.length;pli++){
     var pp2=pillarPos[pli];
-    __dm.position.set(pp2.x,gy+pp2.h*0.38,pp2.z);
-    __dm.rotation.set(0,0,pp2.rz);
-    __dm.scale.set(1,pp2.h,1);
+    __dm.position.set(pp2.x,pp2.y+0.26,pp2.z);__dm.rotation.set(0,0,0);__dm.scale.set(1,1,1);
+    __dm.updateMatrix();plinthIM.setMatrixAt(pli,__dm.matrix);
+    __dm.position.set(pp2.x,pp2.y+pp2.h*0.5,pp2.z);__dm.rotation.set(0,0,pp2.rz);__dm.scale.set(1,pp2.h,1);
     __dm.updateMatrix();pillarIM.setMatrixAt(pli,__dm.matrix);
+    __dm.position.set(pp2.x-Math.sin(pp2.rz)*pp2.h*0.48,pp2.y+pp2.h+0.12,pp2.z);
+    __dm.rotation.set(0,0,pp2.rz);__dm.scale.set(1,1,1);
+    __dm.updateMatrix();bowlIM.setMatrixAt(pli,__dm.matrix);
+    if(pp2.lit){
+      var bsp=new THREE.Sprite(brazierMat);
+      bsp.position.set(pp2.x-Math.sin(pp2.rz)*pp2.h*0.48,pp2.y+pp2.h+0.95,pp2.z);
+      bsp.scale.set(2.4,3.1,1);scene.add(bsp);
+    }
   }
-  pillarIM.castShadow=IS_DESKTOP;pillarIM.instanceMatrix.needsUpdate=true;pillarIM.computeBoundingSphere();scene.add(pillarIM);
+  plinthIM.receiveShadow=true;plinthIM.castShadow=IS_DESKTOP;plinthIM.instanceMatrix.needsUpdate=true;plinthIM.computeBoundingSphere();scene.add(plinthIM);
+  pillarIM.castShadow=IS_DESKTOP;pillarIM.receiveShadow=true;pillarIM.instanceMatrix.needsUpdate=true;pillarIM.computeBoundingSphere();scene.add(pillarIM);
+  bowlIM.castShadow=IS_DESKTOP;bowlIM.receiveShadow=true;bowlIM.instanceMatrix.needsUpdate=true;bowlIM.computeBoundingSphere();scene.add(bowlIM);
   window.__arenaInstanced=true;
+  window.__arenaRuneRing=runeRing;
   var arenaLight=new THREE.PointLight(0x39ff7a,0,72,1.6);
   arenaLight.userData.baseIntensity=IS_DESKTOP?60:46;
   arenaLight.position.set(ARENA.x,gy+7,ARENA.z);
-  arenaLight.visible=true;
+  arenaLight.visible=false;
   window.__arenaLight=arenaLight;
   scene.add(arenaLight);
   /* one arena light only: every point light taxes every
@@ -336,15 +409,30 @@ function spawnShellCasing(pos,rightDir,isShotgun){
   });
 }
 
-/* Tall glowing emerald sky beacon over the Final Boss Arena so players
-   can spot the Emberfall Giant from anywhere in the 2.56 km world */
+/* Soft atmospheric emerald beacon over the Final Boss Arena — fades out smoothly inside the arena */
 var __bossBeacon=(function(){
-  var g=new THREE.Mesh(
-    new THREE.CylinderGeometry(0.9,2.8,190,14,1,true),
-    new THREE.MeshBasicMaterial({color:0x39ff7a,transparent:true,opacity:0.24,
-      side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending,fog:false})
-  );
-  g.position.set(ARENA.x,heightAt(ARENA.x,ARENA.z)+95,ARENA.z);
+  var mat=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    blending:THREE.AdditiveBlending,fog:false,
+    uniforms:{uAlpha:{value:0.35},uTime:{value:0},uColor:{value:new THREE.Color(0x39ff7a)}},
+    vertexShader:
+      'varying vec2 vUv;varying vec3 vN;varying vec3 vV;'+
+      'void main(){vUv=uv;vec4 wp=modelMatrix*vec4(position,1.0);'+
+      'vN=normalize(mat3(modelMatrix)*normal);vV=normalize(cameraPosition-wp.xyz);'+
+      'gl_Position=projectionMatrix*viewMatrix*wp;}',
+    fragmentShader:
+      'uniform float uAlpha;uniform float uTime;uniform vec3 uColor;'+
+      'varying vec2 vUv;varying vec3 vN;varying vec3 vV;'+
+      'void main(){'+
+      'float hFade=smoothstep(0.0,0.22,vUv.y)*pow(max(1.0-vUv.y,0.0),1.35);'+
+      'float edge=pow(max(abs(dot(vN,vV)),0.0),1.4);'+
+      'float pulse=0.82+0.18*sin(uTime*2.0-vUv.y*8.0);'+
+      'float a=hFade*edge*pulse*uAlpha;'+
+      'gl_FragColor=vec4(uColor*(0.85+0.4*hFade),a);}'
+  });
+  var g=new THREE.Mesh(new THREE.CylinderGeometry(1.4,4.2,175,18,1,true),mat);
+  g.position.set(ARENA.x,heightAt(ARENA.x,ARENA.z)+87.5,ARENA.z);
+  g.renderOrder=3;
   scene.add(g);
   return g;
 })();
@@ -656,11 +744,66 @@ window.__applyGenshinSword=function(dt,t){
 
   /* When real retargeted Quaternius CC0 clips are playing via AnimationMixer,
      DO NOT overwrite Mixamo-flipped bone axes with legacy Euler guesses!
-     Keep only subtle turn-banking, hat flutter, and horse-riding saddle pose. */
+     Layer safe root-level kinetic sword choreography (hip/torso twist, lunge
+     pitch, 360 whirlwind spin, lateral slash lean, blade cant) + turn-banking. */
   if(window.__heroHasCombatClips){
-    if(move01>0.08&&!riding&&!driving&&!skydiving){
-      b.hs.rotation.z=_gsAnim.turnBank*0.42;
+    var swLeanZ=0,swPitchX=0,swYawY=0;
+    var swBladeZ=0,swBladeX=0;
+    if(window.weaponMode==='sword'&&combat.attack>0){
+      var sDur=Math.max(0.08,combat.attackDur||0.42);
+      var su=clamp(1-combat.attack/sDur,0,1);
+      /* Anticipation coil (0..0.18) -> explosive whip (0.18..0.52) -> follow-through -> smooth settle */
+      var sWhip=_gsEaseSlash(su);
+      var sEnv=su<0.76?1.0:Math.pow(1-(su-0.76)/0.24,1.6);
+      var sk=combat.attackKind||'light';
+      if(sk==='heavy'){
+        /* Overhead great-cleave: coil back, slam forward with heavy lean */
+        var hCoil=su<0.30?-Math.sin(su/0.30*Math.PI*0.5):Math.sin(clamp((su-0.30)/0.38,0,1)*Math.PI*0.5);
+        swPitchX=hCoil*0.26*sEnv;
+        swYawY=lerp(-0.42,0.58,clamp((su-0.16)/0.44,0,1))*sEnv;
+        swLeanZ=-0.10*sWhip*sEnv;
+        swBladeZ=-0.32*sEnv;swBladeX=0.22*sWhip*sEnv;
+      }else if(sk==='airHeavy'){
+        /* Plunging aerial meteor spin */
+        swPitchX=0.34*sEnv;
+        swYawY=lerp(0,Math.PI*2,clamp(su/0.68,0,1))*sEnv;
+        swBladeZ=-0.65*sEnv;
+      }else if(sk==='thrust'||combat.combo===3){
+        /* Deep forward fencing lunge thrust */
+        var th=su<0.22?-0.22*(su/0.22):clamp((su-0.22)/0.28,0,1);
+        swPitchX=0.26*th*sEnv;
+        swYawY=-0.22*th*sEnv;
+        swBladeX=-0.18*th*sEnv;swBladeZ=0.14*sEnv;
+      }else if(combat.combo===2){
+        /* Fluid 360-degree whirlwind slash */
+        var spU=clamp((su-0.06)/0.64,0,1);
+        var spEase=spU*spU*(3-2*spU);
+        swYawY=spEase*Math.PI*2;
+        swPitchX=0.14*Math.sin(spU*Math.PI);
+        swLeanZ=-0.12*Math.sin(spU*Math.PI);
+        swBladeZ=-0.42*sEnv;
+      }else if(combat.combo===1){
+        /* Rising backhand slash (low-left to high-right) */
+        swYawY=lerp(0.46,-0.54,clamp((su-0.08)/0.48,0,1))*sEnv;
+        swPitchX=-0.06*sWhip*sEnv;
+        swLeanZ=0.11*sWhip*sEnv;
+        swBladeZ=0.28*sEnv;
+      }else{
+        /* Opening diagonal forehand cleave (high-right to low-left) */
+        swYawY=lerp(-0.48,0.56,clamp((su-0.08)/0.46,0,1))*sEnv;
+        swPitchX=0.14*sWhip*sEnv;
+        swLeanZ=-0.10*sWhip*sEnv;
+        swBladeZ=-0.24*sEnv;
+      }
+    }else if(window.weaponMode==='sword'&&combat.blocking){
+      swPitchX=0.07;swYawY=-0.16;swBladeZ=0.36;swBladeX=0.14;
+    }else if(window.weaponMode==='sword'&&(combat.swordAlpha||0)>0.35&&move01<0.15){
+      swYawY=-0.12+Math.sin(t*1.8)*0.025;
+      swPitchX=0.03+Math.sin(t*1.8)*0.015;
     }
+    b.hs.rotation.y=baseYaw+swYawY;
+    b.hs.rotation.x=lerp(b.hs.rotation.x,swPitchX,Math.min(1,cDt*18));
+    b.hs.rotation.z=(move01>0.08&&!riding&&!driving&&!skydiving?_gsAnim.turnBank*0.42:0)+swLeanZ;
     _gsMulRot(b.hat,-move01*0.06+Math.sin(t*3.6)*0.018,0,Math.sin(t*2.3)*0.02,1);
     if(_gsAnim.rideW>0.02){
       var rw2=_gsAnim.rideW,hs2=(typeof horseState!=='undefined')?horseState:{speed:0,phase:0};
@@ -673,8 +816,8 @@ window.__applyGenshinSword=function(dt,t){
       _gsMulRot(b.ra,-0.78-0.16*gal2,-0.28,0.22,rw2);_gsMulRot(b.rf,-0.85,0,0,rw2);
     }
     if(swordGroup){
-      swordGroup.rotation.z=lerp(swordGroup.rotation.z,
-        (window.weaponMode==='sword'&&combat.blocking)?0.25:0,Math.min(1,cDt*10));
+      swordGroup.rotation.z=lerp(swordGroup.rotation.z,swBladeZ,Math.min(1,cDt*16));
+      swordGroup.rotation.x=lerp(swordGroup.rotation.x,swBladeX,Math.min(1,cDt*16));
     }
     return;
   }
@@ -802,9 +945,15 @@ window.__applyGenshinSword=function(dt,t){
     var w=u<0.78?1.0:(1-(u-0.78)/0.22);
     var kind=combat.attackKind||'light';
     var spin=0;
-    /* Athletic wide lunge stance on every swing */
-    _gsMulRot(b.lul,-0.35*w,0,-0.08*w,w);_gsMulRot(b.ll,0.48*w,0,0,w);
-    _gsMulRot(b.rul,0.24*w,0,0.08*w,w);_gsMulRot(b.rl,0.22*w,0,0,w);
+    /* Alternating lead-foot stance per combo step (no stiff identical squat) */
+    var leadR=(combat.combo===0||combat.combo===3||kind==='heavy');
+    if(grounded){
+      _gsMulRot(b.lul,(leadR?-0.38:0.22)*w,0,-0.06*w,w);_gsMulRot(b.ll,(leadR?0.46:0.18)*w,0,0,w);
+      _gsMulRot(b.rul,(leadR?0.26:-0.36)*w,0,0.06*w,w);_gsMulRot(b.rl,(leadR?0.18:0.44)*w,0,0,w);
+    }else{
+      _gsMulRot(b.lul,-0.22*w,0,-0.08*w,w);_gsMulRot(b.ll,0.52*w,0,0,w);
+      _gsMulRot(b.rul,0.14*w,0,0.08*w,w);_gsMulRot(b.rl,0.34*w,0,0,w);
+    }
     if(kind==='heavy'){
       spin=lerp(-0.45,Math.PI*2+0.2,clamp((u-0.12)/0.58,0,1));
       _gsMulRot(b.sp1,0.22*w,-0.48*s,0,w);
@@ -1251,29 +1400,29 @@ function startAttack(kind){
   if(P.stamina<cost){toast('Exhausted','Stamina too low');return;}
   P.stamina-=cost;
   combat.attackKind=kind;
-  combat.attack=kind==='heavy'||kind==='airHeavy'?0.50:
-    kind==='thrust'?0.40:kind==='uppercut'?0.44:kind==='kick'?0.34:0.32;
+  combat.attack=kind==='heavy'||kind==='airHeavy'?0.58:
+    kind==='thrust'?0.46:kind==='uppercut'?0.48:kind==='kick'?0.36:0.40;
   combat.attackDur=combat.attack;
   combat.attackSeq=(combat.attackSeq||0)+1;
   if(kind==='light'){
     if(combat.comboTimer<=0||combat.comboInit){combat.combo=3;combat.comboInit=false;}
     combat.combo=(combat.combo+1)%4; /* forehand, backhand, 360 spin, lunge thrust */
-    combat.comboTimer=2.0;
+    combat.comboTimer=2.2;
   }
   /* Magnetic auto-target facing toward nearest LIVE boss (all 4!) within 22 m */
   var nb=window.__nearestLiveBoss?window.__nearestLiveBoss(22):null;
   var la=nb?Math.atan2(nb.x-P.pos.x,nb.z-P.pos.z):
     ((combat.lockOn&&!boss.defeated)?Math.atan2(boss.x-P.pos.x,boss.z-P.pos.z):P.facing);
   P.facing=la;
-  var lunge=P.grounded?(kind==='heavy'?6.8:kind==='thrust'?8.4:
-    kind==='kick'?4.4:(combat.combo===3?7.8:5.4)):3.4;
+  var lunge=P.grounded?(kind==='heavy'?7.2:kind==='thrust'?9.0:
+    kind==='kick'?4.6:(combat.combo===3?8.2:combat.combo===2?5.2:5.8)):3.6;
   if(kind==='uppercut'&&P.grounded){P.vy=3.8;P.grounded=false;
     if(typeof LOCO!=='undefined')LOCO.airT=0.02;}
   P.vel.x=Math.sin(la)*lunge;P.vel.z=Math.cos(la)*lunge;
   if(kind==='airHeavy'){P.vy=-14;P.grounded=false;}
-  tone(kind==='heavy'?520:760+combat.combo*65,0.12,0.038,'sine');
+  tone(kind==='heavy'?480:740+combat.combo*75,0.12,0.038,'sine');
   combat.hitPending=true;
-  combat.hitAt=kind==='heavy'?0.38:kind==='thrust'?0.36:0.30;
+  combat.hitAt=kind==='heavy'?0.36:kind==='thrust'?0.32:0.24;
 }
 function startDodge(){
   if(combat.dodge>0||riding||driving)return;
@@ -1331,7 +1480,7 @@ function bossStrike(){
     var dAng=Math.abs(((angTo-boss.ry+Math.PI*3)%(Math.PI*2))-Math.PI);
     var maxHitY=boss.perilous==='sweep'?gy+2.4:gy+4.5;
     if(d<(kind==='lunge'?11:9.5)&&dAng<1.3&&P.pos.y<maxHitY)
-      damagePlayer(kind==='lunge'?30:24,boss.x,boss.z);
+      damagePlayer(kind==='lunge'?34:27,boss.x,boss.z);
   }else if(kind==='flame'){
     var volley=boss.phase>=2?3:1;
     for(var vi=0;vi<volley;vi++){
@@ -1503,9 +1652,17 @@ function updateCombat(dt,t){
   if(__hmT>0){__hmT-=dt;if(chEl)chEl.classList.add('hit');}
   else if(chEl)chEl.classList.remove('hit');
   if(__bossBeacon){
-    __bossBeacon.visible=!boss.defeated;
-    __bossBeacon.material.opacity=0.18+0.12*Math.sin(t*2.4);
+    var __bDist=Math.hypot(ARENA.x-P.pos.x,ARENA.z-P.pos.z);
+    var __bFade=sstep(28,68,__bDist);
+    __bossBeacon.visible=!boss.defeated&&__bFade>0.02;
+    if(__bossBeacon.visible&&__bossBeacon.material.uniforms){
+      __bossBeacon.material.uniforms.uTime.value=t;
+      __bossBeacon.material.uniforms.uAlpha.value=0.38*__bFade;
+    }
     __bossBeacon.position.x=boss.x;__bossBeacon.position.z=boss.z;
+  }
+  if(window.__arenaRuneRing&&!boss.defeated&&__bdLight<95){
+    window.__arenaRuneRing.material.opacity=boss.state==='sleep'?0.28+0.12*Math.sin(t*1.6):0.45+0.22*Math.sin(t*3.8);
   }
   var blEl=document.getElementById('bossLoc');
   if(blEl){
@@ -1605,26 +1762,32 @@ function updateCombat(dt,t){
     __pushSlot(__swOuterW,__swInnerW);
     var pos=trailMesh.geometry.attributes.position;
     var col=trailMesh.geometry.attributes.color;
-    var isHeavy=(combat.attackKind==='heavy'||combat.attackKind==='airHeavy'||combat.combo===3);
-    var cHot=isHeavy?[1.0,0.88,0.40]:[0.52,0.94,1.0];
-    var cTail=isHeavy?[0.96,0.30,0.06]:[0.14,0.45,1.0];
+    var isHeavy=(combat.attackKind==='heavy'||combat.attackKind==='airHeavy'||combat.combo===3||combat.attackKind==='thrust');
+    var cHot,cTail;
+    if(isHeavy){cHot=[1.0,0.92,0.48];cTail=[0.98,0.34,0.06];}
+    else if(combat.combo===2){cHot=[0.65,1.0,0.88];cTail=[0.10,0.82,0.58];}
+    else if(combat.combo===1){cHot=[0.84,0.72,1.0];cTail=[0.42,0.18,0.96];}
+    else{cHot=[0.74,0.97,1.0];cTail=[0.12,0.48,1.0];}
     var validN=trailPts.length;
     for(var i=0;i<TN;i++){
       var pt=trailPts[Math.min(i,validN-1)];
       var uT=i/Math.max(1,TN-1);
-      var fade=i<validN?Math.pow(1-uT,1.75):0;
-      __swTmp.copy(pt.base).lerp(pt.tip,uT*0.42);
+      var fade=i<validN?Math.pow(1-uT,1.55):0;
+      __swTmp.copy(pt.base).lerp(pt.tip,uT*0.36);
       pos.setXYZ(i*2,__swTmp.x,__swTmp.y,__swTmp.z);
       pos.setXYZ(i*2+1,pt.tip.x,pt.tip.y,pt.tip.z);
       if(col){
-        col.setXYZ(i*2,cTail[0]*fade*0.28,cTail[1]*fade*0.28,cTail[2]*fade*0.35);
-        col.setXYZ(i*2+1,lerp(cTail[0],cHot[0],fade)*fade*0.95,lerp(cTail[1],cHot[1],fade)*fade*0.95,lerp(cTail[2],cHot[2],fade)*fade*0.95);
+        col.setXYZ(i*2,cTail[0]*fade*0.32,cTail[1]*fade*0.32,cTail[2]*fade*0.38);
+        col.setXYZ(i*2+1,lerp(cTail[0],cHot[0],fade)*fade*1.05,lerp(cTail[1],cHot[1],fade)*fade*1.05,lerp(cTail[2],cHot[2],fade)*fade*1.05);
       }
     }
     pos.needsUpdate=true;
     if(col)col.needsUpdate=true;
-    trailMesh.material.opacity=isHeavy?0.88:0.78;
-    if(Math.random()<dt*36)spawnBurst(__swOuterW.x,__swOuterW.y,__swOuterW.z,1,0.65,0.75,isHeavy?0xffd447:0x66dcff);
+    trailMesh.material.opacity=isHeavy?0.94:0.86;
+    if(Math.random()<dt*42){
+      var spCol=isHeavy?0xffd447:(combat.combo===2?0x42ffb8:(combat.combo===1?0xb47dff:0x66dcff));
+      spawnBurst(__swOuterW.x,__swOuterW.y,__swOuterW.z,1,0.7,0.85,spCol);
+    }
   }else trailPts.length=0;
   /* debris physics (runtime rigid-body principles, shared geometry) */
   for(var di=debris.length-1;di>=0;di--){
