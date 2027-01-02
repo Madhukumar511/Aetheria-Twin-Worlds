@@ -167,16 +167,22 @@ function animateWorld(dt){
   var carLift=(window.__carSpec&&window.__carSpec.lift)||0;
   carGroup.position.set(carState.x,
     (driving?P.pos.y:heightAt(carState.x,carState.z))+carLift+suspension,carState.z);
+  carGroup.rotation.order='YXZ';
   carGroup.rotation.y=carState.ry;
   var cSin=Math.sin(carState.ry),cCos=Math.cos(carState.ry);
-  var gAhead=groundAt(carState.x+cSin*2,carState.z+cCos*2);
-  var gBehind=groundAt(carState.x-cSin*2,carState.z-cCos*2);
+  var gAhead=groundAt(carState.x+cSin*2.0,carState.z+cCos*2.0);
+  var gBehind=groundAt(carState.x-cSin*2.0,carState.z-cCos*2.0);
   var gLeft=groundAt(carState.x+cCos*1.1,carState.z-cSin*1.1);
   var gRight=groundAt(carState.x-cCos*1.1,carState.z+cSin*1.1);
-  carGroup.rotation.x=clamp(Math.atan2(gBehind-gAhead,4),-0.4,0.4)
-    +(driving?carDyn.pitch:0);
-  carGroup.rotation.z=clamp(Math.atan2(gLeft-gRight,2.2),-0.35,0.35)
-    +(driving?carDyn.roll:0);
+  var targetPitch=clamp(Math.atan2(gBehind-gAhead,4.0),-0.34,0.34);
+  var targetRoll=clamp(Math.atan2(gLeft-gRight,2.2),-0.28,0.28);
+  if(carState._spPitch===undefined){carState._spPitch=targetPitch;carState._spRoll=targetRoll;}
+  var spK=Math.min(1,(dt||0.016)*9.5);
+  carState._spPitch=lerp(carState._spPitch,targetPitch,spK);
+  carState._spRoll=lerp(carState._spRoll,targetRoll,spK);
+  carGroup.position.y+=Math.abs(carState._spPitch)*0.18+Math.abs(carState._spRoll)*0.12;
+  carGroup.rotation.x=carState._spPitch+(driving?carDyn.pitch:0);
+  carGroup.rotation.z=carState._spRoll+(driving?carDyn.roll:0);
   if(!window.__carAO&&typeof actorAO==='function'){
     window.__carAO=actorAO(2.6);window.__carAO.material.opacity=0.42;}
   if(window.__carAO){

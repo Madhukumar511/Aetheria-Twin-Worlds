@@ -264,7 +264,7 @@ var waterRefl=(function(){
   if(SOFTWARE_GL)return null;
   var size=IS_DESKTOP?512:256;
   var rt=new THREE.WebGLRenderTarget(size,size,
-    {type:IS_DESKTOP?THREE.HalfFloatType:THREE.UnsignedByteType,samples:0});
+    {type:THREE.UnsignedByteType,samples:0});
   rt.texture.minFilter=THREE.LinearFilter;
   rt.texture.magFilter=THREE.LinearFilter;
   return{rt:rt,vcam:new THREE.PerspectiveCamera(),frame:0,
@@ -1198,9 +1198,12 @@ var AETHERIA_WATER=(function(){
     }
   }
   function ensureParticles(reason){
-    if(!IS_DESKTOP){
+    /* Keep clean surface water (planar reflections + wakes + shore foam) on BOTH
+       desktop and mobile: legacy GPGPU hero-liquid/whitewater Points carpeted
+       the entire lake in white polka dots on laptops and spiked startup lag. */
+    if(true||!IS_DESKTOP){
       stats.particleState='deferred';
-      stats.deferredReason='mobile-surface-water';
+      stats.deferredReason='surface-water';
       return stats.particleState;
     }
     var dims=tierDims(effective);

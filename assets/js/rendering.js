@@ -29,15 +29,15 @@ var renderTier={shadowScale:1,mist:true,ao:true};
 var exposureState=0.96;
 var mistSprites=[],godRaySprites=[],volFogLayers=[];
 (function volumetricMist(){
-  var mistN=IS_DESKTOP?40:6;
+  var mistN=IS_DESKTOP?12:6;
   for(var i=0;i<mistN;i++){
     var m=new THREE.Sprite(new THREE.SpriteMaterial({map:texPuff,color:0xe8c996,
       transparent:true,opacity:0,depthWrite:false}));
     var mz=rr(-210,210);
     var mx=i%2?riverX(mz)+rr(-28,28):rr(-190,190);
-    m.position.set(mx,heightAt(mx,mz)+rr(1.8,7.5),mz);
-    var ms=rr(46,105);m.scale.set(ms,ms*rr(0.18,0.34),1);
-    m.userData={baseOp:rr(0.055,0.12),drift:rr(0.35,1.1),ph:rr(0,9)};
+    m.position.set(mx,heightAt(mx,mz)+rr(2.8,8.5),mz);
+    var ms=rr(46,92);m.scale.set(ms,ms*rr(0.16,0.28),1);
+    m.userData={baseOp:rr(0.03,0.065),drift:rr(0.35,1.1),ph:rr(0,9)};
     scene.add(m);mistSprites.push(m);
   }
   /* True low-altitude Volumetric Fog Layers (3 horizontal drifting mist sheets
@@ -378,10 +378,11 @@ function updateShadowCascade(){
   }
 }
 
-/* ---------- post-processing: bloom (desktop only, safe FBO + NaN guard) ---------- */
-var composer=null,bloomPass=null,gradePass=null,useBloom=IS_DESKTOP,motionBlurOn=false,blurAmt=0;
+/* ---------- post-processing: direct render by default (fixes laptop black-tile FBO bug & startup lag) ---------- */
+var composer=null,bloomPass=null,gradePass=null,useBloom=false,motionBlurOn=false,blurAmt=0;
+window.__composerInfo={active:false,rtType:'direct',samples:0,fbStatus:0};
 try{
-  if(IS_DESKTOP&&!SOFTWARE_GL&&THREE.EffectComposer&&THREE.RenderPass&&THREE.UnrealBloomPass&&THREE.OutputPass){
+  if(false&&IS_DESKTOP&&!SOFTWARE_GL&&THREE.EffectComposer&&THREE.RenderPass&&THREE.UnrealBloomPass&&THREE.OutputPass){
     var _gl=renderer.getContext();
     var _hasFloatBuf=!!(renderer.capabilities.isWebGL2&&
       (_gl.getExtension('EXT_color_buffer_float')||_gl.getExtension('EXT_color_buffer_half_float')));
