@@ -93,7 +93,10 @@ function updateVolumetricMist(dt,t){
   var dawnDusk=sstep(0.55,0.06,Math.abs(sunDir.y-0.04))*(sunDir.y>-0.3?1:0.35);
   var wAct=(typeof weatherState!=='undefined')?weatherState.active:'clear';
   var wBoost=(wAct==='fog'?2.1:wAct==='rain'?1.4:wAct==='storm'?1.6:wAct==='snow'?1.35:1.0);
-  var density=renderTier.mist?(0.55+dawnDusk*1.25+(1-dayFactor)*0.65)*wBoost:0;
+  var _phMistOK=!IS_PHONE||(wAct==='rain'||wAct==='storm'||wAct==='fog')||
+    (typeof timeHours==='number'&&timeHours>=5&&timeHours<=8.6)||
+    (typeof P!=='undefined'&&((typeof riverX==='function'&&Math.abs(P.pos.x-riverX(P.pos.z))<26)||Math.hypot(P.pos.x+12,P.pos.z-108)<55||heightAt(P.pos.x,P.pos.z)<1.2));
+  var density=(renderTier.mist&&_phMistOK)?(0.55+dawnDusk*1.25+(1-dayFactor)*0.65)*wBoost:0;
   for(var mi=0;mi<mistSprites.length;mi++){
     var m=mistSprites[mi],mud=m.userData;
     var mop=Math.min(0.32,mud.baseOp*density);
@@ -138,7 +141,7 @@ function updateVolumetricMist(dt,t){
     }
   }
   if(godRaySprites.length){
-    if(rayStrength<=0.02){
+    if(IS_PHONE||rayStrength<=0.02){
       for(var hi=0;hi<godRaySprites.length;hi++)godRaySprites[hi].visible=false;
     }else{
       _rayDir.copy(lDir).normalize();
