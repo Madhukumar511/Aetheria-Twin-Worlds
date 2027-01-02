@@ -1263,14 +1263,36 @@ function frame(ts){
   catch(e4){if(window.console)console.warn('water reflection',e4);}
   __perf.reflDraws=renderer.info?renderer.info.render.calls:0;
   try{
-    /* no bloom/post passes on the title screen: backdrop only */
-    if(composer&&useBloom&&started&&!__composerFailed)composer.render();
-    else renderer.render(scene,camera);
+    if(composer&&useBloom&&started&&!__composerFailed){
+      composer.render();
+      if(!window.__composerVerified&&__framesRendered>4){
+        window.__composerVerified=true;
+        try{
+          var _pgl=renderer.getContext();
+          var _px=new Uint8Array(4);
+          var _cx=Math.floor(_pgl.drawingBufferWidth/2),_cy=Math.floor(_pgl.drawingBufferHeight/2);
+          _pgl.readPixels(_cx,_cy,1,1,_pgl.RGBA,_pgl.UNSIGNED_BYTE,_px);
+          if(_px[0]===0&&_px[1]===0&&_px[2]===0){
+            var _px2=new Uint8Array(4);
+            _pgl.readPixels(_cx,Math.floor(_pgl.drawingBufferHeight*0.82),1,1,_pgl.RGBA,_pgl.UNSIGNED_BYTE,_px2);
+            if(_px2[0]===0&&_px2[1]===0&&_px2[2]===0){
+              console.warn('[Aetheria] Desktop composer produced black frame, switching to direct render');
+              __composerFailed=true;useBloom=false;
+              renderer.setRenderTarget(null);
+              renderer.render(scene,camera);
+            }
+          }
+        }catch(_eC){}
+      }
+    }else{
+      renderer.setRenderTarget(null);
+      renderer.render(scene,camera);
+    }
   }catch(e2){
     if(!__composerFailed&&composer){
       __composerFailed=true;useBloom=false;
       if(window.console)console.warn('Composer failed, direct render',e2);
-      try{renderer.render(scene,camera);}catch(e3){}
+      try{renderer.setRenderTarget(null);renderer.render(scene,camera);}catch(e3){}
     }
   }
   __perf.cpuMs=+(performance.now()-__cpuT0).toFixed(2);

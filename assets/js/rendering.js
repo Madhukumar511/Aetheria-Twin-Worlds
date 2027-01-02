@@ -378,17 +378,19 @@ function updateShadowCascade(){
   }
 }
 
-/* ---------- post-processing: bloom (desktop only) ---------- */
+/* ---------- post-processing: bloom (desktop only, safe FBO + NaN guard) ---------- */
 var composer=null,bloomPass=null,gradePass=null,useBloom=IS_DESKTOP,motionBlurOn=false,blurAmt=0;
 try{
-  /* Mobile/APK renders directly to the default MSAA framebuffer so
-     native hardware antialiasing stays crisp AND we skip 7 full-screen
-     HalfFloat HDR/bloom passes per frame on Adreno/Mali GPUs. */
   if(IS_DESKTOP&&!SOFTWARE_GL&&THREE.EffectComposer&&THREE.RenderPass&&THREE.UnrealBloomPass&&THREE.OutputPass){
-    composer=new THREE.EffectComposer(renderer,new THREE.WebGLRenderTarget(innerWidth,innerHeight,
-      {samples:2,type:THREE.HalfFloatType}));
+    var _gl=renderer.getContext();
+    var _hasFloatBuf=!!(renderer.capabilities.isWebGL2&&
+      (_gl.getExtension('EXT_color_buffer_float')||_gl.getExtension('EXT_color_buffer_half_float')));
+    var _rtType=_hasFloatBuf?THREE.HalfFloatType:THREE.UnsignedByteType;
+    var _cRT=new THREE.WebGLRenderTarget(innerWidth,innerHeight,{samples:0,type:_rtType});
+    _cRT.texture.minFilter=THREE.LinearFilter;
+    _cRT.texture.magFilter=THREE.LinearFilter;
+    composer=new THREE.EffectComposer(renderer,_cRT);
     composer.addPass(new THREE.RenderPass(scene,camera));
-    /* bloom is a soft glow: half resolution on every tier */
     bloomPass=new THREE.UnrealBloomPass(
       new THREE.Vector2(Math.ceil(innerWidth/2),
         Math.ceil(innerHeight/2)),0.03,0.3,1.05);
@@ -398,35 +400,46 @@ try{
         uniforms:{tDiffuse:{value:null},uBlur:{value:0},uGrain:{value:0},uTime:{value:0},uDesat:{value:0},uGolden:{value:0},uTexel:{value:new THREE.Vector2(1/innerWidth,1/innerHeight)}},
         vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
         fragmentShader:'uniform sampler2D tDiffuse;uniform float uBlur;uniform float uGrain;uniform float uTime;uniform float uDesat;uniform float uGolden;uniform vec2 uTexel;varying vec2 vUv;'+
+          'vec3 safeRGB(vec3 x){return clamp(vec3(x.r==x.r?x.r:0.0,x.g==x.g?x.g:0.0,x.b==x.b?x.b:0.0),0.0,8.0);}'+
           'void main(){vec2 d=vUv-vec2(0.5);float edge=smoothstep(0.08,0.72,length(d));'+
-          'vec4 c=texture2D(tDiffuse,vUv);'+
+          'vec4 c=texture2D(tDiffuse,vUv);c.rgb=safeRGB(c.rgb);'+
           'if(uBlur>0.0004){vec2 dir=d*uBlur*edge;vec4 acc=c;'+
-          'for(int i=1;i<=5;i++){acc+=texture2D(tDiffuse,vUv-dir*float(i)*0.55);}'+
-          'c=acc/6.0;}'+
-          'vec3 soft=(texture2D(tDiffuse,vUv+vec2(uTexel.x,0.0)).rgb+texture2D(tDiffuse,vUv-vec2(uTexel.x,0.0)).rgb'+
-          '+texture2D(tDiffuse,vUv+vec2(0.0,uTexel.y)).rgb+texture2D(tDiffuse,vUv-vec2(0.0,uTexel.y)).rgb)*0.25;'+
+          'for(int i=1;i<=5;i++){acc.rgb+=safeRGB(texture2D(tDiffuse,vUv-dir*float(i)*0.55).rgb);}'+
+          'c.rgb=acc.rgb/6.0;}'+
+          'vec3 soft=(safeRGB(texture2D(tDiffuse,vUv+vec2(uTexel.x,0.0)).rgb)+safeRGB(texture2D(tDiffuse,vUv-vec2(uTexel.x,0.0)).rgb)'+
+          '+safeRGB(texture2D(tDiffuse,vUv+vec2(0.0,uTexel.y)).rgb)+safeRGB(texture2D(tDiffuse,vUv-vec2(0.0,uTexel.y)).rgb))*0.25;'+
           'c.rgb+=(c.rgb-soft)*0.05;'+
           'float l=dot(c.rgb,vec3(0.2126,0.7152,0.0722));'+
-          /* car mode: soft overcast muted grade (uDesat 0..1) */
           'c.rgb=mix(vec3(l),c.rgb,mix(1.04,0.86,uDesat));'+
           'c.rgb=mix(c.rgb,c.rgb*vec3(1.02,1.0,0.96),uDesat*0.7);'+
           'c.rgb=(c.rgb-0.18)*1.02+0.18;'+
-          /* teal-orange split tone, strongest at golden hour:
-             teal shadows, warm highlights, lifted blacks */
           'float gAmt=0.45*uGolden;'+
           'c.rgb*=mix(vec3(0.96,1.01,1.04),vec3(1.04,1.0,0.95),smoothstep(0.04,0.85,l));'+
           'c.rgb+=vec3(0.04,0.015,-0.025)*smoothstep(0.4,1.3,l)*gAmt;'+
           'c.rgb+=vec3(0.006,0.002,-0.005)*(1.0-smoothstep(0.0,0.38,l))*gAmt;'+
           'c.rgb=c.rgb*0.996+vec3(0.002,0.002,0.001);'+
           'c.rgb*=1.0-0.10*smoothstep(0.50,0.98,length(d));'+
+          'c.rgb=max(c.rgb,vec3(0.0));'+
           'gl_FragColor=c;}'
       });
       gradePass.uniforms.uGrain.value=0;
       composer.addPass(gradePass);
     }
     composer.addPass(new THREE.OutputPass());
+    var _prevRT=renderer.getRenderTarget();
+    renderer.setRenderTarget(_cRT);
+    var _fbStatus=_gl.checkFramebufferStatus(_gl.FRAMEBUFFER);
+    renderer.setRenderTarget(_prevRT);
+    if(_fbStatus!==_gl.FRAMEBUFFER_COMPLETE){
+      console.warn('[Aetheria] EffectComposer FBO incomplete ('+_fbStatus+'), falling back to direct render');
+      _cRT.dispose();composer=null;useBloom=false;
+    }
+    window.__composerInfo={active:!!composer,rtType:_hasFloatBuf?'HalfFloat':'UnsignedByte',samples:0,fbStatus:_fbStatus};
   }
-}catch(e){composer=null;}
+}catch(e){
+  console.warn('[Aetheria] EffectComposer init failed, using direct render',e);
+  composer=null;useBloom=false;
+}
 
 /* ---------- particles ---------- */
 var PMAX=700,pGeo=new THREE.BufferGeometry();
