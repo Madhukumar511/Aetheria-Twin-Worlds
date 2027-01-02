@@ -269,7 +269,7 @@ sun.shadow.mapSize.set(__shadowSize,__shadowSize);
 sun.shadow.camera.left=IS_DESKTOP?-36:-30;sun.shadow.camera.right=IS_DESKTOP?36:30;
 sun.shadow.camera.top=IS_DESKTOP?36:30;sun.shadow.camera.bottom=IS_DESKTOP?-36:-30;
 sun.shadow.camera.near=10;sun.shadow.camera.far=320;
-sun.shadow.bias=-0.00042;sun.shadow.normalBias=0.032;sun.shadow.radius=IS_DESKTOP?2.4:1.9;
+sun.shadow.bias=-0.00085;sun.shadow.normalBias=0.068;sun.shadow.radius=IS_DESKTOP?3.2:2.6;
 scene.add(sun);scene.add(sun.target);
 var hemi=new THREE.HemisphereLight(0xbcc9d6,0x4c402c,0.62);scene.add(hemi);
 var amb=new THREE.AmbientLight(0xd8cbb4,0.06);scene.add(amb);

@@ -40,75 +40,12 @@ var mistSprites=[],godRaySprites=[],volFogLayers=[];
     m.userData={baseOp:rr(0.03,0.065),drift:rr(0.35,1.1),ph:rr(0,9)};
     scene.add(m);mistSprites.push(m);
   }
-  /* True low-altitude Volumetric Fog Layers (3 horizontal drifting mist sheets
-     hugging the meadow, river valley, and distant treelines — desktop only) */
-  if(IS_DESKTOP&&!SOFTWARE_GL){
-    var vfVS=[
-      'varying vec2 vUv;varying vec3 vWP;',
-      'void main(){',
-      ' vUv=uv;',
-      ' vec4 wp=modelMatrix*vec4(position,1.0);',
-      ' vWP=wp.xyz;',
-      ' gl_Position=projectionMatrix*viewMatrix*wp;',
-      '}'
-    ].join('\n');
-    var vfFS=[
-      'uniform vec3 uFogCol;uniform vec3 uSunCol;uniform vec3 uSunDir;uniform float uTime;uniform float uOpacity;uniform float uSeed;',
-      'varying vec2 vUv;varying vec3 vWP;',
-      'float hash21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}',
-      'float vnoise(vec2 p){',
-      ' vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);',
-      ' float a=hash21(i),b=hash21(i+vec2(1.0,0.0)),c=hash21(i+vec2(0.0,1.0)),d=hash21(i+vec2(1.0,1.0));',
-      ' return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);',
-      '}',
-      ' void main(){',
-      ' float dist=length(vWP.xz-cameraPosition.xz);',
-      /* Keep clear right around Wade & car so 2K foreground grass & PBR stay razor sharp */
-      ' float nearFade=smoothstep(40.0,104.0,dist);',
-      ' float farFade=1.0-smoothstep(175.0,285.0,dist);',
-      ' float hFade=exp(-max(0.0,vWP.y-0.5)*0.16);',
-      ' vec2 np=vWP.xz*0.0105+vec2(uTime*0.011+uSeed,uTime*0.0065-uSeed*0.5);',
-      ' float wisp=vnoise(np)*0.60+vnoise(np*2.35-vec2(uTime*0.014,0.0))*0.40;',
-      ' float density=smoothstep(0.32,0.88,wisp)*nearFade*farFade*hFade;',
-      ' float a=density*uOpacity;',
-      ' if(a<0.004)discard;',
-      ' vec3 vDir=normalize(vWP-cameraPosition);',
-      ' float mu=max(dot(vDir,normalize(uSunDir)),0.0);',
-      ' float sunScatter=mu*mu*mu*mu;',
-      ' float horizonGlow=mu*mu*0.32;',
-      ' vec3 col=mix(uFogCol,uSunCol,clamp(sunScatter*0.62+horizonGlow,0.0,0.78));',
-      ' gl_FragColor=vec4(col,a);',
-      '}'
-    ].join('\n');
-    var vfGeo=new THREE.PlaneGeometry(540,540,1,1);
-    vfGeo.rotateX(-Math.PI/2);
-    [0.55,1.35,2.25].forEach(function(fy,idx){
-      var vfm=new THREE.ShaderMaterial({
-        uniforms:{
-          uFogCol:{value:new THREE.Color(0xb8ab94)},
-          uSunCol:{value:new THREE.Color(0xffdfa8)},
-          uSunDir:{value:new THREE.Vector3(0.5,0.2,0.5)},
-          uTime:{value:0},
-          uOpacity:{value:0.085-idx*0.022},
-          uSeed:{value:idx*7.3}
-        },
-        vertexShader:vfVS,fragmentShader:vfFS,
-        transparent:true,depthWrite:false,side:THREE.DoubleSide
-      });
-      var vMesh=new THREE.Mesh(vfGeo,vfm);
-      vMesh.position.set(0,fy,0);
-      vMesh.visible=false;
-      vMesh.frustumCulled=false;
-      vMesh.renderOrder=3+idx;
-      vMesh.userData={baseY:fy,baseOp:0.095-idx*0.026};
-      scene.add(vMesh);
-      volFogLayers.push(vMesh);
-    });
-  }
-  /* Volumetric 3D Fresnel Light Cones + Screen-Space Sky-Only Sun Bloom & Shafts
-     (zero extra render targets; NEVER paints orbs on the ground or player!) */
+  /* Flat 540x540 horizontal volFogLayers planes disabled: they intersected hills
+     and created floating wavy light/fog bands across the terrain. Aerial perspective
+     fog + soft sunlight scattering now handle depth cleanly with zero wave bands. */
+  /* Subtle Volumetric 3D Fresnel Sun Shafts between trees (soft, narrow, feathered) */
   if(!SOFTWARE_GL){
-    var coneGeo=new THREE.ConeGeometry(8.5,66,IS_DESKTOP?12:8,1,true);
+    var coneGeo=new THREE.ConeGeometry(5.2,58,IS_DESKTOP?12:8,1,true);
     var coneVS=[
       'varying vec2 vUv;varying vec3 vN;varying vec3 vVP;',
       'void main(){',
@@ -123,23 +60,23 @@ var mistSprites=[],godRaySprites=[],volFogLayers=[];
       'uniform vec3 uColor;uniform float uOpacity;uniform float uTime;uniform float uPhase;',
       'varying vec2 vUv;varying vec3 vN;varying vec3 vVP;',
       'void main(){',
-      ' float softEdge=pow(abs(dot(normalize(vN),normalize(vVP))),2.1);',
-      ' float lenFade=smoothstep(0.0,0.28,vUv.y)*(1.0-smoothstep(0.68,1.0,vUv.y));',
-      ' float streaks=0.72+0.28*sin(vUv.x*37.7+uTime*0.42+uPhase)*sin(vUv.x*18.85-uTime*0.26+uPhase);',
+      ' float softEdge=pow(abs(dot(normalize(vN),normalize(vVP))),3.2);',
+      ' float lenFade=smoothstep(0.0,0.34,vUv.y)*(1.0-smoothstep(0.62,1.0,vUv.y));',
+      ' float streaks=0.80+0.20*sin(vUv.x*25.13+uTime*0.30+uPhase);',
       ' float a=softEdge*lenFade*streaks*uOpacity;',
       ' if(a<0.002)discard;',
       ' gl_FragColor=vec4(uColor,a);',
       '}'
     ].join('\n');
-    var rayN=IS_DESKTOP?14:5;
+    var rayN=IS_DESKTOP?8:4;
     for(var ri=0;ri<rayN;ri++){
       var rm=new THREE.ShaderMaterial({
-        uniforms:{uColor:{value:new THREE.Color(0xffdf9e)},uOpacity:{value:0},uTime:{value:0},uPhase:{value:ri*1.91}},
+        uniforms:{uColor:{value:new THREE.Color(0xffdfa6)},uOpacity:{value:0},uTime:{value:0},uPhase:{value:ri*1.91}},
         vertexShader:coneVS,fragmentShader:coneFS,
         transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:IS_DESKTOP?THREE.DoubleSide:THREE.FrontSide
       });
       var rMesh=new THREE.Mesh(coneGeo,rm);
-      rMesh.userData={offA:rr(-0.9,0.9),dist:rr(26,92),yOff:rr(12,26),baseOp:rr(0.14,0.24),shimmer:rr(0.32,0.72),scaleW:rr(0.85,1.55),scaleH:rr(0.9,1.45)};
+      rMesh.userData={offA:rr(-0.75,0.75),dist:rr(32,96),yOff:rr(15,28),baseOp:rr(0.038,0.075),shimmer:rr(0.25,0.55),scaleW:rr(0.75,1.25),scaleH:rr(0.85,1.25)};
       scene.add(rMesh);godRaySprites.push(rMesh);
     }
     /* Conditional Dboss-style sun bloom, shafts & emerald-cyan/violet lens flare:

@@ -66,15 +66,15 @@ function updateSun(){
     sun.intensity=0.88+nightRayFactor*0.28;
     sun.color.copy(cMoon);
   }
-  /* Cool azure sky fill vs warm amber sun bounce so shaded foliage has cinematic depth */
-  hemi.intensity=(0.24+lerp(0.60,0.48,goldenFactor)*dayFactor)*(1+overcast*0.35);
-  if(IS_PHONE)hemi.intensity*=0.8;
-  hemi.color.copy(tmpC.set(0x2f4875).lerp(tmpC2.set(0x6e9ed4),dayFactor))
-    .lerp(tmpC2.set(0xdba574),dusk*0.34)
-    .lerp(tmpC2.set(0xdc9d8f),dawn*0.38)
-    .lerp(tmpC2.set(0x6a5c84),twilight*0.48);
-  hemi.groundColor.copy(tmpC.set(0x1b2230).lerp(tmpC2.set(0x4d3c26),dayFactor));
-  amb.intensity=0.04+0.04*dayFactor+overcast*0.02;
+  /* Cool azure sky fill vs warm amber sun bounce so shaded foliage & objects never crush to black */
+  hemi.intensity=(0.34+lerp(0.68,0.56,goldenFactor)*dayFactor)*(1+overcast*0.35);
+  if(IS_PHONE)hemi.intensity*=0.86;
+  hemi.color.copy(tmpC.set(0x3a5a8c).lerp(tmpC2.set(0x7caee4),dayFactor))
+    .lerp(tmpC2.set(0xe4ae7c),dusk*0.36)
+    .lerp(tmpC2.set(0xe2a696),dawn*0.40)
+    .lerp(tmpC2.set(0x766494),twilight*0.50);
+  hemi.groundColor.copy(tmpC.set(0x222c3c).lerp(tmpC2.set(0x5c472e),dayFactor));
+  amb.intensity=0.08+0.06*dayFactor+overcast*0.03;
   /* Warm apricot-amber golden-hour fog matched to sky horizon for zero seam */
   scene.fog.color.copy(cNight)
     .lerp(tmpC.set(0x9ab4ca),dayFactor)
@@ -90,7 +90,7 @@ function updateSun(){
   var camFwd=camera.getWorldDirection(tmpC2v);
   var facing=camFwd.dot(sunDir);
   var sunFacing=Math.max(0,facing);
-  var exposureTarget=clamp(0.56+0.18*dayFactor+goldenFactor*0.05-sunFacing*0.05*dayFactor+(1-dayFactor)*0.16,IS_PHONE?0.60:0.52,0.80);
+  var exposureTarget=clamp(0.58+0.18*dayFactor+goldenFactor*0.05-sunFacing*0.04*dayFactor+(1-dayFactor)*0.18,IS_PHONE?0.62:0.56,0.82);
   exposureState=lerp(exposureState,exposureTarget,0.05);
   renderer.toneMappingExposure=exposureState;
   starMat.opacity=(1-dayFactor)*0.95;
@@ -130,7 +130,7 @@ function updateSun(){
     MAT.lampGlass.emissiveIntensity=0.25+3.6*lampOn;
   }
   if('environmentIntensity' in scene)
-    scene.environmentIntensity=lerp(0.38,0.82,dayFactor)+goldenFactor*0.20;
+    scene.environmentIntensity=lerp(0.48,0.92,dayFactor)+goldenFactor*0.24;
   /* Luminous cloud lit/shade palette shared by cloudDome & water reflections (zero alloc) */
   var _clLit=tmpC.set(0x647da4).lerp(tmpC2.set(0xfffbf4),dayFactor)
     .lerp(tmpC2.set(0xffe0a4),dusk*0.86)
