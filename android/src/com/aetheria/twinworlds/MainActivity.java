@@ -105,7 +105,7 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
         s.setTextZoom(100);
-        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         setHighRenderPriority(s);
         s.setUserAgentString(s.getUserAgentString() + " AetheriaAPK/1.0");
@@ -290,6 +290,12 @@ public class MainActivity extends Activity {
         }
         webView.evaluateJavascript(
             "(function(){"
+            + "var cp=document.getElementById('cityPhoneModal');"
+            + "if(cp&&cp.style.display!=='none'&&cp.style.display!==''){cp.style.display='none';return 'closed';}"
+            + "var wb=document.getElementById('wardrobeModal');"
+            + "if(wb&&wb.style.display!=='none'&&wb.style.display!==''){wb.style.display='none';return 'closed';}"
+            + "var ww=document.getElementById('weaponWheel');"
+            + "if(ww&&ww.classList.contains('open')){ww.classList.remove('open');return 'closed';}"
             + "var wm=document.getElementById('worldMapOverlay');"
             + "if(wm&&wm.classList.contains('open')){wm.classList.remove('open');return 'closed';}"
             + "var tb=document.getElementById('toolbar');"

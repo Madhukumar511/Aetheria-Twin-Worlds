@@ -211,7 +211,8 @@ function talk(){
   if(!riding&&window.__parkedCars){
     for(var pci=0;pci<window.__parkedCars.length;pci++){
       var pc=window.__parkedCars[pci];
-      if(pc.m&&pc.m.visible&&Math.hypot(pc.x-P.pos.x,pc.z-P.pos.z)<4.2){
+      if(pc.m&&Math.hypot(pc.x-P.pos.x,pc.z-P.pos.z)<4.2){
+        pc.m.visible=true;
         window.__primaryCarState={x:carState.x,z:carState.z,ry:carState.ry};
         window.__activeDrivenCar={
           kind:'parked',ref:pc,g:pc.m,
