@@ -10,9 +10,16 @@ between models. Do not rename files. Use the exact model listed for each NPC.
 
 - Reference images are front-view A-pose images made for image-to-3D generation.
 - GLB models are generated from those single front images, so backs are inferred.
-- Models are single fused meshes unless the verification table at the end says otherwise.
-- They still need rigging/skinning before walk, talk, work or fight animation.
-- Do not claim animation is done from a static GLB. First rig, then test idle/walk/talk.
+- Models are single fused meshes, now auto-rigged: 17-bone humanoid skeleton
+  (`Hips/Spine/Chest/Neck/Head`, `UpperArm/Forearm/Hand` R+L, `Thigh/Shin/Foot` R+L),
+  skin weights by body-region distance smoothed over mesh adjacency.
+- Every model has 4 looping clips baked in: `Idle` 3.2 s, `Walk` 1.05 s (in-place,
+  grounded, no jump), `Talk` 2.8 s, and one role `Task_*` clip (see table).
+- Triangles: max 11,000, average 10,796 per NPC. Base-color texture enhanced to
+  2048 (denoise/sharpen/colour); UVs and normal map untouched.
+- Character faces -Z, up +Y, right +X, height ~0.95 units, feet y ≈ -0.47:
+  scale = targetHeight / 0.95, offset y by +0.47 × scale. Rotate group Y by π
+  if the game expects +Z facing. Props attach to `HandR` (tablet/phone/tray: `HandL`).
 - Scale every NPC to the listed height in metres, feet on ground, facing the road/player path.
 - Keep NPC draw calls low: share materials where possible, use LOD/HLOD at distance,
   and do not load all 20 full models at spawn if the player is far away.
@@ -260,41 +267,86 @@ resources/npcs/
 - Dialogue hook: “Name on list, or story good enough?”
 - Quest: stop a fake VIP from entering; reward club access.
 
+## Animation state logic for Antigravity
+
+`THREE.AnimationMixer` per NPC, crossfade 0.25–0.4 s between clips:
+- Player far / NPC at workplace: play role `Task_*` at the work spot, facing
+  the anvil/horse/counter/patient/etc. If no work spot, `Idle`.
+- Schedule move: `Walk` (in-place, no root motion) while moving the NPC group
+  along its path at stride-matched speed ~1.1–1.2 m/s (scale with NPC height:
+  1.86 m ≈ 1.2 m/s, 1.62 m ≈ 1.05 m/s), rotate group to path direction.
+  Do not add root motion; wrong speed = foot slide.
+- Player near (~2.5 m): stop moving, face player, `Talk` while dialogue is
+  open, else `Idle`. Resume previous Task/Walk state when player leaves.
+- Walk cycle is grounded: 22° thigh swing, knee bends only in swing phase,
+  hips bob ±0.010 units (~±2 cm), one foot always in stance, seamless loop.
+
 ## Integration order for Antigravity
 
-1. Add files under `resources/npcs/` exactly as listed. Do not merge to main without Madhu approval.
-2. Create NPC registry data with id, name, role, image, model, height, home place, schedule, dialogue hook and quest.
-3. Load models with LOD/streaming. Report triangles, file size, draw calls and load time per NPC.
-4. Rig one frontier NPC and one city NPC first. Prove idle/walk/talk on desktop and phone.
-5. Only after rig proof, rig remaining 18 using same skeleton naming where body proportions allow.
-6. Place frontier NPCs first, then city NPCs. Keep bridge and roads clear.
-7. Add talk prompt, name label, schedule movement and simple work idle for each role.
-8. Test: Wade frontier talk, Nova city talk, character switch, horse, car, bridge crossing,
-   boss fight, destruction, FPS, draw calls, triangles, load time. Phone FPS UNVERIFIED until Madhu tests.
+1. Replace files under `resources/npcs/models/` with these animated GLBs
+   (same filenames). Do not merge to main without Madhu approval.
+2. Create NPC registry data with id, name, role, image, model, height, home
+   place, schedule, dialogue hook, quest and task clip name from the table.
+3. Load models with LOD/streaming; do not load all 20 at spawn if far.
+   Report draw calls and load time per NPC.
+4. Wire the state logic above; test one frontier + one city NPC first
+   (Task → Walk path → player near Talk → resume), then all 20.
+5. Place frontier NPCs first, then city NPCs. Keep bridge and roads clear.
+6. Add talk prompt, name label, schedule movement for each role.
+7. Test: Wade frontier talk, Nova city talk, character switch, horse, car,
+   bridge crossing, boss fight, destruction, FPS, draw calls, triangles,
+   load time. Phone FPS UNVERIFIED until Madhu tests.
+
+## Kimodo note
+
+Procedural clips are the basic fallback shipped now. Kimodo (NVIDIA
+text-to-motion) or Mixamo motions can later retarget onto this same 17-bone
+skeleton and clip names; game state logic stays unchanged. Kimodo needs
+~17 GB VRAM full-GPU (or CPU text encoder, slower) plus gated Llama text
+encoder access, so it was not run for this pack.
 
 ## Verification table
 
-Models decimated before push to average 9,800 triangles per NPC (target about 10k). Front reference images verified: one NPC per frame, own hands complete, no neighbour hand. Backs are inferred from single front image and still need visual check in game/Blender before rigging.
+All 20 GLBs parse: 1 skin, 17 joints, 4 clips with exact names
+(`Idle`/`Walk`/`Talk`/`Task_*`). Three.js GLTFLoader loaded all 20 in the
+preview renderer and task/walk contact sheets were visually checked
+(no exploded mesh, hands attached). Average 10,796
+triangles, total models 27.1 MB. Backs are inferred from the
+single front reference image. Not verified in game or on phone.
 
-| NPC | Model file | Size | Triangles | Front check | Back check | Status |
-|---|---|---:|---:|---|---|---|
-| 01 Elias Thorn | npc-01-elias-thorn-blacksmith.glb | 615 KB | 9,798 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 02 Mara Quinn | npc-02-mara-quinn-stable-master.glb | 588 KB | 9,800 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 03 Rosa Delgado | npc-03-rosa-delgado-saloon-keeper.glb | 599 KB | 9,800 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 04 Caleb Hart | npc-04-caleb-hart-sheriff.glb | 620 KB | 9,800 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 05 June Park | npc-05-june-park-frontier-doctor.glb | 583 KB | 9,800 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 06 Tomas Reed | npc-06-tomas-reed-trader.glb | 628 KB | 9,800 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 07 Priya Nair | npc-07-priya-nair-farmer.glb | 629 KB | 9,798 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 08 Jonah Pike | npc-08-jonah-pike-hunter.glb | 634 KB | 9,798 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 09 Lila Brooks | npc-09-lila-brooks-ferry-keeper.glb | 609 KB | 9,800 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 10 Ben Carter | npc-10-ben-carter-prospector.glb | 645 KB | 9,800 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 11 Kenji Sato | npc-11-kenji-sato-mechanic.glb | 622 KB | 9,800 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 12 Aisha Khan | npc-12-aisha-khan-cafe-owner.glb | 577 KB | 9,800 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 13 Leo Martins | npc-13-leo-martins-street-musician.glb | 600 KB | 9,798 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 14 Dana Cole | npc-14-dana-cole-police-officer.glb | 605 KB | 9,798 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 15 Ravi Menon | npc-15-ravi-menon-taxi-driver.glb | 587 KB | 9,800 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 16 Sofia Rossi | npc-16-sofia-rossi-shopkeeper.glb | 577 KB | 9,800 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 17 Arjun Mehta | npc-17-arjun-mehta-city-engineer.glb | 598 KB | 9,800 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 18 Elena Petrova | npc-18-elena-petrova-medic.glb | 587 KB | 9,800 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 19 Zara Ahmed | npc-19-zara-ahmed-delivery-rider.glb | 595 KB | 9,800 | Reference verified | Inferred, unverified | Decimated, needs rig |
-| 20 Marcus Kane | npc-20-marcus-kane-club-security.glb | 570 KB | 9,800 | Reference verified | Inferred, unverified | Decimated, needs rig |
+| NPC | Model file | Size | Triangles | Clips | Status |
+|---|---|---:|---:|---|---|
+| 01 Elias Thorn | npc-01-elias-thorn-blacksmith.glb | 1.37 MB | 11,000 | Idle/Walk/Talk/Task_Hammer 1.6s | Animated, verified load |
+| 02 Mara Quinn | npc-02-mara-quinn-stable-master.glb | 1.34 MB | 10,244 | Idle/Walk/Talk/Task_Brush 2.0s | Animated, verified load |
+| 03 Rosa Delgado | npc-03-rosa-delgado-saloon-keeper.glb | 1.33 MB | 10,998 | Idle/Walk/Talk/Task_WipeCounter 2.4s | Animated, verified load |
+| 04 Caleb Hart | npc-04-caleb-hart-sheriff.glb | 1.40 MB | 11,000 | Idle/Walk/Talk/Task_PatrolWarn 3.2s | Animated, verified load |
+| 05 June Park | npc-05-june-park-frontier-doctor.glb | 1.33 MB | 10,440 | Idle/Walk/Talk/Task_CheckPatient 2.8s | Animated, verified load |
+| 06 Tomas Reed | npc-06-tomas-reed-trader.glb | 1.43 MB | 11,000 | Idle/Walk/Talk/Task_ArrangeGoods 2.6s | Animated, verified load |
+| 07 Priya Nair | npc-07-priya-nair-farmer.glb | 1.42 MB | 11,000 | Idle/Walk/Talk/Task_WaterCrops 3.0s | Animated, verified load |
+| 08 Jonah Pike | npc-08-jonah-pike-hunter.glb | 1.42 MB | 10,998 | Idle/Walk/Talk/Task_TrackCrouch 3.2s | Animated, verified load |
+| 09 Lila Brooks | npc-09-lila-brooks-ferry-keeper.glb | 1.36 MB | 11,000 | Idle/Walk/Talk/Task_CastLine 3.4s | Animated, verified load |
+| 10 Ben Carter | npc-10-ben-carter-prospector.glb | 1.47 MB | 10,998 | Idle/Walk/Talk/Task_StoryTell 3.4s | Animated, verified load |
+| 11 Kenji Sato | npc-11-kenji-sato-mechanic.glb | 1.39 MB | 10,998 | Idle/Walk/Talk/Task_FixEngine 2.4s | Animated, verified load |
+| 12 Aisha Khan | npc-12-aisha-khan-cafe-owner.glb | 1.31 MB | 10,912 | Idle/Walk/Talk/Task_ServeClean 2.6s | Animated, verified load |
+| 13 Leo Martins | npc-13-leo-martins-street-musician.glb | 1.40 MB | 10,832 | Idle/Walk/Talk/Task_PlayMusic 2.0s | Animated, verified load |
+| 14 Dana Cole | npc-14-dana-cole-police-officer.glb | 1.36 MB | 10,984 | Idle/Walk/Talk/Task_DirectTraffic 3.2s | Animated, verified load |
+| 15 Ravi Menon | npc-15-ravi-menon-taxi-driver.glb | 1.30 MB | 11,000 | Idle/Walk/Talk/Task_WaveTaxi 2.4s | Animated, verified load |
+| 16 Sofia Rossi | npc-16-sofia-rossi-shopkeeper.glb | 1.29 MB | 10,212 | Idle/Walk/Talk/Task_FoldClothes 2.8s | Animated, verified load |
+| 17 Arjun Mehta | npc-17-arjun-mehta-city-engineer.glb | 1.33 MB | 11,000 | Idle/Walk/Talk/Task_CheckTablet 3.2s | Animated, verified load |
+| 18 Elena Petrova | npc-18-elena-petrova-medic.glb | 1.31 MB | 10,316 | Idle/Walk/Talk/Task_CheckStretcher 2.8s | Animated, verified load |
+| 19 Zara Ahmed | npc-19-zara-ahmed-delivery-rider.glb | 1.34 MB | 9,984 | Idle/Walk/Talk/Task_CheckPhone 3.0s | Animated, verified load |
+| 20 Marcus Kane | npc-20-marcus-kane-club-security.glb | 1.18 MB | 11,000 | Idle/Walk/Talk/Task_GuardDoor 3.2s | Animated, verified load |
+
+## Known flaws (honest)
+
+- Basic auto-rig, not AAA: soft/pinched shoulders at arm-raise extremes,
+  mitten hands (no finger articulation), long coats/skirts/braids do not
+  swing as cloth; coat tails and wide sleeves can stretch into points when
+  arms raise forward (worst: Tomas, Ben, Leo, Dana).
+- Texture enhanced, not regenerated: faces/cloth still soft up close;
+  2048 texture makes each GLB ~1.2–1.5 MB.
+- Walk is procedural in-place: mild foot slide if game speed differs from
+  stride speed; no foot IK, feet can float/clip on slopes/stairs.
+- Task clips mime the job without props; attach hammer/brush/rod/tablet/
+  phone/tray/guitar props in game for full readability.
+- Marcus uses stop-hand guard stance (arms-crossed deformed badly).
