@@ -5,6 +5,19 @@
 /* ---------- drivable supercar + falling petals ---------- */
 var driving=false;
 var carState={x:4.8,z:50.2,ry:-2.48,speed:0,steer:0,wheelSpin:0};
+window.__clearCarSpawnLane=function(){
+  if(typeof colliders==='undefined')return 0;
+  var removed=0;
+  for(var ci=colliders.length-1;ci>=0;ci--){
+    var c=colliders[ci];
+    if(!c||c.tag==='car'||c.tag==='parked-car'||c.tag==='horse')continue;
+    if(Math.hypot(c.x-carState.x,c.z-carState.z)<6.2){
+      colliders.splice(ci,1);removed++;
+    }
+  }
+  return removed;
+};
+setTimeout(function(){if(window.__clearCarSpawnLane)window.__clearCarSpawnLane();},800);
 var carGroup=new THREE.Group();carGroup.name='car',carWheels=[],carSteerWheels=[];
 var carTailMat=null,carHeadMat=null,carHeadlight=null,carLightCones=[];
 var carFlames=[],carTailGlow=null,carStreak=null,carFlameLight=null;

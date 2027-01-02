@@ -1059,22 +1059,29 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
   window.__grassCount=tufts.length+CG_TOTAL;
 
 
-  /* wildflowers */
+  /* wildflowers — grounded firmly into soil, slope-rejected, never floating */
   var flowers=[];tries=0;
   var petalCols=[0xe8e3f2,0xf2c94c,0xd96a8a,0xe2724f,0x9a7fd4,0xff8fb3,0xfff3d6,0xb388ff];
-  while(flowers.length<Math.round(1500*QF*DENS)&&tries++<12000){
+  while(flowers.length<Math.round(1500*QF*DENS)&&tries++<16000){
     var fx=rr(-242,242),fz=rr(-242,242),fh=heightAt(fx,fz);
-    if(fh<0.5||fh>15||pathDist(fx,fz)<2||Math.hypot(fx-145,fz-95)<84)continue;
+    if(fh<0.55||fh>15||pathDist(fx,fz)<2.6||Math.hypot(fx-145,fz-95)<88)continue;
+    if(Math.hypot(fx-4.8,fz-50.2)<7.5||Math.hypot(fx+9.2,fz-52.8)<6.5)continue;
     var fbio=biomeAt(fx,fz);
     if(fbio!=='G'&&fbio!=='L')continue;
-    flowers.push({p:new THREE.Vector3(fx,fh+0.3,fz),ry:rr(0,6.28),
-      s:new THREE.Vector3(1,1,1),
-      c:new THREE.Color(petalCols[Math.floor(rnd()*petalCols.length)])});
+    /* Slope check: skip cliffs and steep banks so stems never float */
+    var sdx=Math.abs(heightAt(fx+0.5,fz)-heightAt(fx-0.5,fz));
+    var sdz=Math.abs(heightAt(fx,fz+0.5)-heightAt(fx,fz-0.5));
+    if(Math.hypot(sdx,sdz)>0.34)continue;
+    var fSc=rr(0.75,1.22);
+    flowers.push({p:new THREE.Vector3(fx,fh+0.24*fSc,fz),ry:rr(0,6.28),
+      s:new THREE.Vector3(fSc,fSc,fSc),
+      c:new THREE.Color(petalCols[Math.floor(rnd()*petalCols.length)]),
+      baseY:fh-0.06,sc:fSc});
   }
   instanced(new THREE.IcosahedronGeometry(0.085,0),
     std({color:0xffffff,roughness:0.6,emissive:0x222222}),flowers,false,
     {maxDist:135,cell:60});
-  var stems=flowers.map(function(f){return{p:new THREE.Vector3(f.p.x,f.p.y-0.16,f.p.z),s:new THREE.Vector3(1,1,1)};});
+  var stems=flowers.map(function(f){return{p:new THREE.Vector3(f.p.x,f.baseY+0.16*f.sc,f.p.z),s:new THREE.Vector3(1,f.sc,1)};});
   var stemGeo=new THREE.CylinderGeometry(0.012,0.016,0.34,4);
   instanced(stemGeo,std({color:0x4c642c,roughness:0.9}),stems,false,{maxDist:135,cell:60});
 

@@ -185,17 +185,38 @@ function updateSun(){
   }
 }
 
-/* ---------- dynamic weather system ---------- */
+/* ---------- dynamic randomized weather system ---------- */
+var WEATHER_LIST=['clear','rain','storm','cloudy','fog','snow'];
+var WEATHER_WEIGHTS={
+  clear: {cloudy:0.32,fog:0.16,rain:0.18,storm:0.08,snow:0.08,clear:0.18},
+  cloudy:{clear:0.25,rain:0.30,storm:0.14,fog:0.18,snow:0.10,cloudy:0.03},
+  rain:  {storm:0.24,cloudy:0.30,fog:0.20,clear:0.18,snow:0.06,rain:0.02},
+  storm: {rain:0.42,cloudy:0.28,fog:0.18,clear:0.10,snow:0.02,storm:0.0},
+  fog:   {clear:0.34,cloudy:0.26,rain:0.20,snow:0.12,storm:0.05,fog:0.03},
+  snow:  {clear:0.28,cloudy:0.32,fog:0.22,rain:0.10,storm:0.04,snow:0.04}
+};
+function _pickRandomWeather(cur){
+  var weights=WEATHER_WEIGHTS[cur]||WEATHER_WEIGHTS.clear;
+  var r=Math.random(),sum=0;
+  for(var i=0;i<WEATHER_LIST.length;i++){
+    var w=WEATHER_LIST[i];
+    sum+=(weights[w]||0);
+    if(r<=sum)return w;
+  }
+  return WEATHER_LIST[Math.floor(Math.random()*WEATHER_LIST.length)];
+}
+/* Start each session with genuinely varied weather (biased toward clear/cloudy/fog so spawn stays readable) */
+var _startWeatherPool=['clear','clear','cloudy','fog','rain','snow'];
+var _initWeather=_startWeatherPool[Math.floor(Math.random()*_startWeatherPool.length)];
 var weatherState={
   mode:'auto',        /* 'auto' | 'clear' | 'cloudy' | 'rain' | 'storm' | 'fog' | 'snow' */
-  active:'clear',
-  cycleTimer:32,
+  active:_initWeather,
+  cycleTimer:24+Math.random()*30,
   flash:0,
   boltT:0,
-  nextBolt:4.5,
+  nextBolt:3.0+Math.random()*5.0,
   lastUpdate:0
 };
-var WEATHER_LIST=['clear','rain','storm','cloudy','fog','snow'];
 var WEATHER_CFG={
   clear: {label:'Clear Sunny',  sunMul:1.0,  fogNear:340, fogFar:1650, overcast:0.0,  rain:0,    snow:0,   cloudBoost:1.0, tint:0xcacdb8},
   cloudy:{label:'Cloudy',       sunMul:0.65, fogNear:220, fogFar:1150, overcast:0.55, rain:0,    snow:0,   cloudBoost:1.4, tint:0x9ea5a8},
@@ -219,6 +240,35 @@ var _wRainMesh=new THREE.LineSegments(_wRainGeo,new THREE.LineBasicMaterial({
   color:0xd8ecff,transparent:true,opacity:0.64,depthWrite:false,blending:THREE.AdditiveBlending
 }));
 _wRainMesh.frustumCulled=false;_wRainMesh.visible=false;scene.add(_wRainMesh);
+
+/* Mystical night fireflies & bioluminescent spirit motes */
+var _ffCount=IS_DESKTOP?180:(SOFTWARE_GL?60:110);
+var _ffPos=new Float32Array(_ffCount*3);
+var _ffSeed=new Float32Array(_ffCount*3);
+for(var _ffi=0;_ffi<_ffCount;_ffi++){
+  _ffSeed[_ffi*3]=(Math.random()-0.5)*52;
+  _ffSeed[_ffi*3+1]=0.6+Math.random()*4.8;
+  _ffSeed[_ffi*3+2]=(Math.random()-0.5)*52;
+  _ffPos[_ffi*3]=_ffSeed[_ffi*3];
+  _ffPos[_ffi*3+1]=_ffSeed[_ffi*3+1];
+  _ffPos[_ffi*3+2]=_ffSeed[_ffi*3+2];
+}
+var _ffGeo=new THREE.BufferGeometry();
+_ffGeo.setAttribute('position',new THREE.BufferAttribute(_ffPos,3));
+var _ffTex=canvasTex(64,64,function(g,w,h){
+  var gr=g.createRadialGradient(w/2,h/2,1,w/2,h/2,w/2);
+  gr.addColorStop(0,'rgba(220,255,240,1.0)');
+  gr.addColorStop(0.35,'rgba(110,255,210,0.65)');
+  gr.addColorStop(1,'rgba(40,180,160,0.0)');
+  g.fillStyle=gr;g.fillRect(0,0,w,h);
+});
+var _ffMat=new THREE.PointsMaterial({
+  map:_ffTex,color:0xa8ffe4,size:0.42,transparent:true,opacity:0,
+  depthWrite:false,blending:THREE.AdditiveBlending,sizeAttenuation:true
+});
+var _ffMesh=new THREE.Points(_ffGeo,_ffMat);
+_ffMesh.frustumCulled=false;_ffMesh.visible=false;scene.add(_ffMesh);
+window.__nightFireflies=_ffMesh;
 
 /* Real 3D branching sky lightning bolt */
 var _boltMaxSegs=36;
@@ -298,13 +348,13 @@ window.setWeather=function(mode){
   if(!WEATHER_CFG[mode]&&mode!=='auto')mode='clear';
   weatherState.mode=mode;
   if(mode==='auto'){
-    weatherState.cycleTimer=32;
+    weatherState.cycleTimer=24+Math.random()*26;
   }else{
     weatherState.active=mode;
   }
   if(sel&&sel.value!==mode)sel.value=mode;
   var cfg=WEATHER_CFG[weatherState.active];
-  if(typeof toast==='function')toast('Weather: '+cfg.label,mode==='auto'?'Auto cycling enabled':'');
+  if(typeof toast==='function')toast('Weather: '+cfg.label,mode==='auto'?'Randomized weather active':'');
   if(weatherState.active==='storm'){
     weatherState.nextBolt=1.2;
     window.__triggerLightning();
@@ -314,15 +364,33 @@ function updateWeather(dt){
   if(weatherState.mode==='auto'){
     weatherState.cycleTimer-=dt;
     if(weatherState.cycleTimer<=0){
-      weatherState.cycleTimer=32+Math.random()*22;
-      var next=WEATHER_LIST[Math.floor(Math.random()*WEATHER_LIST.length)];
-      if(next===weatherState.active)next=WEATHER_LIST[(WEATHER_LIST.indexOf(next)+1)%WEATHER_LIST.length];
+      weatherState.cycleTimer=24+Math.random()*32;
+      var next=_pickRandomWeather(weatherState.active);
       weatherState.active=next;
-      if(next==='storm')weatherState.nextBolt=1.5;
+      if(next==='storm')weatherState.nextBolt=1.5+Math.random()*2.5;
       if(typeof toast==='function')toast('Weather shift',WEATHER_CFG[next].label);
     }
   }
   var cfg=WEATHER_CFG[weatherState.active]||WEATHER_CFG.clear;
+  /* Update mystical night fireflies / spirit motes */
+  var nightGlow=clamp((1-dayFactor)*1.25-0.12,0,1);
+  if(nightGlow>0.04&&typeof P!=='undefined'){
+    _ffMesh.visible=true;
+    _ffMat.opacity=nightGlow*(0.65+0.25*Math.sin((typeof elapsed!=='undefined'?elapsed:0)*1.6));
+    var fT=typeof elapsed!=='undefined'?elapsed:0;
+    for(var f0=0;f0<_ffCount;f0++){
+      var sx=_ffSeed[f0*3],sy=_ffSeed[f0*3+1],sz=_ffSeed[f0*3+2];
+      var wx=P.pos.x+sx+Math.sin(fT*0.42+f0*1.7)*2.2;
+      var wz=P.pos.z+sz+Math.cos(fT*0.36+f0*1.3)*2.2;
+      var baseY=typeof heightAt==='function'?Math.max(-0.1,heightAt(wx,wz)):0;
+      _ffPos[f0*3]=wx;
+      _ffPos[f0*3+1]=baseY+sy+Math.sin(fT*1.1+f0*2.1)*0.65;
+      _ffPos[f0*3+2]=wz;
+    }
+    _ffGeo.attributes.position.needsUpdate=true;
+  }else if(_ffMesh.visible){
+    _ffMesh.visible=false;
+  }
   /* apply weather lighting & atmosphere cleanly on top of time-of-day */
   sun.intensity*=cfg.sunMul;
   hemi.intensity*=lerp(1,0.72,cfg.overcast);

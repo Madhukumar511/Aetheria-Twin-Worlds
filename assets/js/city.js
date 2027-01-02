@@ -92,7 +92,7 @@ scene.add(cityChar.root);
   }
   [105,145,185].forEach(function(ax){street(ax,101,11,134,0);});
   [55,95,135].forEach(function(sz){street(149,sz,138,11,Math.PI/2);});
-  /* sidewalks */
+  /* sidewalks (N-S AND E-W so every block has full pedestrian walkways!) */
   var walkMat=std({color:0x7c7870,roughness:0.92,
     polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
   [98.5,111.5,138.5,151.5,178.5,191.5].forEach(function(sx){
@@ -100,13 +100,50 @@ scene.add(cityChar.root);
     sw.rotation.x=-Math.PI/2;sw.position.set(sx,GY+0.16,101);
     sw.receiveShadow=true;g.add(sw);
   });
-  /* towers on the blocks */
+  [48.5,61.5,88.5,101.5,128.5,141.5].forEach(function(sz){
+    var sw=new THREE.Mesh(new THREE.PlaneGeometry(138,2.2),walkMat);
+    sw.rotation.x=-Math.PI/2;sw.position.set(149,GY+0.16,sz);
+    sw.receiveShadow=true;g.add(sw);
+  });
+  /* zebra crosswalk stripes at major intersections */
+  var stripeMat=std({color:0xecebe2,roughness:0.86,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5});
+  var stripeGeo=new THREE.PlaneGeometry(0.65,3.2);stripeGeo.rotateX(-Math.PI/2);
+  var stripeList=[];
+  [105,145,185].forEach(function(ax){
+    [55,95,135].forEach(function(sz){
+      for(var si=-2;si<=2;si++){
+        stripeList.push({p:new THREE.Vector3(ax+si*1.6,GY+0.175,sz+7.1),s:new THREE.Vector3(1,1,1)});
+        stripeList.push({p:new THREE.Vector3(ax+si*1.6,GY+0.175,sz-7.1),s:new THREE.Vector3(1,1,1)});
+      }
+    });
+  });
+  instanced(stripeGeo,stripeMat,stripeList,false);
+  /* central plaza fountain inside plaza block (clear of traffic lanes!) */
+  var fBase=cyl(2.8,3.1,0.58,std({color:0x666a70,roughness:0.75}),132,GY+0.29,82,18);g.add(fBase);
+  var fWater=cyl(2.2,2.2,0.16,std({color:0x1b6d96,emissive:0x1688b8,emissiveIntensity:0.55,roughness:0.12,metalness:0.2}),132,GY+0.56,82,18);g.add(fWater);
+  var fSpire=cyl(0.22,0.42,2.1,std({color:0x88909a,roughness:0.35,metalness:0.65}),132,GY+1.45,82,10);g.add(fSpire);
+  colliders.push({x:132,z:82,r:3.0});
+  /* city boulevard planter trees */
+  var pTrunks=[],pCrowns=[];
+  [105,145,185].forEach(function(ax){
+    [40,70,115,150].forEach(function(pz){
+      [ax-7.8,ax+7.8].forEach(function(px){
+        if(Math.hypot(px-145,pz-95)<11)return;
+        pTrunks.push({p:new THREE.Vector3(px,GY+1.4,pz),s:new THREE.Vector3(1,1,1)});
+        pCrowns.push({p:new THREE.Vector3(px,GY+3.5,pz),s:new THREE.Vector3(1.1,1.0,1.1)});
+        colliders.push({x:px,z:pz,r:0.45});
+      });
+    });
+  });
+  instanced(new THREE.CylinderGeometry(0.18,0.26,2.8,7),std({color:0x4a3726,roughness:0.95}),pTrunks,true);
+  instanced(new THREE.DodecahedronGeometry(1.55,1),std({color:0x366434,roughness:0.88}),pCrowns,true);
+  /* towers on ALL blocks (expanded radius fills empty half cleanly) */
   var acUnits=[],beacons=[],towerFins=[];
   var blockX=[85,125,165,205],blockZ=[35,75,115,155];
   blockX.forEach(function(bx){
     blockZ.forEach(function(bz){
-      if(Math.hypot(bx-CX,bz-CZ)>86)return;
-      var n=rnd()<0.55?2:1;
+      if(Math.hypot(bx-CX,bz-CZ)>106)return;
+      var n=rnd()<0.65?2:1;
       for(var i=0;i<n;i++){
         var bw=rr(13,20),bd=rr(13,20);
         var bh=rr(13,30)+(Math.hypot(bx-CX,bz-CZ)<42?rr(8,20):0);

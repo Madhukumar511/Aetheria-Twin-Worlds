@@ -251,10 +251,10 @@ var horse=buildHorse('#6e4525',0x1f1207,{socks:true});
 var horseState={x:-9.2,z:52.8,ry:0.65,phase:0,speed:0};
 horse.g.position.set(horseState.x,heightAt(horseState.x,horseState.z),horseState.z);
 horse.g.rotation.y=horseState.ry;
-/* invisible until the real 2D-to-3D horse GLB swaps in (models.js);
-   never show the procedural stand-in */
-horse.g.name='procedural-horse-HIDDEN-until-real-GLB';
-horse.g.visible=false;
+/* Visible immediately so Ember is never missing/despawned;
+   swaps seamlessly to HD horse.glb when models.js finishes loading. */
+horse.g.name='ember-horse';
+horse.g.visible=true;
 scene.add(horse.g);
 var _hs0=Math.sin(horseState.ry),_hc0=Math.cos(horseState.ry);
 var horseCollider={x:horseState.x,z:horseState.z,r:0};

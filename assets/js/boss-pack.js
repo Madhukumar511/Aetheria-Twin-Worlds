@@ -153,17 +153,17 @@
   window.__animate49Boss=animate49Boss;
   window.__extract49Rig=extract49Rig;
 
-  /* 3 additional 49-bone bosses with dedicated elemental mini-arenas */
+  /* 3 additional 49-bone bosses placed on FLAT, DRY biome plateaus far from ALL villages & river */
   var EXTRA_DEFS=[
     {id:'swamp-brute',name:'SWAMP BRUTE',file:'assets/models/swamp-brute.glb',kind:'brute',
-      x:-60,z:3,scale:4.8,rotY:Math.PI,hp:1120,posture:155,color:0x34d399,dmg:28,reach:6.0,speed:4.7,aggro:28,arenaR:16,colR:1.55,
-      combos:[['slam','sweep'],['slam','slam','sweep'],['sweep','lunge','slam']]},
+      x:-136,z:-136,scale:5.0,rotY:Math.PI,hp:1350,posture:170,color:0x34d399,dmg:30,reach:6.4,speed:5.0,aggro:32,arenaR:18,colR:1.6,
+      combos:[['slam','sweep'],['slam','lunge','sweep'],['sweep','slam','eruption']]},
     {id:'lava-golem',name:'LAVA GOLEM',file:'assets/models/lava-golem.glb',kind:'golem',
-      x:-55,z:-38,scale:5.8,rotY:Math.PI,hp:1560,posture:185,color:0xff6a1a,dmg:34,reach:6.6,speed:3.9,aggro:30,arenaR:18,colR:1.85,
-      combos:[['crush','eruption'],['slam','sweep','crush'],['eruption','slam','crush']]},
+      x:-238,z:-72,scale:6.0,rotY:Math.PI,hp:1850,posture:200,color:0xff6a1a,dmg:36,reach:6.9,speed:4.2,aggro:34,arenaR:20,colR:1.9,
+      combos:[['crush','eruption'],['slam','sweep','crush'],['eruption','volley','crush']]},
     {id:'frost-wyvern',name:'FROST WYVERN',file:'assets/models/frost-wyvern.glb',kind:'wyvern',
-      x:133,z:-22,scale:5.4,rotY:0,hp:1380,posture:165,color:0x5ce1ff,dmg:31,reach:7.0,speed:5.5,aggro:32,arenaR:18,colR:1.65,
-      combos:[['dive','sweep'],['sweep','dive','sweep'],['dive','sweep','dive']]}
+      x:152,z:-132,scale:5.6,rotY:0,hp:1620,posture:185,color:0x5ce1ff,dmg:33,reach:7.2,speed:5.8,aggro:36,arenaR:20,colR:1.7,
+      combos:[['dive','sweep'],['volley','dive','sweep'],['dive','eruption','dive']]}
   ];
   window.__extraBosses=[];
   window.__activeExtraBoss=null;
@@ -219,84 +219,173 @@
     pos.needsUpdate=true;
     geo.computeVertexNormals();
   }
+  function makeArenaFloorTex(kind,hexColor){
+    var c=document.createElement('canvas');c.width=512;c.height=512;
+    var g=c.getContext('2d');
+    var base=kind==='brute'?['#1e2a1d','#161f15','#0f160e']:
+      (kind==='golem'?['#2a1812','#1e120e','#120a08']:['#31495f','#253a4d','#192836']);
+    var gr=g.createRadialGradient(256,256,16,256,256,256);
+    gr.addColorStop(0,base[0]);gr.addColorStop(0.6,base[1]);gr.addColorStop(1,base[2]);
+    g.fillStyle=gr;g.fillRect(0,0,512,512);
+    g.strokeStyle='rgba(0,0,0,0.65)';g.lineWidth=3;
+    for(var si=0;si<16;si++){
+      var sa=si/16*Math.PI*2;
+      g.beginPath();g.moveTo(256+Math.cos(sa)*40,256+Math.sin(sa)*40);
+      g.lineTo(256+Math.cos(sa)*252,256+Math.sin(sa)*252);g.stroke();
+    }
+    var col='#'+('000000'+hexColor.toString(16)).slice(-6);
+    g.strokeStyle=col;g.globalAlpha=0.38;g.lineWidth=3;
+    [68,136,204,238].forEach(function(r,idx){
+      g.beginPath();g.arc(256,256,r,0,Math.PI*2);
+      g.globalAlpha=idx%2===0?0.42:0.18;g.stroke();
+    });
+    g.globalAlpha=0.32;g.lineWidth=2.5;
+    for(var k=0;k<8;k++){
+      var a=k/8*Math.PI*2;
+      g.beginPath();g.moveTo(256+Math.cos(a)*68,256+Math.sin(a)*68);
+      g.lineTo(256+Math.cos(a+0.39)*136,256+Math.sin(a+0.39)*136);
+      g.lineTo(256+Math.cos(a+0.78)*68,256+Math.sin(a+0.78)*68);g.stroke();
+    }
+    g.globalAlpha=1;
+    for(var ni=0;ni<900;ni++){
+      g.fillStyle=Math.random()<0.3?'rgba(255,255,255,0.06)':'rgba(0,0,0,0.28)';
+      g.fillRect(Math.random()*512,Math.random()*512,2.2,2.2);
+    }
+    var tex=new THREE.CanvasTexture(c);
+    tex.encoding=THREE.sRGBEncoding;
+    tex.anisotropy=MAX_ANISO||4;
+    return tex;
+  }
   function buildExtraArena(def){
-    var R=def.arenaR||16;
+    var R=def.arenaR||18;
     var grp=new THREE.Group();grp.name='arena-'+def.id;
     var dm=new THREE.Object3D();
     var isSwamp=def.kind==='brute',isLava=def.kind==='golem',isFrost=def.kind==='wyvern';
-    var floorCol=isSwamp?0x222c20:(isLava?0x241714:0x364d62);
     var runeCol=def.color;
     var rimCol=isSwamp?0x2e3b28:(isLava?0x2e1e18:0x608aa8);
-    /* Terrain-conforming elemental stone/ice dais (zero hillside clipping!) */
-    var daisGeo=new THREE.CircleGeometry(R,40);
+    /* Subdivided terrain-conforming elemental rune dais (zero dirt poke-through!) */
+    var daisGeo=new THREE.RingGeometry(0.01,R,48,8);
     daisGeo.rotateX(-Math.PI/2);
-    conformRingGeo(daisGeo,def.x,def.z,0.08);
+    conformRingGeo(daisGeo,def.x,def.z,0.14);
+    var daisTex=makeArenaFloorTex(def.kind,runeCol);
     var dais=new THREE.Mesh(daisGeo,
-      std({color:floorCol,roughness:isFrost?0.30:0.88,metalness:isFrost?0.22:0.06}));
+      std({map:daisTex,roughness:isFrost?0.26:0.84,metalness:isFrost?0.26:0.08}));
     dais.position.set(def.x,0,def.z);
     dais.receiveShadow=true;grp.add(dais);
-    /* Terrain-conforming glowing elemental sigil ring */
-    var sigilGeo=new THREE.RingGeometry(R*0.48,R*0.53,48);
+    /* Glowing elemental inner sigil ring */
+    var sigilGeo=new THREE.RingGeometry(R*0.48,R*0.52,48,2);
     sigilGeo.rotateX(-Math.PI/2);
-    conformRingGeo(sigilGeo,def.x,def.z,0.14);
+    conformRingGeo(sigilGeo,def.x,def.z,0.19);
     var sigil=new THREE.Mesh(sigilGeo,
-      new THREE.MeshBasicMaterial({color:runeCol,transparent:true,opacity:0.55,
+      new THREE.MeshBasicMaterial({color:runeCol,transparent:true,opacity:0.58,
         side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
     sigil.position.set(def.x,0,def.z);grp.add(sigil);
-    /* Elemental perimeter rocks / crystal spires grounded firmly INTO terrain */
-    var rGeo=isFrost?new THREE.ConeGeometry(0.95,4.2,6):
+    /* Instanced elemental fissure cracks radiating out */
+    var crackMat=new THREE.MeshBasicMaterial({color:runeCol,transparent:true,opacity:0.75,
+      blending:THREE.AdditiveBlending,depthWrite:false});
+    var crackGeo=new THREE.PlaneGeometry(1,1);crackGeo.rotateX(-Math.PI/2);
+    var crackIM=new THREE.InstancedMesh(crackGeo,crackMat,26);
+    for(var ci=0;ci<26;ci++){
+      var ca=rr(0,6.283),cr=rr(3,R-2.5);
+      var cx=def.x+Math.cos(ca)*cr,cz=def.z+Math.sin(ca)*cr;
+      dm.position.set(cx,heightAt(cx,cz)+0.20,cz);
+      dm.rotation.set(0,ca+rr(-0.45,0.45),0);
+      dm.scale.set(rr(1.6,4.0),1,rr(0.08,0.18));
+      dm.updateMatrix();crackIM.setMatrixAt(ci,dm.matrix);
+    }
+    crackIM.instanceMatrix.needsUpdate=true;crackIM.computeBoundingSphere();grp.add(crackIM);
+    /* Perimeter boulders / ice spires seated firmly into ground */
+    var rGeo=isFrost?new THREE.ConeGeometry(1.05,4.6,6):
       (window.SCAN_ROCK&&window.SCAN_ROCK.lod1?window.SCAN_ROCK.lod1:new THREE.DodecahedronGeometry(1.0,1));
-    var rMat=isFrost?std({color:0x9ae9ff,emissive:0x1b6d96,emissiveIntensity:0.45,roughness:0.18,metalness:0.25,transparent:true,opacity:0.88}):
-      std({color:isLava?0x2a1c17:0x343f2d,roughness:0.9,metalness:0.05});
-    var rockN=14;
+    var rMat=isFrost?std({color:0x9ae9ff,emissive:0x1b6d96,emissiveIntensity:0.5,roughness:0.16,metalness:0.28,transparent:true,opacity:0.9}):
+      std({color:isLava?0x2a1c17:0x343f2d,roughness:0.9,metalness:0.06});
+    var rockN=16;
     var rIM=new THREE.InstancedMesh(rGeo,rMat,rockN);
     for(var ri=0;ri<rockN;ri++){
       var ra=ri/rockN*Math.PI*2+0.18;
-      var rx=def.x+Math.cos(ra)*(R+0.6),rz=def.z+Math.sin(ra)*(R+0.6);
+      var rx=def.x+Math.cos(ra)*(R+0.8),rz=def.z+Math.sin(ra)*(R+0.8);
       var ry=heightAt(rx,rz);
-      var sc=rr(1.2,2.1);
+      var sc=rr(1.3,2.3);
       if(isFrost){
-        dm.position.set(rx,ry+sc*0.95,rz);
-        dm.rotation.set(rr(-0.20,0.20),ra,rr(-0.20,0.20));
-        dm.scale.set(sc*0.76,sc*0.95,sc*0.76);
+        dm.position.set(rx,ry+sc*1.0,rz);
+        dm.rotation.set(rr(-0.18,0.18),ra,rr(-0.18,0.18));
+        dm.scale.set(sc*0.76,sc*1.0,sc*0.76);
       }else{
-        dm.position.set(rx,ry-sc*0.58,rz);
+        dm.position.set(rx,ry-sc*0.60,rz);
         dm.rotation.set(rr(-0.16,0.16),rr(0,6.28),rr(-0.16,0.16));
-        dm.scale.set(sc*1.2,sc*0.95,sc*1.08);
+        dm.scale.set(sc*1.25,sc*0.95,sc*1.1);
       }
       dm.updateMatrix();rIM.setMatrixAt(ri,dm.matrix);
-      if(typeof colliders!=='undefined')colliders.push({x:rx,z:rz,r:sc*0.62});
+      if(typeof colliders!=='undefined')colliders.push({x:rx,z:rz,r:sc*0.65});
     }
     rIM.castShadow=IS_DESKTOP;rIM.receiveShadow=true;rIM.instanceMatrix.needsUpdate=true;
     rIM.computeBoundingSphere();grp.add(rIM);
-    /* Elemental pools (Swamp toxin / Lava magma) seated at local heightAt(px,pz) */
+    /* Crusted elemental pools (Swamp toxin / Lava magma) */
     if(isSwamp||isLava){
-      var pMat=std({color:isSwamp?0x113622:0x3a1406,emissive:runeCol,emissiveIntensity:0.95,roughness:0.2});
-      var pGeo=new THREE.CircleGeometry(1,16);pGeo.rotateX(-Math.PI/2);
-      var pIM=new THREE.InstancedMesh(pGeo,pMat,4);
-      for(var pi=0;pi<4;pi++){
-        var pa=pi/4*Math.PI*2+0.4,prad=rr(R*0.40,R*0.68),pr=rr(1.2,2.0);
+      var rimIM=new THREE.InstancedMesh(new THREE.CircleGeometry(1.18,18).rotateX(-Math.PI/2),
+        std({color:0x111012,roughness:0.92}),5);
+      var pMat=std({color:isSwamp?0x0c341d:0x421606,emissive:runeCol,emissiveIntensity:0.95,roughness:0.18});
+      var pGeo=new THREE.CircleGeometry(1,18);pGeo.rotateX(-Math.PI/2);
+      var pIM=new THREE.InstancedMesh(pGeo,pMat,5);
+      for(var pi=0;pi<5;pi++){
+        var pa=pi/5*Math.PI*2+0.4,prad=rr(R*0.38,R*0.72),pr=rr(1.3,2.2);
         var px=def.x+Math.cos(pa)*prad,pz=def.z+Math.sin(pa)*prad;
         var py=heightAt(px,pz);
-        dm.position.set(px,py+0.13,pz);dm.rotation.set(0,0,0);dm.scale.set(pr,1,pr);
+        dm.position.set(px,py+0.17,pz);dm.rotation.set(0,0,0);dm.scale.set(pr,1,pr);
+        dm.updateMatrix();rimIM.setMatrixAt(pi,dm.matrix);
+        dm.position.set(px,py+0.185,pz);dm.scale.set(pr*0.86,1,pr*0.86);
         dm.updateMatrix();pIM.setMatrixAt(pi,dm.matrix);
-        if(isSwamp&&window.__registerSmallWater)window.__registerSmallWater(px,py+0.14,pz,pr,'pool');
+        if(isSwamp&&window.__registerSmallWater)window.__registerSmallWater(px,py+0.19,pz,pr,'pool');
       }
+      rimIM.instanceMatrix.needsUpdate=true;rimIM.computeBoundingSphere();grp.add(rimIM);
       pIM.instanceMatrix.needsUpdate=true;pIM.computeBoundingSphere();grp.add(pIM);
     }
-    /* Elemental vertical monoliths / pillars seated at local heightAt(mx,mz) */
-    var mGeo=new THREE.CylinderGeometry(isLava?0.45:0.55,isLava?0.78:0.7,1,isLava?6:8);
-    var mIM=new THREE.InstancedMesh(mGeo,std({color:rimCol,roughness:isFrost?0.25:0.88}),4);
-    for(var mi=0;mi<4;mi++){
-      var ma=mi/4*Math.PI*2+0.78;
-      var mx=def.x+Math.cos(ma)*(R-2.0),mz=def.z+Math.sin(ma)*(R-2.0);
-      var my=heightAt(mx,mz),mh=rr(3.4,5.2);
-      dm.position.set(mx,my+mh*0.46,mz);dm.rotation.set(rr(-0.05,0.05),ma,rr(-0.05,0.05));
+    /* Monolith pillars with plinth bases + glowing brazier flames */
+    var mGeo=new THREE.CylinderGeometry(isLava?0.48:0.56,isLava?0.82:0.74,1,isLava?6:8);
+    var plGeo=new THREE.CylinderGeometry(0.95,1.12,0.58,8);
+    var mMat=std({color:rimCol,roughness:isFrost?0.24:0.86});
+    var mIM=new THREE.InstancedMesh(mGeo,mMat,6);
+    var plIM=new THREE.InstancedMesh(plGeo,mMat,6);
+    var brMat=new THREE.SpriteMaterial({map:texPuff,color:runeCol,transparent:true,
+      opacity:0.78,depthWrite:false,blending:THREE.AdditiveBlending});
+    for(var mi=0;mi<6;mi++){
+      var ma=mi/6*Math.PI*2+0.52;
+      var mx=def.x+Math.cos(ma)*(R-2.2),mz=def.z+Math.sin(ma)*(R-2.2);
+      var my=heightAt(mx,mz),mh=rr(3.8,5.6);
+      dm.position.set(mx,my+0.28,mz);dm.rotation.set(0,0,0);dm.scale.set(1,1,1);
+      dm.updateMatrix();plIM.setMatrixAt(mi,dm.matrix);
+      dm.position.set(mx,my+mh*0.5,mz);dm.rotation.set(rr(-0.04,0.04),ma,rr(-0.04,0.04));
       dm.scale.set(1,mh,1);dm.updateMatrix();mIM.setMatrixAt(mi,dm.matrix);
-      if(typeof colliders!=='undefined')colliders.push({x:mx,z:mz,r:0.82});
+      var sp=new THREE.Sprite(brMat);
+      sp.position.set(mx,my+mh+0.75,mz);sp.scale.set(2.2,2.8,1);grp.add(sp);
+      if(typeof colliders!=='undefined')colliders.push({x:mx,z:mz,r:0.9});
     }
+    plIM.receiveShadow=true;plIM.instanceMatrix.needsUpdate=true;plIM.computeBoundingSphere();grp.add(plIM);
     mIM.castShadow=IS_DESKTOP;mIM.receiveShadow=true;mIM.instanceMatrix.needsUpdate=true;
     mIM.computeBoundingSphere();grp.add(mIM);
+    /* Ambient drifting elemental motes (spores / embers / frost dust) */
+    var mN=IS_DESKTOP?48:24;
+    var mPos=new Float32Array(mN*3);
+    for(var ei=0;ei<mN;ei++){
+      var ea=Math.random()*6.283,er=Math.random()*R;
+      mPos[ei*3]=def.x+Math.cos(ea)*er;
+      mPos[ei*3+1]=heightAt(def.x+Math.cos(ea)*er,def.z+Math.sin(ea)*er)+0.4+Math.random()*5.5;
+      mPos[ei*3+2]=def.z+Math.sin(ea)*er;
+    }
+    var moteGeo=new THREE.BufferGeometry();
+    moteGeo.setAttribute('position',new THREE.BufferAttribute(mPos,3));
+    var motes=new THREE.Points(moteGeo,new THREE.PointsMaterial({
+      color:runeCol,size:isFrost?0.26:0.32,transparent:true,opacity:0.75,
+      depthWrite:false,blending:THREE.AdditiveBlending
+    }));
+    motes.userData.base=new Float32Array(mPos);
+    grp.userData.motes=motes;
+    grp.add(motes);
+    /* Register landmark so player can locate all 3 boss arenas on map/compass */
+    if(typeof landmarks!=='undefined'){
+      landmarks.push({x:def.x,z:def.z,r:R+4,name:def.name+' Arena',
+        sub:'Challenge the '+def.name+' on its ritual dais.',found:false});
+    }
     scene.add(grp);
     return grp;
   }
@@ -444,55 +533,93 @@
 
       if(!eb.defeated){
         eb.t+=cDt;
+        var enraged=(eb.hp<eb.maxHp*0.5);
+        if(enraged&&!eb._enraged){
+          eb._enraged=true;
+          var eGy=heightAt(eb.x,eb.z);
+          if(typeof toast==='function')toast(eb.name+' ENRAGED','Phase 2 — faster combos & elemental bursts!');
+          if(typeof spawnShockwave==='function')spawnShockwave(eb.x,eGy+0.2,eb.z,eb.def.color,eb.def.arenaR*0.85,0.55);
+          if(typeof spawnBurst==='function')spawnBurst(eb.x,eGy+2.6,eb.z,36,4.0,3.2,eb.def.color);
+          if(typeof tone==='function')tone(98,0.55,0.11,'sawtooth');
+        }
+        var spdMul=enraged?1.28:1.0;
         var wantRy=Math.atan2(dx,dz);
         if(eb.state==='idle'){
-          eb.posture=Math.max(0,eb.posture-cDt*9);
+          eb.posture=Math.max(0,eb.posture-cDt*10);
           if(dist<eb.def.aggro){eb.state='chase';eb.t=0;}
         }else if(eb.state==='chase'){
-          eb.ry=angleLerp(eb.ry,wantRy,cDt*4.8);
-          if(dist>eb.def.reach*0.78){
-            var sp=eb.def.speed*cDt;
+          eb.ry=angleLerp(eb.ry,wantRy,cDt*(enraged?6.0:4.8));
+          /* Ranged volley trigger when player tries to kite outside melee range */
+          if(enraged&&dist>eb.def.reach*1.45&&dist<eb.def.aggro-4&&eb.t>2.2&&(eb.kind==='golem'||eb.kind==='wyvern')){
+            eb.curMove='volley';eb.comboQueue=[];eb.state='windup';eb.t=0;eb.hitDone=false;eb._chained=false;
+          }else if(dist>eb.def.reach*0.78){
+            var sp=eb.def.speed*spdMul*cDt;
             eb.x+=Math.sin(eb.ry)*sp;eb.z+=Math.cos(eb.ry)*sp;
-            eb.phase+=cDt*3.6;
+            eb.phase+=cDt*3.8*spdMul;
           }else{
             var cPool=eb.def.combos||[['slam','sweep']];
             var cSeq=cPool[Math.floor(Math.random()*cPool.length)].slice();
+            if(enraged&&cSeq.length<3)cSeq.push(eb.kind==='wyvern'?'dive':'eruption');
             eb.curMove=cSeq.shift();
             eb.comboQueue=cSeq;
             eb.state='windup';eb.t=0;eb.hitDone=false;eb._chained=false;
             if(eb.curMove==='crush'||eb.curMove==='eruption'||eb.curMove==='dive'){
-              if(typeof showPeril==='function')showPeril(eb.name+' '+eb.curMove.toUpperCase(),0.62);
+              if(typeof showPeril==='function')showPeril(eb.name+' '+eb.curMove.toUpperCase(),0.58);
             }
           }
-          /* Clean leash reset if player flees the elemental mini-arena */
-          if(dist>eb.def.aggro+26){
-            eb.state='idle';eb.t=0;eb.comboQueue=[];
+          /* Clean leash reset if player flees the elemental arena */
+          if(dist>eb.def.aggro+28){
+            eb.state='idle';eb.t=0;eb.comboQueue=[];eb._enraged=false;
             eb.x=eb.def.x;eb.z=eb.def.z;eb.hp=eb.maxHp;eb.posture=0;
             eb.ring.material.opacity=0;
           }
         }else if(eb.state==='windup'){
-          eb.ry=angleLerp(eb.ry,wantRy,cDt*4.2);
-          var wDur=eb._chained?0.46:0.64;
+          eb.ry=angleLerp(eb.ry,wantRy,cDt*4.5);
+          var wDur=(eb._chained?0.42:0.58)/(enraged?1.18:1.0);
           var wu=clamp(eb.t/wDur,0,1);
-          eb.ring.material.opacity=0.26+0.60*wu;
-          eb.ring.scale.setScalar(lerp(0.55,1.05,wu));
+          eb.ring.material.opacity=0.28+0.62*wu;
+          eb.ring.scale.setScalar(lerp(0.50,1.08,wu));
           if(eb.t>=wDur){eb.state='strike';eb.t=0;eb.hitDone=false;}
         }else if(eb.state==='strike'){
-          eb.ring.material.opacity=0.90*(1-clamp(eb.t/0.30,0,1));
+          /* Gap-closing lunge/dive dash on aggressive moves */
+          if((eb.curMove==='lunge'||eb.curMove==='dive'||eb.curMove==='crush')&&eb.t<0.24){
+            var dashSpd=(eb.curMove==='dive'?15.5:11.5)*spdMul;
+            eb.x+=Math.sin(eb.ry)*dashSpd*cDt;
+            eb.z+=Math.cos(eb.ry)*dashSpd*cDt;
+          }
+          eb.ring.material.opacity=0.92*(1-clamp(eb.t/0.28,0,1));
           if(!eb.hitDone&&eb.t>=0.08){
             eb.hitDone=true;
-            var mvReach=eb.curMove==='sweep'?eb.def.reach*1.14:(eb.curMove==='eruption'?eb.def.reach*1.28:eb.def.reach);
-            var mvDmg=Math.round(eb.def.dmg*(eb.curMove==='crush'||eb.curMove==='eruption'||eb.curMove==='dive'?1.28:1.0));
             var strikeGy=heightAt(eb.x,eb.z);
-            if(typeof spawnShockwave==='function')
-              spawnShockwave(eb.x,strikeGy+0.15,eb.z,eb.def.color,mvReach,0.32);
-            if(typeof spawnBurst==='function')
-              spawnBurst(eb.x,strikeGy+1.4,eb.z,18,2.8,2.0,eb.def.color);
-            if(dist<mvReach+0.65&&typeof damagePlayer==='function'){
-              damagePlayer(mvDmg,eb.x,eb.z);
+            if(eb.curMove==='volley'&&typeof projectiles!=='undefined'){
+              var nP=enraged?5:3;
+              var pMat=new THREE.MeshBasicMaterial({color:eb.def.color});
+              for(var vi=0;vi<nP;vi++){
+                var pm=new THREE.Mesh(new THREE.SphereGeometry(0.46,10,8),pMat);
+                pm.position.set(eb.x,strikeGy+3.6,eb.z);scene.add(pm);
+                var pdx=P.pos.x-eb.x,pdy=(P.pos.y+1.1)-(strikeGy+3.6),pdz=P.pos.z-eb.z;
+                var pdl=Math.hypot(pdx,pdy,pdz)||1,pspd=enraged?20:16;
+                var sa=(vi-(nP-1)*0.5)*0.20,cs=Math.cos(sa),sn=Math.sin(sa);
+                var vx0=pdx/pdl*pspd,vz0=pdz/pdl*pspd;
+                projectiles.push({m:pm,vx:vx0*cs-vz0*sn,vy:pdy/pdl*pspd,vz:vx0*sn+vz0*cs,life:3.2});
+              }
+              if(typeof noiseBurst==='function')noiseBurst(0.32,680,0.09);
+            }else{
+              var mvReach=eb.curMove==='sweep'?eb.def.reach*1.16:(eb.curMove==='eruption'?eb.def.reach*1.32:eb.def.reach);
+              var mvDmg=Math.round(eb.def.dmg*(enraged?1.15:1.0)*(eb.curMove==='crush'||eb.curMove==='eruption'||eb.curMove==='dive'?1.28:1.0));
+              if(typeof spawnShockwave==='function')
+                spawnShockwave(eb.x,strikeGy+0.15,eb.z,eb.def.color,mvReach,0.34);
+              if(typeof spawnBurst==='function')
+                spawnBurst(eb.x,strikeGy+1.4,eb.z,enraged?26:18,3.2,2.2,eb.def.color);
+              var angTo=Math.atan2(P.pos.x-eb.x,P.pos.z-eb.z);
+              var dAng=Math.abs(((angTo-eb.ry+Math.PI*3)%(Math.PI*2))-Math.PI);
+              var hitCone=(eb.curMove==='sweep')?(dAng<1.45):true;
+              if(hitCone&&dist<mvReach+0.65&&typeof damagePlayer==='function'){
+                damagePlayer(mvDmg,eb.x,eb.z);
+              }
             }
           }
-          if(eb.t>=0.32){
+          if(eb.t>=0.30){
             if(eb.comboQueue&&eb.comboQueue.length>0){
               eb.curMove=eb.comboQueue.shift();
               eb._chained=true;
@@ -503,19 +630,30 @@
             }
           }
         }else if(eb.state==='recover'){
-          if(eb.t>=0.66){eb.state='chase';eb.t=0;}
+          if(eb.t>=(enraged?0.48:0.64)){eb.state='chase';eb.t=0;}
         }else if(eb.state==='stagger'){
           eb.ring.material.opacity=0;
-          if(eb.t>=2.0){eb.state='chase';eb.t=0;eb.comboQueue=[];}
+          if(eb.t>=1.9){eb.state='chase';eb.t=0;eb.comboQueue=[];}
         }
-        /* Keep extra boss inside its elemental mini-arena radius */
+        /* Keep extra boss inside its elemental ritual arena radius */
         var aRad=Math.hypot(eb.x-eb.def.x,eb.z-eb.def.z);
-        var maxR=(eb.def.arenaR||16)-1.8;
+        var maxR=(eb.def.arenaR||18)-1.8;
         if(aRad>maxR){
           eb.x=eb.def.x+(eb.x-eb.def.x)/aRad*maxR;
           eb.z=eb.def.z+(eb.z-eb.def.z)/aRad*maxR;
         }
         if(dist<cd){cd=dist;closest=eb;}
+      }
+      /* Animate ambient elemental motes in each boss arena when nearby */
+      if(eb.arena&&eb.arena.userData&&eb.arena.userData.motes&&dist<75){
+        var mo=eb.arena.userData.motes,mArr=mo.geometry.attributes.position.array,mBase=mo.userData.base;
+        var mRise=eb.kind==='golem'?1.2:(eb.kind==='wyvern'?-0.7:0.45);
+        for(var mi=0;mi<mArr.length;mi+=3){
+          mArr[mi]=mBase[mi]+Math.sin(t*0.9+mi)*0.65;
+          mArr[mi+1]=mBase[mi+1]+((t*mRise+mi*0.37)%4.2+4.2)%4.2-1.2;
+          mArr[mi+2]=mBase[mi+2]+Math.cos(t*0.75+mi)*0.65;
+        }
+        mo.geometry.attributes.position.needsUpdate=true;
       }
 
       var gy=heightAt(eb.x,eb.z);
