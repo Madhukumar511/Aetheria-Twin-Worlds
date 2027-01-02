@@ -576,7 +576,10 @@ function animateWorld(dt){
         nextKey='dodge_roll';wantFade=0.08;
         wantScale=clamp((hActs.dodge_roll.getClip().duration||1.0)/0.42,1.6,3.0);
       }else if(combat.hurt>0&&hActs.hit){nextKey='hit';wantFade=0.06;}
-      else if(window.weaponMode==='sword'&&combat.attack>0){
+      else if(P.swimming&&hActs.swim){
+        nextKey=hSpd>0.6?'swim':'swim_idle';wantFade=0.3;
+        wantScale=hSpd>0.6?clamp(hSpd/2.25,0.8,1.4):1;
+      }else if(window.weaponMode==='sword'&&combat.attack>0){
         var ak=combat.attackKind||'light';
         var cand=(ak==='airHeavy')?'sword_aerial':
           (ak==='heavy')?'sword_heavy':
@@ -584,8 +587,8 @@ function animateWorld(dt){
         if(!hActs[cand])cand='sword_light_a';
         if(hActs[cand]){
           nextKey=cand;wantFade=0.06;
-          var cdur=hActs[cand].getClip().duration||0.45;
-          wantScale=clamp(cdur/Math.max(0.26,combat.attackDur||0.42),0.85,1.85);
+          var cdur=hActs[cand].getClip().duration||0.32;
+          wantScale=clamp(cdur/Math.max(0.24,combat.attackDur||0.32),0.85,1.85);
         }
       }else if(window.weaponMode==='sword'&&combat.blocking&&hActs.sword_block){
         nextKey='sword_block';wantFade=0.1;
@@ -611,6 +614,8 @@ function animateWorld(dt){
       if(nextKey==='walk')wantScale=clamp(hSpd/1.75,0.72,1.55);
       else if(nextKey==='run')wantScale=clamp(hSpd/5.2,0.78,1.38);
     }
+    if(nextKey==='idle'){var c=t%24;
+      if(c>10&&c<16&&hActs.idle_look)nextKey='idle_look';else if(c>18&&hActs.idle_rest)nextKey='idle_rest';}
     if(!hActs[nextKey])nextKey='idle';
     /* Retrigger same attack clip cleanly when chaining combos back-to-back */
     var attackRestart=hasFull&&combat.attack>0&&combat.attack>(combat.attackDur||0.42)-0.10&&window.__heroAttackStamp!==combat.attackSeq;

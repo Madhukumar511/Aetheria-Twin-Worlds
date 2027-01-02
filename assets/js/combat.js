@@ -711,7 +711,7 @@ window.__applyGenshinSword=function(dt,t){
   /* 0. Dedicated smooth 58-bone swimming (treading water / freestyle-breaststroke)
         Tilts the whole body root cleanly so the neck bone never stretches! */
   var swimming=(typeof P!=='undefined'&&P.swimming&&!riding&&!driving&&!skydiving);
-  if(swimming){
+  if(swimming&&!(window.__heroActions&&window.__heroActions.swim)){
     var sm=clamp(spd/2.6,0,1);
     var sph=t*(sm>0.15?4.6:2.2);
     var sn=Math.sin(sph),cs=Math.cos(sph);
@@ -742,68 +742,14 @@ window.__applyGenshinSword=function(dt,t){
     return;
   }
 
-  /* When real retargeted Quaternius CC0 clips are playing via AnimationMixer,
-     DO NOT overwrite Mixamo-flipped bone axes with legacy Euler guesses!
-     Layer safe root-level kinetic sword choreography (hip/torso twist, lunge
-     pitch, 360 whirlwind spin, lateral slash lean, blade cant) + turn-banking. */
+  /* When real baked clips are playing via AnimationMixer (Claude's 16 clips
+     include full torso twist, lean, 360 spin, and lunge), DO NOT double-spin
+     or overwrite bone axes! Keep only turn-banking, hat flutter, horse saddle
+     pose, and block blade cant. */
   if(window.__heroHasCombatClips){
-    var swLeanZ=0,swPitchX=0,swYawY=0;
-    var swBladeZ=0,swBladeX=0;
-    if(window.weaponMode==='sword'&&combat.attack>0){
-      var sDur=Math.max(0.08,combat.attackDur||0.42);
-      var su=clamp(1-combat.attack/sDur,0,1);
-      /* Anticipation coil (0..0.18) -> explosive whip (0.18..0.52) -> follow-through -> smooth settle */
-      var sWhip=_gsEaseSlash(su);
-      var sEnv=su<0.76?1.0:Math.pow(1-(su-0.76)/0.24,1.6);
-      var sk=combat.attackKind||'light';
-      if(sk==='heavy'){
-        /* Overhead great-cleave: coil back, slam forward with heavy lean */
-        var hCoil=su<0.30?-Math.sin(su/0.30*Math.PI*0.5):Math.sin(clamp((su-0.30)/0.38,0,1)*Math.PI*0.5);
-        swPitchX=hCoil*0.26*sEnv;
-        swYawY=lerp(-0.42,0.58,clamp((su-0.16)/0.44,0,1))*sEnv;
-        swLeanZ=-0.10*sWhip*sEnv;
-        swBladeZ=-0.32*sEnv;swBladeX=0.22*sWhip*sEnv;
-      }else if(sk==='airHeavy'){
-        /* Plunging aerial meteor spin */
-        swPitchX=0.34*sEnv;
-        swYawY=lerp(0,Math.PI*2,clamp(su/0.68,0,1))*sEnv;
-        swBladeZ=-0.65*sEnv;
-      }else if(sk==='thrust'||combat.combo===3){
-        /* Deep forward fencing lunge thrust */
-        var th=su<0.22?-0.22*(su/0.22):clamp((su-0.22)/0.28,0,1);
-        swPitchX=0.26*th*sEnv;
-        swYawY=-0.22*th*sEnv;
-        swBladeX=-0.18*th*sEnv;swBladeZ=0.14*sEnv;
-      }else if(combat.combo===2){
-        /* Fluid 360-degree whirlwind slash */
-        var spU=clamp((su-0.06)/0.64,0,1);
-        var spEase=spU*spU*(3-2*spU);
-        swYawY=spEase*Math.PI*2;
-        swPitchX=0.14*Math.sin(spU*Math.PI);
-        swLeanZ=-0.12*Math.sin(spU*Math.PI);
-        swBladeZ=-0.42*sEnv;
-      }else if(combat.combo===1){
-        /* Rising backhand slash (low-left to high-right) */
-        swYawY=lerp(0.46,-0.54,clamp((su-0.08)/0.48,0,1))*sEnv;
-        swPitchX=-0.06*sWhip*sEnv;
-        swLeanZ=0.11*sWhip*sEnv;
-        swBladeZ=0.28*sEnv;
-      }else{
-        /* Opening diagonal forehand cleave (high-right to low-left) */
-        swYawY=lerp(-0.48,0.56,clamp((su-0.08)/0.46,0,1))*sEnv;
-        swPitchX=0.14*sWhip*sEnv;
-        swLeanZ=-0.10*sWhip*sEnv;
-        swBladeZ=-0.24*sEnv;
-      }
-    }else if(window.weaponMode==='sword'&&combat.blocking){
-      swPitchX=0.07;swYawY=-0.16;swBladeZ=0.36;swBladeX=0.14;
-    }else if(window.weaponMode==='sword'&&(combat.swordAlpha||0)>0.35&&move01<0.15){
-      swYawY=-0.12+Math.sin(t*1.8)*0.025;
-      swPitchX=0.03+Math.sin(t*1.8)*0.015;
-    }
-    b.hs.rotation.y=baseYaw+swYawY;
-    b.hs.rotation.x=lerp(b.hs.rotation.x,swPitchX,Math.min(1,cDt*18));
-    b.hs.rotation.z=(move01>0.08&&!riding&&!driving&&!skydiving?_gsAnim.turnBank*0.42:0)+swLeanZ;
+    b.hs.rotation.y=baseYaw;
+    b.hs.rotation.x=0;
+    b.hs.rotation.z=(move01>0.08&&!riding&&!driving&&!skydiving)?_gsAnim.turnBank*0.42:0;
     _gsMulRot(b.hat,-move01*0.06+Math.sin(t*3.6)*0.018,0,Math.sin(t*2.3)*0.02,1);
     if(_gsAnim.rideW>0.02){
       var rw2=_gsAnim.rideW,hs2=(typeof horseState!=='undefined')?horseState:{speed:0,phase:0};
@@ -816,8 +762,9 @@ window.__applyGenshinSword=function(dt,t){
       _gsMulRot(b.ra,-0.78-0.16*gal2,-0.28,0.22,rw2);_gsMulRot(b.rf,-0.85,0,0,rw2);
     }
     if(swordGroup){
-      swordGroup.rotation.z=lerp(swordGroup.rotation.z,swBladeZ,Math.min(1,cDt*16));
-      swordGroup.rotation.x=lerp(swordGroup.rotation.x,swBladeX,Math.min(1,cDt*16));
+      swordGroup.rotation.z=lerp(swordGroup.rotation.z,
+        (window.weaponMode==='sword'&&combat.blocking)?0.25:0,Math.min(1,cDt*14));
+      swordGroup.rotation.x=lerp(swordGroup.rotation.x,0,Math.min(1,cDt*14));
     }
     return;
   }
@@ -1400,8 +1347,8 @@ function startAttack(kind){
   if(P.stamina<cost){toast('Exhausted','Stamina too low');return;}
   P.stamina-=cost;
   combat.attackKind=kind;
-  combat.attack=kind==='heavy'||kind==='airHeavy'?0.58:
-    kind==='thrust'?0.46:kind==='uppercut'?0.48:kind==='kick'?0.36:0.40;
+  combat.attack=kind==='heavy'||kind==='airHeavy'?0.50:
+    kind==='thrust'?0.32:kind==='uppercut'?0.44:kind==='kick'?0.34:0.32;
   combat.attackDur=combat.attack;
   combat.attackSeq=(combat.attackSeq||0)+1;
   if(kind==='light'){
