@@ -900,6 +900,15 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
         if(Math.hypot(wx-parked[pci].x,wz-parked[pci].z)<3.4){ok=false;break;}
       }
     }
+    if(ok&&window.__enterableBuildings&&window.__enterableBuildings.length){
+      var ebs=window.__enterableBuildings;
+      for(var ebi=0;ebi<ebs.length;ebi++){
+        var eb=ebs[ebi],dx=wx-eb.x,dz=wz-eb.z;
+        var s=Math.sin(eb.ry||0),c=Math.cos(eb.ry||0);
+        var lx=dx*c-dz*s,lz=dx*s+dz*c;
+        if(Math.abs(lx)<eb.W*0.5+1.35&&Math.abs(lz)<eb.D*0.5+1.95){ok=false;break;}
+      }
+    }
     var didCol=false;
     if(!ok){
       _gcS.set(0,0,0);_gcP.set(wx,-20,wz);_gcQ.identity();

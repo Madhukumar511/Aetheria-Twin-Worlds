@@ -241,20 +241,28 @@ function drawMinimap() {
     g.restore(); return;
   }
   if (!__minimapBase) scheduleMinimapBase();
-  var scale = S / MINIMAP_VIEW;
+  /* GTA / RDR2 dynamic zoom: tight 110m on foot, zooms out smoothly up to 260m at high speed */
+  var spdNow = (typeof P !== 'undefined' && P.speedNow) ? P.speedNow : 0;
+  var targetView = (typeof driving !== 'undefined' && driving) ? Math.min(260, 145 + spdNow * 4.2)
+    : (typeof riding !== 'undefined' && riding) ? Math.min(200, 130 + spdNow * 3.8)
+    : (108 + Math.min(48, spdNow * 6.0));
+  window.__mmZoom = (window.__mmZoom == null) ? targetView : (window.__mmZoom + (targetView - window.__mmZoom) * 0.12);
+  var dynView = window.__mmZoom;
+  var scale = S / dynView;
+  var rotAng = (typeof camYaw === 'number') ? camYaw : 0;
   function mx(x) { return C + (x - P.pos.x) * scale; }
   function mz(z) { return C + (z - P.pos.z) * scale; }
   function inView(x, z, pad) {
-    var px = mx(x), pz = mz(z);
-    return px > -(pad || 0) && px < S + (pad || 0) &&
-      pz > -(pad || 0) && pz < S + (pad || 0);
+    return Math.hypot(x - P.pos.x, z - P.pos.z) * scale < C + (pad || 12);
   }
   g.clearRect(0, 0, S, S);
   g.save();
   g.beginPath(); g.arc(C, C, C - 3, 0, 7); g.clip();
-  g.fillStyle = '#4c5540'; g.fillRect(0, 0, S, S);
+  g.fillStyle = '#384132'; g.fillRect(0, 0, S, S);
+  /* Rotate world layer so camera forward always points UP (GTA / RDR2 radar) */
+  g.save();
+  g.translate(C, C); g.rotate(rotAng); g.translate(-C, -C);
   if (!__minimapBase) {
-    /* placeholder until Play + idle generation lands the base */
     g.fillStyle = 'rgba(243,233,210,.75)';
     g.font = '11px Georgia'; g.textAlign = 'center';
     g.fillText(minimapPlayStarted() ? 'building map…' : 'map after Play',
@@ -263,7 +271,7 @@ function drawMinimap() {
   if (__minimapBase) {
     var EXT = __minimapBase.__extent || 1280;
     var baseScale = __minimapBase.width / (EXT * 2);
-    var srcSize = MINIMAP_VIEW * baseScale;
+    var srcSize = dynView * baseScale;
     var srcX = (P.pos.x + EXT) * baseScale - srcSize / 2;
     var srcZ = (P.pos.z + EXT) * baseScale - srcSize / 2;
     g.imageSmoothingEnabled = true;
@@ -407,6 +415,34 @@ function drawMinimap() {
     g.fill();
     g.strokeStyle = '#5d3d22'; g.lineWidth = 1.4; g.stroke();
   }
+  /* GPS waypoint line to nearest gold nugget */
+  if (typeof nuggets !== 'undefined') {
+    var bestN = null, bestD = 1e9;
+    nuggets.forEach(function (n) {
+      if (n.taken) return;
+      var d = Math.hypot(n.x - P.pos.x, n.z - P.pos.z);
+      if (d < bestD) { bestD = d; bestN = n; }
+    });
+    if (bestN) {
+      g.save();
+      g.strokeStyle = 'rgba(255,215,94,0.82)'; g.lineWidth = 2.6;
+      g.setLineDash([6, 4]);
+      g.beginPath(); g.moveTo(C, C); g.lineTo(mx(bestN.x), mz(bestN.z)); g.stroke();
+      g.restore();
+    }
+  }
+  /* Enterable building door selectors on radar (bright amber square-door icon) */
+  if (window.__enterableBuildings) {
+    window.__enterableBuildings.forEach(function (eb) {
+      if (!inView(eb.doorX, eb.doorZ, 10)) return;
+      var ex2 = mx(eb.doorX), ez2 = mz(eb.doorZ);
+      g.fillStyle = '#ffb84d'; g.strokeStyle = '#2b1804'; g.lineWidth = 1.4;
+      g.fillRect(ex2 - 4.5, ez2 - 4.5, 9, 9);
+      g.strokeRect(ex2 - 4.5, ez2 - 4.5, 9, 9);
+      g.fillStyle = '#2b1804';
+      g.fillRect(ex2 - 1.5, ez2 - 1.5, 3, 5);
+    });
+  }
   /* Final Boss glowing emerald beacon marker (always visible on rim when far) */
   if (typeof boss !== 'undefined' && !boss.defeated) {
     var bpx = mx(boss.x), bpz = mz(boss.z);
@@ -418,18 +454,27 @@ function drawMinimap() {
     g.lineTo(bx, bz + 5.5); g.lineTo(bx - 5.5, bz); g.closePath();
     g.fill(); g.stroke();
   }
-  /* player arrow at centre, pointing where the camera looks */
-  var heading = Math.atan2(-Math.sin(camYaw), Math.cos(camYaw));
-  g.save(); g.translate(C, C); g.rotate(heading);
-  g.fillStyle = '#fff3d6'; g.strokeStyle = '#7a5410'; g.lineWidth = 1.4;
-  g.beginPath(); g.moveTo(0, -8); g.lineTo(5, 6); g.lineTo(0, 3);
-  g.lineTo(-5, 6); g.closePath(); g.fill(); g.stroke(); g.restore();
-  g.fillStyle = '#f3e9d2'; g.font = 'bold 17px Georgia'; g.textAlign = 'center';
-  g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 3;
-  g.fillText('N', C, 21);
-  g.font = '10px Georgia';
-  g.fillText(MINIMAP_VIEW + ' m', C, S - 10);
+  /* End rotated world layer */
+  g.restore();
+  /* Player arrow always points UP in camera-rotating GTA/RDR2 mode */
+  g.save(); g.translate(C, C);
+  g.fillStyle = '#fff3d6'; g.strokeStyle = '#20150a'; g.lineWidth = 1.6;
+  g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(0, 3.5);
+  g.lineTo(-6, 7); g.closePath(); g.fill(); g.stroke(); g.restore();
+  /* Orbiting N compass pip around radar rim */
+  var nAng = rotAng - Math.PI / 2;
+  var nx = C + Math.cos(nAng) * (C - 12), ny = C + Math.sin(nAng) * (C - 12);
+  g.fillStyle = '#14100b';
+  g.beginPath(); g.arc(nx, ny, 9.5, 0, 7); g.fill();
+  g.fillStyle = '#ffd75e'; g.font = 'bold 12px Georgia'; g.textAlign = 'center';
+  g.fillText('N', nx, ny + 4);
+  g.fillStyle = 'rgba(243,233,210,.9)'; g.font = '10px Georgia';
+  g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 3;
+  g.fillText(Math.round(dynView) + ' m', C, S - 9);
   g.shadowBlur = 0;
+  /* Crisp radar rim bevel */
+  g.strokeStyle = 'rgba(217,164,65,.7)'; g.lineWidth = 3;
+  g.beginPath(); g.arc(C, C, C - 3, 0, 7); g.stroke();
   g.restore();
 }
 window.__minimapBaseReady = function () { return !!__minimapBase; };
@@ -527,6 +572,9 @@ function drawWorldMap() {
   markSpot('Dustfall', -40, -14, '#e6b86a', 'dustfall', 7, -4, -34);
   markSpot('Neon City', 149, 101, '#ff77cf', 'neon-city', 7, 68, 12);
   markSpot('☠ Boss Arena', -132, -2, '#39ff7a', 'boss', 8, -74, -2);
+  if (window.__enterableBuildings) window.__enterableBuildings.forEach(function (eb) {
+    markSpot('⌂ ' + eb.name, eb.doorX, eb.doorZ, '#ffb84d', 'enter:' + eb.id, 6.5, 0, 18);
+  });
   if (window.DISTRICTS) window.DISTRICTS.forEach(function (dd) {
     var col = dd.type === 'city' ? '#ff77cf' :
       dd.type === 'forest' ? '#58c96c' :
@@ -591,7 +639,9 @@ window.closeWorldMap = function () { window.toggleWorldMap(false); };
       if (d < bd) { bd = d; best = sp; }
     }
     if (!best) return;
-    if (typeof fastTravelTo === 'function' && best.key.indexOf('district:') !== 0) {
+    if (best.key.indexOf('enter:') === 0 && typeof window.enterBuildingById === 'function') {
+      window.enterBuildingById(best.key.slice(6));
+    } else if (typeof fastTravelTo === 'function' && best.key.indexOf('district:') !== 0) {
       fastTravelTo(best.key);
     } else if (typeof P !== 'undefined') {
       if (typeof riding !== 'undefined' && riding) { horseState.x = best.x; horseState.z = best.z; }

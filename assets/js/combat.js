@@ -253,7 +253,7 @@ window.__combatStats={hits:0,damage:0,lastHitAt:0,lastDamage:0,bossDeaths:0,play
   var darkMetM=std({color:0x1f242c,roughness:0.38,metalness:0.86});
   var goldM=std({color:0xd6a648,roughness:0.28,metalness:0.9});
   var gripM=std({color:0x2b1d15,roughness:0.85,metalness:0.05});
-  var bladeGlow=new THREE.MeshBasicMaterial({color:0xff4be8});
+  var bladeGlow=new THREE.MeshStandardMaterial({color:0xdce6f0,roughness:0.18,metalness:0.95});
 
   swordGroup=new THREE.Group();
   /* blade points along local +X (forward out of Wade's hand in orient space) */
@@ -262,7 +262,7 @@ window.__combatStats={hits:0,damage:0,lastHitAt:0,lastDamage:0,bossDeaths:0,play
   blade.position.y=0.46;swB.add(blade);
   var edge=new THREE.Mesh(new THREE.BoxGeometry(0.012,0.70,0.016),bladeGlow);
   edge.position.set(0,0.46,0.036);swB.add(edge);
-  var fuller=new THREE.Mesh(new THREE.BoxGeometry(0.026,0.58,0.014),bladeGlow);
+  var fuller=new THREE.Mesh(new THREE.BoxGeometry(0.024,0.56,0.012),darkMetM);
   fuller.position.y=0.43;swB.add(fuller);
   var tip=new THREE.Mesh(new THREE.ConeGeometry(0.044,0.18,4),steelM);
   tip.position.y=0.91;tip.scale.x=0.35;swB.add(tip);
@@ -438,12 +438,36 @@ var __bossBeacon=(function(){
 })();
 
 function _isGunMode(m){return m==='pistol'||m==='shotgun'||m==='rifle'||m==='sniper';}
+window.gunScoped=false;
+window.toggleGunScope=function(force){
+  var isGun=combat.drawn&&_isGunMode(window.weaponMode)&&!driving&&!riding&&!skydiving;
+  var next=isGun?(force!==undefined?!!force:!window.gunScoped):false;
+  window.gunScoped=next;
+  var so=document.getElementById('scopeOverlay');
+  if(so){
+    so.classList.toggle('on',next);
+    so.classList.toggle('sniper',next&&window.weaponMode==='sniper');
+  }
+  var sb=document.getElementById('scopeBtn');
+  if(sb)sb.classList.toggle('on',next);
+  var ch=document.getElementById('crosshair');
+  if(ch&&next)ch.classList.remove('show');
+  else if(ch)ch.classList.toggle('show',isGun);
+  if(typeof camera!=='undefined'){
+    var targetFov=next?(window.weaponMode==='sniper'?22:window.weaponMode==='rifle'?36:44):60;
+    camera.fov=targetFov;
+    camera.updateProjectionMatrix();
+  }
+  return next;
+};
 function _updateAmmoHUD(){
   var el=document.getElementById('ammoPill');
   var ch=document.getElementById('crosshair');
+  var sb=document.getElementById('scopeBtn');
   var isGun=combat.drawn&&_isGunMode(window.weaponMode);
+  if(sb){sb.classList.toggle('show',isGun);if(!isGun&&window.gunScoped)window.toggleGunScope(false);}
   if(ch){
-    ch.classList.toggle('show',isGun);
+    ch.classList.toggle('show',isGun&&!window.gunScoped);
     ch.classList.toggle('sniper',isGun&&window.weaponMode==='sniper');
   }
   ['pistol','shotgun','rifle','sniper'].forEach(function(wk){
@@ -497,6 +521,7 @@ window.reloadGun=function(){
 };
 window.setWeaponMode=function(mode){
   if(!WEAPON_META[mode])mode='sword';
+  if(window.gunScoped)window.toggleGunScope(false);
   window.weaponMode=mode;
   combat.drawn=mode!=='unarmed';
   __reloadT=0;
@@ -1165,7 +1190,7 @@ function damageBoss(amount,heavy){
   boss.hp-=dealt;
   var posDmg=heavy?24:12;
   if(boss.state==='recover'||boss.state==='stagger')posDmg*=1.6;
-  boss.flash=1;
+  boss.flash=1;boss.recoil=heavy?1.0:0.55;
   window.__combatStats.hits++;
   window.__combatStats.damage+=dealt;
   window.__combatStats.lastDamage=dealt;
@@ -1173,18 +1198,19 @@ function damageBoss(amount,heavy){
   var fill=document.getElementById('bossFill');
   if(fill){fill.classList.add('hit');
     clearTimeout(damageBoss._ht);
-    damageBoss._ht=setTimeout(function(){fill.classList.remove('hit');},120);}
-  combat.hitStop=heavy?0.068:0.036;
-  combat.shake=Math.min(0.52,combat.shake+(heavy?0.28:0.13));
+    damageBoss._ht=setTimeout(function(){fill.classList.remove('hit');},140);}
+  combat.hitStop=heavy?0.075:0.042;
+  combat.shake=Math.min(0.62,combat.shake+(heavy?0.34:0.16));
   combat.comboCount++;combat.comboTimer=3.0;
   var bgy=heightAt(boss.x,boss.z);
   var hitX=lerp(P.pos.x,boss.x,0.62),hitZ=lerp(P.pos.z,boss.z,0.62);
-  spawnBurst(hitX,bgy+3.4,hitZ,heavy?22:13,2.4,2.5,heavy?0xffd447:0x7ce8ff);
+  spawnBurst(hitX,bgy+3.4,hitZ,heavy?28:18,2.8,2.8,heavy?0xffd447:0xfff1cc);
+  spawnBurst(hitX,bgy+3.1,hitZ,heavy?14:8,2.0,1.9,0xff6b2b);
   spawnDamageNumber(String(dealt)+(heavy?'!':''),hitX,bgy+4.6,hitZ,
-    boss.state==='stagger'?'#ffdf6b':heavy?'#ff78c8':'#ffffff',heavy?1.45:1.05);
-  spawnShockwave(hitX,bgy+0.2,hitZ,heavy?0xffd447:0x66e0ff,heavy?4.8:2.8,0.28);
-  spawnDebris(boss.x+rr(-1.5,1.5),bgy+rr(2,5.5),boss.z+rr(-1.5,1.5),heavy?5:2);
-  tone(heavy?180:320,0.11,0.075,'sawtooth');noiseBurst(0.08,2600,0.055);
+    boss.state==='stagger'?'#ffdf6b':heavy?'#ff9e3d':'#ffffff',heavy?1.5:1.15);
+  spawnShockwave(hitX,bgy+0.2,hitZ,heavy?0xffb833:0xffe6b0,heavy?5.4:3.2,0.32);
+  spawnDebris(boss.x+rr(-1.5,1.5),bgy+rr(2,5.5),boss.z+rr(-1.5,1.5),heavy?6:3);
+  tone(heavy?160:290,0.12,0.085,'sawtooth');noiseBurst(0.09,2200,0.065);
   addBossPosture(posDmg);
   if(boss.hp<=0&&!boss.defeated){
     boss.hp=1;
@@ -1537,7 +1563,7 @@ function updateCombat(dt,t){
     if(prevAlpha<0.05&&combat.swordAlpha>=0.05){
       var sp0=new THREE.Vector3(P.pos.x,P.pos.y+1.15,P.pos.z);
       if(swordGroup)swordGroup.getWorldPosition(sp0);
-      spawnBurst(sp0.x,sp0.y,sp0.z,14,1.6,1.8,0x7ce8ff);
+      spawnBurst(sp0.x,sp0.y,sp0.z,10,1.2,1.3,0xffe9b5);
       tone(980,0.09,0.03,'triangle');
     }
   }else{
@@ -1792,7 +1818,24 @@ function updateCombat(dt,t){
   }
   /* --- boss AI state machine --- */
   var bd=bossDist();
-  boss.flash=Math.max(0,boss.flash-dt*3);
+  boss.flash=Math.max(0,boss.flash-dt*3.4);
+  boss.recoil=Math.max(0,(boss.recoil||0)-dt*5.5);
+  if(window.__bossHitMats&&window.__bossHitMats.length){
+    var fl=boss.flash;
+    for(var hmi=0;hmi<window.__bossHitMats.length;hmi++){
+      var hm=window.__bossHitMats[hmi];
+      if(hm&&hm.emissive){
+        hm.emissive.setRGB(fl*0.95,fl*0.58,fl*0.22);
+        hm.emissiveIntensity=fl>0.01?fl*1.6:0;
+      }
+    }
+  }
+  if(bossGroup&&!boss.defeated&&boss.recoil>0.01){
+    bossGroup.rotation.x=-boss.recoil*0.14;
+    bossGroup.rotation.z=Math.sin(t*36)*boss.recoil*0.06;
+  }else if(bossGroup&&!boss.defeated){
+    bossGroup.rotation.x*=0.85;bossGroup.rotation.z*=0.85;
+  }
   bossFlames.forEach(function(fs,i){
     var s=fs.userData.base*(0.85+0.3*Math.sin(t*7+fs.userData.ph))*
       (boss.phase===3?1.45:boss.phase===2?1.2:1);
@@ -1929,7 +1972,7 @@ function updateCombat(dt,t){
   if(bossHead&&bossHead.rotation)
     bossHead.rotation.y=Math.sin(t*0.7)*0.16;
   if(boss.flash>0&&Math.random()<dt*30)
-    spawnBurst(boss.x+rr(-2,2),gy+rr(3,8),boss.z+rr(-2,2),3,1.4,1.6,0xff3df0);
+    spawnBurst(boss.x+rr(-2,2),gy+rr(3,8),boss.z+rr(-2,2),4,1.6,1.8,0xffb347);
   /* lock-on camera */
   if(combat.lockOn&&boss.state!=='sleep'){
     var wantYaw=Math.atan2(-(boss.x-P.pos.x),-(boss.z-P.pos.z));
@@ -2065,6 +2108,8 @@ function updateCombat(dt,t){
     mat.metalness=0.14;
     if(mat.normalScale)mat.normalScale.set(1.45,1.45);
     mat.needsUpdate=true;
+    window.__bossHitMats=window.__bossHitMats||[];
+    window.__bossHitMats.push(mat);
   }
   bossGroup.children.slice().forEach(function(ch){
     if(!ch.isSprite)bossGroup.remove(ch);

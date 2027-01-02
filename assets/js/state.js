@@ -531,19 +531,24 @@ window.addEventListener('keydown',function(e){
 window.addEventListener('keyup',function(e){keys[e.code]=false;
   if(e.code==='KeyB')combat.blocking=false;});
 
-var dragging=false,dragId=null,lastPX=0,lastPY=0;
+var dragging=false,dragId=null,lastPX=0,lastPY=0,camVelYaw=0,camVelPitch=0;
 renderer.domElement.addEventListener('pointerdown',function(e){
   if(!started)startGame();
   if(dragId!==null)return;
   dragId=e.pointerId;dragging=true;lastPX=e.clientX;lastPY=e.clientY;
+  camVelYaw=0;camVelPitch=0;
   try{renderer.domElement.setPointerCapture(e.pointerId);}catch(err){}
 });
 renderer.domElement.addEventListener('pointermove',function(e){
   if(!dragging||e.pointerId!==dragId)return;
   var dx=e.clientX-lastPX,dy=e.clientY-lastPY;
   lastPX=e.clientX;lastPY=e.clientY;
-  camYaw-=dx*0.0052;
-  camPitch=clamp(camPitch+dy*0.0042,-0.12,1.25);
+  var dyaw=-dx*(window.gunScoped?0.0022:0.0052);
+  var dpitch=dy*(window.gunScoped?0.0018:0.0042);
+  camYaw+=dyaw;
+  camPitch=clamp(camPitch+dpitch,-0.12,1.25);
+  camVelYaw=camVelYaw*0.45+dyaw*0.55;
+  camVelPitch=camVelPitch*0.45+dpitch*0.55;
 });
 ['pointerup','pointercancel'].forEach(function(ev){
   renderer.domElement.addEventListener(ev,function(e){
@@ -551,10 +556,24 @@ renderer.domElement.addEventListener('pointermove',function(e){
     dragging=false;dragId=null;
   });
 });
+if(typeof surrealUpdaters!=='undefined'){
+  surrealUpdaters.push(function(dt){
+    if(!dragging&&(Math.abs(camVelYaw)>0.0002||Math.abs(camVelPitch)>0.0002)){
+      camYaw+=camVelYaw;
+      camPitch=clamp(camPitch+camVelPitch,-0.12,1.25);
+      var damp=Math.exp(-dt*9.5);
+      camVelYaw*=damp;camVelPitch*=damp;
+    }
+  });
+}
 renderer.domElement.addEventListener('mousedown',function(e){
   if(!started||!combat.drawn||riding||driving)return;
+  var isGun=typeof _isGunMode==='function'&&_isGunMode(window.weaponMode);
   if(e.button===0)startAttack(P.grounded?'light':'air');
-  if(e.button===2)startAttack(P.grounded?'heavy':'airHeavy');
+  if(e.button===2){
+    if(isGun&&typeof window.toggleGunScope==='function')window.toggleGunScope();
+    else startAttack(P.grounded?'heavy':'airHeavy');
+  }
 });
 renderer.domElement.addEventListener('contextmenu',function(e){
   if(combat.drawn)e.preventDefault();
@@ -653,6 +672,9 @@ holdButton('runBtn',function(){
 });
 holdButton('actBtn',function(){if(skydiving)jumpQueued=true;else talk();});
 holdButton('resetBtn',function(){resetGame(true);toast('Aetheria','A fresh ride begins');});
+holdButton('scopeBtn',function(){
+  if(typeof window.toggleGunScope==='function')window.toggleGunScope();
+});
 holdButton('swordBtn',function(){
   if(riding||driving)return;
   if(typeof window.cycleWeapon==='function')window.cycleWeapon();

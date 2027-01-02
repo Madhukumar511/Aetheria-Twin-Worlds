@@ -581,3 +581,17 @@
     #subtitle{top:auto;bottom:92px;padding:6px 14px;font-size:11px;max-width:60vw}
     #subtitleName{font-size:9px}
   }
+  #scopeBtn{display:none}
+  #scopeBtn.show{display:inline-flex;align-items:center;justify-content:center}
+  #scopeBtn.on{background:rgba(160,106,30,.92);border-color:#ffd75e;color:#fff8e6}
+  #scopeOverlay{position:fixed;inset:0;z-index:6;pointer-events:none;opacity:0;transition:opacity .16s ease}
+  #scopeOverlay.on{opacity:1}
+  #scopeOverlay.sniper{background:radial-gradient(circle at center,transparent 0%,transparent 32%,rgba(4,6,8,.92) 34%,rgba(2,3,5,.98) 100%)}
+  #scopeOverlay.sniper .scRing{position:absolute;left:50%;top:50%;width:min(68vh,68vw);height:min(68vh,68vw);transform:translate(-50%,-50%);border-radius:50%;border:2px solid rgba(255,255,255,.55);box-shadow:inset 0 0 28px rgba(0,0,0,.65)}
+  #scopeOverlay .scH{position:absolute;left:50%;top:50%;width:min(62vh,62vw);height:1px;transform:translate(-50%,-50%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.72) 20%,rgba(255,255,255,.72) 45%,transparent 48%,transparent 52%,rgba(255,255,255,.72) 55%,rgba(255,255,255,.72) 80%,transparent)}
+  #scopeOverlay .scV{position:absolute;left:50%;top:50%;width:1px;height:min(62vh,62vw);transform:translate(-50%,-50%);background:linear-gradient(180deg,transparent,rgba(255,255,255,.72) 20%,rgba(255,255,255,.72) 45%,transparent 48%,transparent 52%,rgba(255,255,255,.72) 55%,rgba(255,255,255,.72) 80%,transparent)}
+  #scopeOverlay:not(.sniper) .scH,#scopeOverlay:not(.sniper) .scV{opacity:.42;width:56px;height:1px}
+  #scopeOverlay:not(.sniper) .scV{width:1px;height:56px}
+  #scopeOverlay .scDot{position:absolute;left:50%;top:50%;width:6px;height:6px;border-radius:50%;transform:translate(-50%,-50%);background:#ff4238;box-shadow:0 0 8px rgba(255,66,56,.95)}
+  #enterablePrompt{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:12;display:none;pointer-events:auto;background:rgba(16,13,9,.90);border:1px solid #d9a441;border-radius:999px;padding:9px 18px;color:#fff3d6;font-size:13px;letter-spacing:.12em;text-transform:uppercase;box-shadow:0 6px 22px rgba(0,0,0,.55);cursor:pointer}
+  #enterablePrompt.show{display:block}

@@ -22,6 +22,7 @@
   </div>
 </div>
 <div id="crosshair" aria-hidden="true"><span class="dot"></span><span class="hm">×</span></div>
+<div id="scopeOverlay" aria-hidden="true"><div class="scRing"></div><div class="scH"></div><div class="scV"></div><div class="scDot"></div></div>
 <div id="ammoPill" class="hud" role="status" aria-live="polite"></div>
 <div id="animDebug" role="status" aria-label="Animation library"></div>
 <div id="switchWheel"><div class="wheel">
@@ -169,10 +170,12 @@
 <div id="nearMiss"><div class="big"></div><div class="small"></div></div>
 <div class="hud" id="joy"><div id="joyKnob"></div></div>
 <div class="hud" id="controlsUtil">
+  <button class="btn util-pill" id="scopeBtn" type="button">SCOPE</button>
   <button class="btn util-pill" id="swordBtn" type="button">EQUIP</button>
   <button class="btn util-pill" id="lockBtn" type="button">LOCK</button>
   <button class="btn util-pill" id="runBtn" type="button">RUN</button>
 </div>
+<button id="enterablePrompt" type="button">Enter Building</button>
 <div class="hud" id="controls">
   <button class="btn ctrl-md" id="heavyBtn" type="button">HEAVY</button>
   <button class="btn ctrl-md" id="blockBtn" type="button">PARRY</button>
@@ -225,6 +228,6 @@
   <button class="btn" id="againBtn" type="button" style="font-size:15px;padding:12px 24px">Ride again</button>
 </div></div>
 
-<script src="assets/js/loader.js?v=20270101w"></script>
+<script src="assets/js/loader.js?v=20270102a"></script>
 </body>
 </html>

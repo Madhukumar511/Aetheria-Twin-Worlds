@@ -558,7 +558,7 @@ window.__isInCity=function(x,z){
             ry:rr(0,3),s:new THREE.Vector3(1,1,1)});
         }
         if(bh>24){
-          var neonCols=[0x45e8ff,0xff52b8,0xffca57];
+          var neonCols=[0xffca72,0xffb156,0xffe8c2];
           var stripM=new THREE.MeshBasicMaterial({color:neonCols[Math.floor(rnd()*neonCols.length)]});
           var strip=new THREE.Mesh(new THREE.BoxGeometry(bw+0.64,0.34,bd+0.64),stripM);
           strip.position.set(px,GY+bh-0.42,pz);g.add(strip);
