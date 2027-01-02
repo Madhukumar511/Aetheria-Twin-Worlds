@@ -509,6 +509,8 @@
       if (!sub.length) continue;
       var im = new THREE.InstancedMesh(nearGeos[sp], nearMat, sub.length);
       sub.forEach(function (rec, i) {
+        rec._nearIM = im;
+        rec._nearIdx = i;
         dummy.position.set(rec.x, rec.y, rec.z);
         dummy.rotation.set(0, rec.ry, 0);
         dummy.scale.set(rec.w / 0.6, rec.h, rec.w / 0.6);
@@ -1579,6 +1581,10 @@
       impostorMeshes.length + (isStarted ? farMeshes.length : 0) +
       (groundMistMesh && groundMistMesh.visible ? 1 : 0) +
       (shaftMesh && shaftMesh.visible ? 1 : 0);
+    if (forestGLBReady && nowMs - lastGLBSwapMs >= 500) {
+      lastGLBSwapMs = nowMs;
+      updateForestGLBSwap(cx, cz);
+    }
     if (window.__forestDebug && nowMs - lastBandUpdate > 600) {
       lastBandUpdate = nowMs;
       var near = 0, mid = 0, far = 0;
@@ -1593,6 +1599,144 @@
         else far++;
       }
       stats.bands.near = near; stats.bands.mid = mid; stats.bands.far = far;
+    }
+  };
+  /* ---------- Nearby GLB tree LOD swapper (preallocated InstancedMesh) ---------- */
+  var forestGLBReady = false, forestGLBCap = IS_DESKTOP ? 40 : 14, lastGLBSwapMs = -999;
+  var forestGLBPools = [null, null, null, null]; /* sp 0..3 -> {geoH, bodyIMs[], shadowIMs[]} */
+  var forestSwappedSet = new Set();
+  var _swapDummy = new THREE.Object3D();
+  var _swapDirtyIMs = new Set();
+  function _buildSpeciesPool(tpl) {
+    if (!tpl) return null;
+    var bbox = new THREE.Box3().setFromObject(tpl);
+    var geoH = Math.max(1, bbox.max.y - bbox.min.y);
+    var bodyIMs = [], shadowIMs = [];
+    tpl.traverse(function (src) {
+      if (!src.isMesh) return;
+      var geo = src.geometry;
+      var groups = geo.groups && geo.groups.length ? geo.groups : [{ start: 0, count: Infinity, materialIndex: 0 }];
+      groups.forEach(function (gr) {
+        var mat = Array.isArray(src.material) ? src.material[gr.materialIndex] : src.material;
+        if (!mat) return;
+        var isLeaf = mat.alphaTest > 0 || /leaf|leaves|canopy|needle|maple|willow|cherry|card/i.test(mat.name || '');
+        if (mat.map) {
+          mat.map.generateMipmaps = true;
+          mat.map.minFilter = THREE.LinearMipmapLinearFilter;
+          mat.map.magFilter = THREE.LinearFilter;
+          mat.map.anisotropy = Math.min(4, MAX_ANISO || 4);
+          mat.map.needsUpdate = true;
+        }
+        var depthMat = null;
+        if (isLeaf && mat.map) {
+          mat.alphaTest = Math.max(mat.alphaTest || 0, 0.34);
+          mat.side = THREE.DoubleSide;
+          depthMat = new THREE.MeshDepthMaterial({
+            depthPacking: THREE.RGBADepthPacking, map: mat.map, alphaTest: mat.alphaTest
+          });
+        }
+        var gUse = geo;
+        if (gr.count !== Infinity) { gUse = geo.clone(); gUse.setDrawRange(gr.start, gr.count); }
+        var bIM = new THREE.InstancedMesh(gUse, mat, forestGLBCap);
+        bIM.count = 0; bIM.castShadow = false; bIM.receiveShadow = true;
+        bIM.frustumCulled = false; bIM.name = 'forest-glb-body';
+        scene.add(bIM); bodyIMs.push(bIM);
+        var sIM = new THREE.InstancedMesh(gUse, mat, 6);
+        sIM.count = 0; sIM.castShadow = !SOFTWARE_GL; sIM.receiveShadow = true;
+        sIM.frustumCulled = false; sIM.name = 'forest-glb-shadow';
+        if (depthMat) sIM.customDepthMaterial = depthMat;
+        scene.add(sIM); shadowIMs.push(sIM);
+      });
+    });
+    return { geoH: geoH, minY: isFinite(bbox.min.y) ? bbox.min.y : 0, bodyIMs: bodyIMs, shadowIMs: shadowIMs };
+  }
+  function updateForestGLBSwap(cx, cz) {
+    var KEEP_D2 = 40 * 40, ADD_D2 = 35 * 35;
+    var cands = [];
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i];
+      if (!forestGLBPools[r.sp] || !r._nearIM) continue;
+      var dx = r.x - cx, dz = r.z - cz, d2 = dx * dx + dz * dz;
+      var lim = forestSwappedSet.has(r) ? KEEP_D2 : ADD_D2;
+      if (d2 <= lim) cands.push({ rec: r, d2: d2 });
+    }
+    if (cands.length > 1) cands.sort(function (a, b) { return a.d2 - b.d2; });
+    if (cands.length > forestGLBCap) cands.length = forestGLBCap;
+    var nextSet = new Set();
+    for (i = 0; i < cands.length; i++) nextSet.add(cands[i].rec);
+    _swapDirtyIMs.clear();
+    /* Restore procedural trees leaving hysteresis range */
+    forestSwappedSet.forEach(function (r) {
+      if (!nextSet.has(r) && r._nearIM) {
+        _swapDummy.position.set(r.x, r.y, r.z);
+        _swapDummy.rotation.set(0, r.ry, 0);
+        _swapDummy.scale.set(r.w / 0.6, r.h, r.w / 0.6);
+        _swapDummy.updateMatrix();
+        r._nearIM.setMatrixAt(r._nearIdx, _swapDummy.matrix);
+        _swapDirtyIMs.add(r._nearIM);
+      }
+    });
+    /* Hide newly swapped procedural slots */
+    nextSet.forEach(function (r) {
+      if (!forestSwappedSet.has(r) && r._nearIM) {
+        _swapDummy.position.set(r.x, r.y - 50, r.z);
+        _swapDummy.rotation.set(0, 0, 0);
+        _swapDummy.scale.set(0, 0, 0);
+        _swapDummy.updateMatrix();
+        r._nearIM.setMatrixAt(r._nearIdx, _swapDummy.matrix);
+        _swapDirtyIMs.add(r._nearIM);
+      }
+    });
+    _swapDirtyIMs.forEach(function (im) { im.instanceMatrix.needsUpdate = true; });
+    forestSwappedSet = nextSet;
+    for (var sp = 0; sp < 4; sp++) {
+      var p = forestGLBPools[sp]; if (!p) continue;
+      for (var bi = 0; bi < p.bodyIMs.length; bi++) p.bodyIMs[bi].count = 0;
+      for (var si = 0; si < p.shadowIMs.length; si++) p.shadowIMs[si].count = 0;
+    }
+    var shadowBudget = 6;
+    for (i = 0; i < cands.length; i++) {
+      var rc = cands[i].rec, pool = forestGLBPools[rc.sp];
+      var sc = rc.h / pool.geoH;
+      _swapDummy.position.set(rc.x, rc.y - pool.minY * sc - 0.12, rc.z);
+      _swapDummy.rotation.set(0, rc.ry, 0);
+      _swapDummy.scale.set(sc, sc, sc);
+      _swapDummy.updateMatrix();
+      var useShadow = shadowBudget > 0;
+      if (useShadow) shadowBudget--;
+      var arr = useShadow ? pool.shadowIMs : pool.bodyIMs;
+      for (var ai = 0; ai < arr.length; ai++) {
+        var im2 = arr[ai];
+        im2.setMatrixAt(im2.count, _swapDummy.matrix);
+        im2.count++;
+      }
+    }
+    for (sp = 0; sp < 4; sp++) {
+      p = forestGLBPools[sp]; if (!p) continue;
+      for (bi = 0; bi < p.bodyIMs.length; bi++) {
+        p.bodyIMs[bi].visible = p.bodyIMs[bi].count > 0;
+        if (p.bodyIMs[bi].count > 0) p.bodyIMs[bi].instanceMatrix.needsUpdate = true;
+      }
+      for (si = 0; si < p.shadowIMs.length; si++) {
+        p.shadowIMs[si].visible = p.shadowIMs[si].count > 0;
+        if (p.shadowIMs[si].count > 0) p.shadowIMs[si].instanceMatrix.needsUpdate = true;
+      }
+    }
+    stats.glbSwapped = cands.length;
+  }
+  window.__installForestGLBs = function (map) {
+    if (!map || forestGLBReady) return;
+    var pine = map['tree-pine-lod'] || map['tree-pine'];
+    var oak = map['tree-oak-lod'] || map['tree-oak'];
+    var willow = map['tree-willow-lod'] || map['tree-willow'];
+    forestGLBPools[0] = _buildSpeciesPool(pine);
+    forestGLBPools[1] = _buildSpeciesPool(pine);
+    forestGLBPools[2] = _buildSpeciesPool(oak);
+    forestGLBPools[3] = _buildSpeciesPool(willow);
+    forestGLBReady = !!(forestGLBPools[0] || forestGLBPools[2]);
+    if (forestGLBReady) {
+      lastGLBSwapMs = -999;
+      updateForestGLBSwap(camera.position.x, camera.position.z);
     }
   };
   window.__forestDetail = function () {

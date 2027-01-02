@@ -1347,7 +1347,12 @@ function releaseHeroGate(){
       var glbTreeNames=['tree-oak','tree-pine','tree-cherry','tree-maple','tree-birch','tree-willow','tree-dead'];
       var glbTreeSet=await loadSet(glbTreeNames);
       await nextFrame();
-      if(typeof window.__upgradeCityTrees==='function')window.__upgradeCityTrees(glbTreeSet);
+      var forestLodSet={};
+      try{forestLodSet=await loadSet(['tree-pine-lod','tree-oak-lod','tree-willow-lod']);}catch(_fl){}
+      if(typeof window.__installForestGLBs==='function'){
+        window.__installForestGLBs(Object.assign({},glbTreeSet,forestLodSet));
+      }
+      if(typeof window.__upgradeCityTrees==='function')window.__upgradeCityTrees(Object.assign({},glbTreeSet,forestLodSet));
       var glbTreePlacements={};
       glbTreeNames.forEach(function(n){glbTreePlacements[n]=[];});
       /* Lush City->Forest transition ring of real GLB trees around Neon City */
