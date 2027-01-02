@@ -135,13 +135,8 @@ function patchLeafWind(mat,amp,height){
   mat.onBeforeCompile=function(sh){
     if(prev)prev(sh);
     sh.uniforms.uWindTime=window.__windUniform;
-    /* Hierarchical wind (OpenTree-style look at instanced cost):
-       trunk sway (slow, height^2) -> branch flex (mid, per-instance
-       phase) -> leaf flutter (fast, per-vertex hash), all scaled
-       by a gust envelope so crowns surge and settle. Canopy AO
-       gradient: deep shadow green low/inside, yellow-green
-       highlights at the crown top. */
-    sh.vertexShader='uniform float uWindTime;\nvarying float vCanopyH;\n'
+    sh.uniforms.uLeafSunDir=window.__sunDirUniform||(typeof sunDir!=='undefined'?{value:sunDir}:{value:new THREE.Vector3(-0.6,0.45,0.4)});
+    sh.vertexShader='uniform float uWindTime;\nvarying float vCanopyH;\nvarying vec3 vLeafWP;\n'
       +sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n'+
       '#ifdef USE_INSTANCING\n'+
@@ -161,16 +156,27 @@ function patchLeafWind(mat,amp,height){
       ' transformed.z+=(cos(uWindTime*0.53+wPh)*0.4*pow(wNorm,2.0)'+
       '+cos(uWindTime*1.2+wPh*1.3)*0.7*pow(wNorm,1.4)'+
       '+cos(uWindTime*4.6+wHash*31.0)*0.22*wNorm)*wAmp;\n'+
-      ' transformed.y+=sin(uWindTime*3.8+wHash*47.0)*0.1*wNorm*wAmp;\n');
+      ' transformed.y+=sin(uWindTime*3.8+wHash*47.0)*0.1*wNorm*wAmp;\n'+
+      '#ifdef USE_INSTANCING\n'+
+      ' vLeafWP=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n'+
+      '#else\n'+
+      ' vLeafWP=(modelMatrix*vec4(transformed,1.0)).xyz;\n'+
+      '#endif\n');
     if(sh.fragmentShader.indexOf('#include <map_fragment>')>=0){
-      sh.fragmentShader='varying float vCanopyH;\n'+sh.fragmentShader.replace(
+      sh.fragmentShader='uniform vec3 uLeafSunDir;\nvarying float vCanopyH;\nvarying vec3 vLeafWP;\n'+sh.fragmentShader.replace(
         '#include <map_fragment>',
         '#include <map_fragment>\n'+
-        ' float canopyAO=mix(0.52,1.14,pow(vCanopyH,1.35));\n'+
-        ' diffuseColor.rgb*=canopyAO*vec3(mix(0.82,1.1,vCanopyH),1.0,mix(0.78,0.88,vCanopyH));\n');
+        ' float canopyAO=mix(0.46,1.16,pow(vCanopyH,1.32));\n'+
+        ' diffuseColor.rgb*=canopyAO*vec3(mix(0.80,1.10,vCanopyH),1.0,mix(0.76,0.88,vCanopyH));\n'+
+        /* Subsurface backlit leaf translucency: warm sunlight passes through outer/thin leaves */
+        ' vec3 lView=normalize(vLeafWP-cameraPosition);\n'+
+        ' vec3 lSun=normalize(uLeafSunDir+vec3(0.0,1e-5,0.0));\n'+
+        ' float lDay=smoothstep(-0.04,0.18,lSun.y);\n'+
+        ' float lBack=pow(clamp(dot(lView,lSun),0.0,1.0),3.0)*mix(0.35,1.0,vCanopyH)*lDay;\n'+
+        ' diffuseColor.rgb+=diffuseColor.rgb*vec3(0.95,1.18,0.42)*lBack*0.92;\n');
     }
   };
-  mat.customProgramCacheKey=function(){return 'leafwind2_'+amp+'_'+height;};
+  mat.customProgramCacheKey=function(){return 'leafwind3_'+amp+'_'+height;};
   mat.needsUpdate=true;
   return mat;
 }
@@ -438,8 +444,13 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
     }
   });
   var leafCardGeo=new THREE.PlaneGeometry(1,1);
-  var leafCardMesh=instanced(leafCardGeo,leafCardMat,leafCards,false,{maxDist:240,cell:120});
+  var leafCardDepth=new THREE.MeshDepthMaterial({
+    depthPacking:THREE.RGBADepthPacking,map:leafCardTex,alphaTest:0.34});
+  var leafCardMesh=instanced(leafCardGeo,leafCardMat,leafCards,!SOFTWARE_GL,{maxDist:240,castDist:44,cell:120});
   leafCardMesh.receiveShadow=true;
+  if(leafCardMesh.userData&&leafCardMesh.userData.chunks){
+    leafCardMesh.userData.chunks.forEach(function(ch){ch.customDepthMaterial=leafCardDepth;});
+  }
   if(IS_DESKTOP&&!SOFTWARE_GL){
     /* crossed second layer on laptop: cards read from every angle */
     var crossed=leafCards.map(function(cd){

@@ -1416,16 +1416,16 @@ function updateCombat(dt,t){
   var __bdLight=(typeof boss!=='undefined'&&typeof P!=='undefined')?Math.hypot(ARENA.x-P.pos.x,ARENA.z-P.pos.z):999;
   var __lf=1-sstep(45,90,__bdLight);
   if(window.__arenaLight){
-    var __alOn=__bdLight<90;
-    window.__arenaLight.visible=true;
-    window.__arenaLight.intensity=__alOn?(window.__arenaLight.userData.baseIntensity||46)*__lf:0;
+    var __alOn=__bdLight<90&&!boss.defeated;
+    window.__arenaLight.visible=__alOn;
+    if(__alOn)window.__arenaLight.intensity=(window.__arenaLight.userData.baseIntensity||46)*__lf;
   }
   if(window.__bossGlowLight){
     var __bgDist=(typeof boss!=='undefined'&&typeof P!=='undefined')?Math.hypot(boss.x-P.pos.x,boss.z-P.pos.z):999;
     var __bgOn=__bgDist<90&&!boss.defeated;
     var __bgf=1-sstep(45,90,__bgDist);
-    window.__bossGlowLight.visible=true;
-    window.__bossGlowLight.intensity=__bgOn?(window.__bossGlowLight.userData.baseIntensity||28)*__bgf:0;
+    window.__bossGlowLight.visible=__bgOn;
+    if(__bgOn)window.__bossGlowLight.intensity=(window.__bossGlowLight.userData.baseIntensity||28)*__bgf;
   }
   ensureSwordAttached();
   /* Genshin-style sword materialize & auto-vanish when not in use */
@@ -1740,48 +1740,61 @@ function updateCombat(dt,t){
   }
   var gy=heightAt(boss.x,boss.z);
   var toPlayer=Math.atan2(P.pos.x-boss.x,P.pos.z-boss.z);
-  var speedMul=boss.phase===3?1.45:boss.phase===2?1.22:1;
-  /* arm pose targets by state */
+  var speedMul=boss.phase===3?1.52:boss.phase===2?1.28:1.06;
+  if(!boss.comboQueue)boss.comboQueue=[];
   var armLX=0.25+Math.sin(t*1.7)*0.12,armRX=0.25+Math.cos(t*1.5)*0.12;
   if(boss.state==='chase'){
-    boss.ry=angleLerp(boss.ry,toPlayer,dt*1.6*speedMul);
-    if(bd>7.5){
-      var bs=(boss.phase===3?4.6:3.4)*speedMul;
+    boss.ry=angleLerp(boss.ry,toPlayer,dt*2.0*speedMul);
+    if(bd>7.2){
+      var bs=(boss.phase===3?5.1:3.9)*speedMul;
       boss.x+=Math.sin(boss.ry)*bs*dt;boss.z+=Math.cos(boss.ry)*bs*dt;
       armLX+=Math.sin(t*3.4)*0.35;armRX+=Math.cos(t*3.4)*0.35;
     }
-    if(boss.t>1.15/speedMul){
-      var roll=rnd();
-      if(bd<10)bossAttack(roll<0.62?'sweep':'lunge');
-      else if(bd<26)bossAttack(roll<0.45?'flame':roll<0.75?'lunge':'pillars');
-      else bossAttack(roll<0.55?'flame':'pillars');
-      if(boss.phase===3&&rnd()<0.3)bossAttack('eruption');
+    if(boss.t>0.95/speedMul){
+      var combosP1=[['sweep','lunge'],['flame','sweep'],['lunge','pillars']];
+      var combosP2=[['sweep','sweep','lunge'],['flame','lunge','sweep'],['pillars','lunge']];
+      var combosP3=[['sweep','lunge','eruption'],['flame','pillars','lunge'],['lunge','sweep','eruption']];
+      var pool=(boss.phase>=3)?combosP3:(boss.phase===2?combosP2:combosP1);
+      var seq=pool[Math.floor(rnd()*pool.length)].slice();
+      var first=seq.shift();
+      boss.comboQueue=seq;boss.comboQueue._chained=false;
+      bossAttack(first);
     }
   }else if(boss.state==='windup'){
-    boss.ry=angleLerp(boss.ry,toPlayer,dt*2.2);
-    var wind=boss.attackKind==='flame'?0.85:0.72;
+    boss.ry=angleLerp(boss.ry,toPlayer,dt*2.8);
+    var isChain=(boss.comboQueue&&boss.comboQueue._chained);
+    var wind=(boss.attackKind==='flame'?0.76:0.64)*(isChain?0.72:1.0);
     armRX=lerp(armRX,-2.5,clamp(boss.t/wind,0,1));
     armLX=lerp(armLX,-1.7,clamp(boss.t/wind,0,1));
-    if(Math.random()<dt*26)
+    if(Math.random()<dt*22)
       spawnBurst(boss.x+Math.sin(boss.ry)*2.5,gy+7.5,boss.z+Math.cos(boss.ry)*2.5,2,1,1,0x39ff7a);
     if(boss.t>=wind){boss.state='strike';boss.t=0;bossStrike();}
   }else if(boss.state==='strike'){
     armRX=lerp(-2.5,0.9,clamp(boss.t*5.5,0,1));
     armLX=lerp(-1.7,0.6,clamp(boss.t*5.5,0,1));
     if(boss.attackKind==='lunge'&&boss.t<0.32){
-      boss.x+=Math.sin(boss.ry)*15*dt;boss.z+=Math.cos(boss.ry)*15*dt;
+      boss.x+=Math.sin(boss.ry)*17*dt;boss.z+=Math.cos(boss.ry)*17*dt;
     }
-    if(boss.t>0.55){boss.state='recover';boss.t=0;boss.perilous=null;}
+    if(boss.t>0.46){
+      if(boss.comboQueue&&boss.comboQueue.length>0){
+        var nxt=boss.comboQueue.shift();
+        boss.comboQueue._chained=true;
+        bossAttack(nxt);
+      }else{
+        boss.state='recover';boss.t=0;boss.perilous=null;
+        boss.comboQueue._chained=false;
+      }
+    }
   }else if(boss.state==='recover'){
     armLX=0.55;armRX=0.55;
-    if(boss.t>(boss.phase===3?0.65:1.05)){boss.state='chase';boss.t=0;boss.perilous=null;}
+    if(boss.t>(boss.phase===3?0.52:0.82)){boss.state='chase';boss.t=0;boss.perilous=null;}
   }else if(boss.state==='stagger'){
     armLX=1.15;armRX=1.15;
     if(bossGroup)bossGroup.rotation.x=boss.deathblowReady?0.24:0.16;
-    var stagDur=boss.deathblowReady?3.8:2.6;
+    var stagDur=boss.deathblowReady?3.8:2.4;
     if(boss.t>stagDur){
-      if(boss.deathblowReady){boss.deathblowReady=false;boss.posture=35;}
-      boss.state='chase';boss.t=0;
+      if(boss.deathblowReady){boss.deathblowReady=false;boss.posture=40;}
+      boss.state='chase';boss.t=0;boss.comboQueue=[];
       if(bossGroup)bossGroup.rotation.x=0;
     }
   }

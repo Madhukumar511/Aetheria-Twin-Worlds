@@ -156,11 +156,14 @@
   /* 3 additional 49-bone bosses scattered across Aetheria (close enough to discover fast!) */
   var EXTRA_DEFS=[
     {id:'swamp-brute',name:'SWAMP BRUTE',file:'assets/models/swamp-brute.glb',kind:'brute',
-      x:-36,z:14,scale:4.8,rotY:Math.PI,hp:520,posture:100,color:0x34d399,dmg:14,reach:5.6,speed:3.6,aggro:26,yOff:2.25},
+      x:-36,z:14,scale:4.8,rotY:Math.PI,hp:920,posture:140,color:0x34d399,dmg:24,reach:5.9,speed:4.3,aggro:28,yOff:2.25,
+      combos:[['slam','sweep'],['slam','slam','sweep'],['sweep','lunge']]},
     {id:'lava-golem',name:'LAVA GOLEM',file:'assets/models/lava-golem.glb',kind:'golem',
-      x:-74,z:-56,scale:5.8,rotY:Math.PI,hp:760,posture:120,color:0xff6a1a,dmg:18,reach:6.2,speed:2.9,aggro:28,yOff:2.75},
+      x:-74,z:-56,scale:5.8,rotY:Math.PI,hp:1280,posture:165,color:0xff6a1a,dmg:30,reach:6.4,speed:3.6,aggro:30,yOff:2.75,
+      combos:[['crush','eruption'],['slam','sweep','crush'],['eruption','slam']]},
     {id:'frost-wyvern',name:'FROST WYVERN',file:'assets/models/frost-wyvern.glb',kind:'wyvern',
-      x:34,z:-46,scale:5.4,rotY:0,hp:680,posture:110,color:0x5ce1ff,dmg:16,reach:6.6,speed:4.2,aggro:30,yOff:3.8}
+      x:34,z:-46,scale:5.4,rotY:0,hp:1150,posture:150,color:0x5ce1ff,dmg:27,reach:6.8,speed:5.1,aggro:32,yOff:3.8,
+      combos:[['dive','sweep'],['sweep','dive'],['dive','sweep','dive']]}
   ];
   window.__extraBosses=[];
   window.__activeExtraBoss=null;
@@ -351,31 +354,47 @@
             eb.x+=Math.sin(eb.ry)*sp;eb.z+=Math.cos(eb.ry)*sp;
             eb.phase+=cDt*3.4;
           }else{
-            eb.state='windup';eb.t=0;eb.hitDone=false;
+            var cPool=eb.def.combos||[['slam','sweep']];
+            var cSeq=cPool[Math.floor(Math.random()*cPool.length)].slice();
+            eb.curMove=cSeq.shift();
+            eb.comboQueue=cSeq;
+            eb.state='windup';eb.t=0;eb.hitDone=false;eb._chained=false;
           }
-          if(dist>eb.def.aggro+20){eb.state='idle';eb.t=0;}
+          if(dist>eb.def.aggro+20){eb.state='idle';eb.t=0;eb.comboQueue=[];}
         }else if(eb.state==='windup'){
-          eb.ry=angleLerp(eb.ry,wantRy,cDt*3.2);
-          var wu=clamp(eb.t/0.78,0,1);
+          eb.ry=angleLerp(eb.ry,wantRy,cDt*4.0);
+          var wDur=eb._chained?0.50:0.68;
+          var wu=clamp(eb.t/wDur,0,1);
           eb.ring.material.opacity=0.22+0.55*wu;
           eb.ring.scale.setScalar(lerp(0.6,1.0,wu));
-          if(eb.t>=0.78){eb.state='strike';eb.t=0;eb.hitDone=false;}
+          if(eb.t>=wDur){eb.state='strike';eb.t=0;eb.hitDone=false;}
         }else if(eb.state==='strike'){
-          eb.ring.material.opacity=0.85*(1-clamp(eb.t/0.32,0,1));
-          if(!eb.hitDone&&eb.t>=0.10){
+          eb.ring.material.opacity=0.85*(1-clamp(eb.t/0.30,0,1));
+          if(!eb.hitDone&&eb.t>=0.09){
             eb.hitDone=true;
+            var mvReach=eb.curMove==='sweep'?eb.def.reach*1.12:(eb.curMove==='eruption'?eb.def.reach*1.25:eb.def.reach);
+            var mvDmg=Math.round(eb.def.dmg*(eb.curMove==='crush'||eb.curMove==='eruption'?1.25:1.0));
             if(typeof spawnShockwave==='function')
-              spawnShockwave(eb.x,heightAt(eb.x,eb.z)+0.15,eb.z,eb.def.color,eb.def.reach,0.3);
-            if(dist<eb.def.reach+0.6&&typeof damagePlayer==='function'){
-              damagePlayer(eb.def.dmg,eb.x,eb.z);
+              spawnShockwave(eb.x,heightAt(eb.x,eb.z)+0.15,eb.z,eb.def.color,mvReach,0.3);
+            if(dist<mvReach+0.6&&typeof damagePlayer==='function'){
+              damagePlayer(mvDmg,eb.x,eb.z);
             }
           }
-          if(eb.t>=0.38){eb.state='recover';eb.t=0;eb.ring.material.opacity=0;}
+          if(eb.t>=0.34){
+            if(eb.comboQueue&&eb.comboQueue.length>0){
+              eb.curMove=eb.comboQueue.shift();
+              eb._chained=true;
+              eb.state='windup';eb.t=0;eb.hitDone=false;
+            }else{
+              eb._chained=false;
+              eb.state='recover';eb.t=0;eb.ring.material.opacity=0;
+            }
+          }
         }else if(eb.state==='recover'){
-          if(eb.t>=0.95){eb.state='chase';eb.t=0;}
+          if(eb.t>=0.74){eb.state='chase';eb.t=0;}
         }else if(eb.state==='stagger'){
           eb.ring.material.opacity=0;
-          if(eb.t>=2.4){eb.state='chase';eb.t=0;}
+          if(eb.t>=2.2){eb.state='chase';eb.t=0;eb.comboQueue=[];}
         }
         if(dist<cd){cd=dist;closest=eb;}
       }

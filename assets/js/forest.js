@@ -726,6 +726,7 @@
     sh.uniforms.uFarPx = U.uFarPx;
     sh.uniforms.uSunDir = U.uSunDir;
     sh.uniforms.uMoodTint = U.uMoodTint;
+    sh.uniforms.uFogColor = U.uFogColor;
     sh.uniforms.uNormalAtlas = { value: atlasNormal };
     sh.vertexShader =
       'attribute vec4 aImp;\n' + /* species, seed, crownW, rotY */
@@ -772,7 +773,7 @@
           '#endif\n');
     sh.fragmentShader =
       'uniform sampler2D uNormalAtlas;\nuniform vec3 uSunDir;\n' +
-      'uniform vec3 uMoodTint;\nuniform float uFarPx;\n' +
+      'uniform vec3 uMoodTint;\nuniform vec3 uFogColor;\nuniform float uFarPx;\n' +
       'varying vec2 vImpUv;\nvarying float vFDist;\n' +
       'varying float vCrownPx;\nvarying vec3 vRight;\n' +
       'varying vec3 vFacing;\nvarying vec3 vImpWorldPos;\n' + HASH_GLSL +
@@ -797,9 +798,11 @@
         ' diffuseColor.rgb*=fSun*uMoodTint;\n' +
         ' diffuseColor.rgb+=vec3(0.08,0.10,0.12)*mix(0.65,1.0,fIsDay);\n' +
         ' diffuseColor.rgb+=diffuseColor.rgb*fRimCol*(fBack*(0.65+0.65*fLow)+fSide*0.24);\n' +
-        ' diffuseColor.rgb+=fRimCol*(fBack*0.14+fSide*0.04);\n');
+        ' diffuseColor.rgb+=fRimCol*(fBack*0.14+fSide*0.04);\n' +
+        ' float fFog=smoothstep(95.0,440.0,vFDist)*0.68;\n' +
+        ' diffuseColor.rgb=mix(diffuseColor.rgb,uFogColor,fFog);\n');
   };
-  impMat.customProgramCacheKey = function () { return 'forestImpostor4'; };
+  impMat.customProgramCacheKey = function () { return 'forestImpostor5'; };
 
   /* impostors + far points split into 4 quadrants for frustum
      culling; shader band tests do the rest */
