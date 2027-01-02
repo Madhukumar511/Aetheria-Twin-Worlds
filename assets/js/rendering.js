@@ -79,79 +79,11 @@ var mistSprites=[],godRaySprites=[],volFogLayers=[];
       rMesh.userData={offA:rr(-0.75,0.75),dist:rr(32,96),yOff:rr(15,28),baseOp:rr(0.038,0.075),shimmer:rr(0.25,0.55),scaleW:rr(0.75,1.25),scaleH:rr(0.85,1.25)};
       scene.add(rMesh);godRaySprites.push(rMesh);
     }
-    /* Conditional Dboss-style sun bloom, shafts & emerald-cyan/violet lens flare:
-       strictly fades IN only when looking toward an unobstructed sun in the upper sky,
-       and cuts out around Wade/ground so it NEVER appears randomly on the dirt or player! */
-    var crepMat=new THREE.ShaderMaterial({
-      uniforms:{
-        uLightUV:{value:new THREE.Vector2(0.5,0.75)},
-        uAspect:{value:innerWidth/Math.max(1,innerHeight)},
-        uColor:{value:new THREE.Color(0xffdf9e)},
-        uIntensity:{value:0},
-        uFlareFade:{value:0},
-        uGolden:{value:0},
-        uIsSun:{value:1},
-        uTime:{value:0}
-      },
-      vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',
-      fragmentShader:[
-        'uniform vec2 uLightUV;uniform float uAspect;uniform vec3 uColor;uniform float uIntensity;uniform float uFlareFade;uniform float uGolden;uniform float uIsSun;uniform float uTime;',
-        'varying vec2 vUv;',
-        'void main(){',
-        ' if(uIntensity<0.002)discard;',
-        ' vec2 d=vUv-uLightUV;',
-        ' d.x*=uAspect;',
-        ' float dist=length(d);',
-        ' float ang=atan(d.y,d.x);',
-        /* Fade rays strictly above the lower ground half */
-        ' float skyMask=smoothstep(0.14,0.52,vUv.y);',
-        /* Player-body cutout around Wade (lower screen center) so lens orbs never paint over him */
-        ' float wadeD=length((vUv-vec2(0.5,0.32))*vec2(uAspect,1.0));',
-        ' float wadeCut=smoothstep(0.12,0.28,wadeD);',
-        ' float r1=pow(0.5+0.5*sin(ang*12.0+uTime*0.14),2.8);',
-        ' float r2=pow(0.5+0.5*cos(ang*21.0-uTime*0.10),3.6);',
-        ' float r3=pow(0.5+0.5*sin(ang*6.0+uTime*0.06),2.0);',
-        ' float rays=(r1*0.54+r2*0.34+r3*0.38)*skyMask;',
-        ' float falloff=exp(-dist*1.95)*(1.0-smoothstep(0.45,1.30,dist));',
-        ' float bloom=(exp(-dist*4.4)*0.34+exp(-dist*13.0)*0.48+exp(-dist*32.0)*0.62)*smoothstep(0.16,0.52,vUv.y);',
-        ' vec3 rayTint=mix(mix(uColor,vec3(1.0,0.95,0.86),0.38),vec3(1.0,0.68,0.34),uGolden*uIsSun*0.52);',
-        ' vec3 coreTint=mix(vec3(1.0,0.97,0.90),vec3(1.0,0.84,0.56),uGolden*uIsSun*0.46);',
-        ' vec3 outCol=(rayTint*rays*falloff*0.76+coreTint*bloom)*uIntensity;',
-        /* Signature Dboss emerald-cyan/violet halo orb + chromatic ghost rings ONLY when uFlareFade > 0 */
-        ' if(uIsSun>0.5&&uFlareFade>0.005){',
-        '   vec2 toCenter=vec2(0.5)-uLightUV;',
-        '   float flareStr=clamp(uFlareFade*uIntensity*1.35,0.0,0.62)*wadeCut;',
-        '   vec2 orbP=uLightUV+toCenter*1.12;',
-        '   float orbD=length((vUv-orbP)*vec2(uAspect,1.0));',
-        '   float orbBody=smoothstep(0.20,0.05,orbD)*0.18;',
-        '   float tOrb1=(orbD-0.125)/0.045;',
-        '   float tOrb2=(orbD-0.185)/0.055;',
-        '   float orbTealRing=exp(-tOrb1*tOrb1)*0.36;',
-        '   float orbVioletRing=exp(-tOrb2*tOrb2)*0.24;',
-        '   float orbMask=smoothstep(0.08,0.40,orbP.y)*smoothstep(0.05,0.35,vUv.y);',
-        '   outCol+=vec3(0.20,0.78,0.62)*(orbBody+orbTealRing)*flareStr*orbMask;',
-        '   outCol+=vec3(0.62,0.34,0.88)*orbVioletRing*flareStr*orbMask;',
-        '   for(int i=1;i<=3;i++){',
-        '     float fi=float(i);',
-        '     vec2 gp=uLightUV+toCenter*(fi*0.34);',
-        '     float gd=length((vUv-gp)*vec2(uAspect,1.0));',
-        '     float tr=(gd-(0.026+fi*0.018))/0.015;',
-        '     float ring=exp(-tr*tr)*0.22;',
-        '     vec3 gc=i==1?vec3(1.0,0.82,0.45):(i==2?vec3(0.38,0.86,0.95):vec3(0.85,0.48,1.0));',
-        '     outCol+=gc*ring*flareStr*skyMask;',
-        '   }',
-        ' }',
-        ' float lum=max(outCol.r,max(outCol.g,outCol.b));',
-        ' if(lum<0.002)discard;',
-        ' gl_FragColor=vec4(min(outCol,vec3(0.76)),1.0);',
-        '}'
-      ].join('\n'),
-      transparent:true,depthTest:false,depthWrite:false,blending:THREE.AdditiveBlending
-    });
-    var crepQuad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),crepMat);
-    crepQuad.frustumCulled=false;crepQuad.renderOrder=999;crepQuad.name='crepuscular-god-rays';
-    scene.add(crepQuad);
-    window.__crepuscularMesh=crepQuad;
+    /* Non-occluded screen-space starburst disabled: it drew fake radial rays
+       straight on top of solid tree canopies and trunks. Real directional
+       sun shadows + backlit leaf translucency handle tree light cleanly. */
+    var crepQuad=null;
+    window.__crepuscularMesh=null;
   }
 })();
 var _rayRight=new THREE.Vector3(),_rayCamUp=new THREE.Vector3(0,1,0),_rayMoonCol=new THREE.Color(0x9bc4ff);

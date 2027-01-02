@@ -128,6 +128,7 @@ var DENS=SOFTWARE_GL?0.45:(IS_DESKTOP?1.35:(IS_PHONE?0.6:1));
    each instance gets its own phase from its world position, so the
    whole forest breathes instead of moving as one block. */
 if(!window.__windUniform)window.__windUniform={value:0};
+if(!window.__windStrength)window.__windStrength={value:1.0};
 function patchLeafWind(mat,amp,height){
   if(!mat||mat.userData.__wind)return mat;
   mat.userData.__wind=true;
@@ -135,8 +136,9 @@ function patchLeafWind(mat,amp,height){
   mat.onBeforeCompile=function(sh){
     if(prev)prev(sh);
     sh.uniforms.uWindTime=window.__windUniform;
+    sh.uniforms.uWindStrength=window.__windStrength;
     sh.uniforms.uLeafSunDir=window.__sunDirUniform||(typeof sunDir!=='undefined'?{value:sunDir}:{value:new THREE.Vector3(-0.6,0.45,0.4)});
-    sh.vertexShader='uniform float uWindTime;\nvarying float vCanopyH;\nvarying vec3 vLeafWP;\n'
+    sh.vertexShader='uniform float uWindTime;\nuniform float uWindStrength;\nvarying float vCanopyH;\nvarying vec3 vLeafWP;\n'
       +sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n'+
       '#ifdef USE_INSTANCING\n'+
@@ -150,13 +152,13 @@ function patchLeafWind(mat,amp,height){
       ' float wTrunk=pow(wNorm,2.0)*sin(uWindTime*0.62+wPh)*0.55;\n'+
       ' float wBranch=pow(wNorm,1.4)*(sin(uWindTime*1.45+wPh*1.7)+sin(uWindTime*2.3+wPh)*0.4);\n'+
       ' float wHash=fract(sin(dot(position.xz,vec2(12.9898,78.233)))*43758.5453);\n'+
-      ' float wFlutter=sin(uWindTime*(5.2+wHash*3.4)+wHash*39.0+wPh)*0.34*wNorm;\n'+
-      ' float wAmp='+amp.toFixed(3)+'*wGust;\n'+
+      ' float wFlutter=sin(uWindTime*(5.2+wHash*3.4)+wHash*39.0+wPh)*0.38*wNorm;\n'+
+      ' float wAmp='+amp.toFixed(3)+'*wGust*uWindStrength;\n'+
       ' transformed.x+=(wTrunk+wBranch+wFlutter)*wAmp;\n'+
       ' transformed.z+=(cos(uWindTime*0.53+wPh)*0.4*pow(wNorm,2.0)'+
       '+cos(uWindTime*1.2+wPh*1.3)*0.7*pow(wNorm,1.4)'+
-      '+cos(uWindTime*4.6+wHash*31.0)*0.22*wNorm)*wAmp;\n'+
-      ' transformed.y+=sin(uWindTime*3.8+wHash*47.0)*0.1*wNorm*wAmp;\n'+
+      '+cos(uWindTime*4.6+wHash*31.0)*0.24*wNorm)*wAmp;\n'+
+      ' transformed.y+=sin(uWindTime*3.8+wHash*47.0)*0.12*wNorm*wAmp;\n'+
       '#ifdef USE_INSTANCING\n'+
       ' vLeafWP=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n'+
       '#else\n'+
@@ -227,6 +229,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
       var nx=-(bz-az)/segLen,nz=(bx-ax)/segLen;
       var tx=lerp(ax,bx,tt)+nx*off+rr(-2,2),tz=lerp(az,bz,tt)+nz*off+rr(-2,2);
       if(!scatterOK(tx,tz,{maxH:24,path:5.2,town:30}))continue;
+      if(Math.hypot(tx,tz-58)<42)continue;
       var rec={x:tx,z:tz,s:rr(0.85,1.55),hs:rr(0.9,1.45),ry:rr(0,6.28),lean:rr(-0.05,0.05),hue:rr(0,1)};
       if(rnd()<0.55)oaks.push(rec);else pines.push(rec);
     }
@@ -236,6 +239,7 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
     var rside=rnd()<0.5?-1:1;
     var rtx=riverX(rz)+rside*rr(11.5,17),rtz=rz+rr(-3,3);
     if(!scatterOK(rtx,rtz,{maxH:20,path:5,town:30}))continue;
+    if(Math.hypot(rtx,rtz-58)<42)continue;
     var rrec={x:rtx,z:rtz,s:rr(0.9,1.6),hs:rr(0.85,1.35),ry:rr(0,6.28),lean:rr(-0.07,0.07),hue:rr(0,1)};
     if(rnd()<0.72)oaks.push(rrec);else pines.push(rrec);
   }

@@ -1226,7 +1226,10 @@ function frame(ts){
     var dt=Math.min(0.05,rawDt)*(window.__wwSlowMo?0.25:1);
     lastTs=ts;
     elapsed+=dt;
-    if(window.__windUniform)window.__windUniform.value=elapsed;
+    var _wMode=(typeof weatherState!=='undefined'&&weatherState.active)||'clear';
+    var _wTarget=_wMode==='storm'?3.4:(_wMode==='rain'?2.3:(_wMode==='snow'?1.65:(_wMode==='cloudy'||_wMode==='fog'?1.45:1.0)));
+    if(window.__windStrength)window.__windStrength.value=lerp(window.__windStrength.value,_wTarget,Math.min(1,dt*1.2));
+    if(window.__windUniform)window.__windUniform.value+=dt*(0.75+(window.__windStrength?window.__windStrength.value:1.0)*0.45);
     if(started){
       pollGamepad();
       if(rawDt>0.25){acc=0;__prevPhys.valid=false;}

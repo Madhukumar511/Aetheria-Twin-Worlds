@@ -393,8 +393,8 @@
        [-0.05, 0.65, 0.20, 0.19, 0.17], [0.14, 0.82, 0.12, 0.18, 0.17],
        [-0.16, 0.80, -0.11, 0.19, 0.18], [0.02, 0.68, -0.20, 0.18, 0.17]];
     var cols = willow ?
-      [0x4f752f, 0x5c8438, 0x6b9440, 0x7aa34a, 0x86ae52, 0x749a44, 0x8eb858] :
-      [0x3b612b, 0x487234, 0x55803d, 0x628f45, 0x709e4e, 0x598642, 0x7ba956, 0x4f7b3a];
+      [0x3a5824, 0x45662b, 0x4f7432, 0x5b8239, 0x648d3f, 0x567a35, 0x6b9442] :
+      [0x2c4720, 0x355427, 0x3f612d, 0x496e34, 0x537a3b, 0x42662f, 0x5a8440, 0x3a5c29];
     var icoDetail = SOFTWARE_GL ? 0 : 1;
     blobs.forEach(function (b, i) {
       var bg = new THREE.IcosahedronGeometry(1, icoDetail);
@@ -414,10 +414,10 @@
   var nearGeos = [coniferGeo(false), coniferGeo(true),
     broadGeo(false), broadGeo(true)];
   var nearMat = new THREE.MeshStandardMaterial({ vertexColors: true,
-    roughness: 0.90, flatShading: false });
-  nearMat.envMapIntensity = 0.16;
+    roughness: 0.92, flatShading: false });
+  nearMat.envMapIntensity = 0.14;
   if (typeof patchLeafWind === 'function')
-    patchLeafWind(nearMat, 0.005, 1.0);
+    patchLeafWind(nearMat, 0.032, 1.0);
   patchNear(nearMat, false);
   var nearDepth = patchNear(new THREE.MeshDepthMaterial({
     depthPacking: THREE.RGBADepthPacking }), true);
