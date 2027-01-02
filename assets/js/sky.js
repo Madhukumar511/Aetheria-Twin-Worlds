@@ -38,13 +38,13 @@ function updateSun(){
   nightRayFactor=sstep(0.18,-0.08,sunDir.y);
   if(sky){
     sky.material.uniforms.sunPosition.value.copy(sunDir);
-    /* Deep sapphire-cobalt zenith + glowing apricot-amber horizon (zero grey blowout) */
-    sky.material.uniforms.rayleigh.value=lerp(3.25,2.55,dayFactor)+dusk*1.55+dawn*1.25+twilight*1.35;
-    sky.material.uniforms.turbidity.value=lerp(2.4,1.9,noon)+dusk*1.65+dawn*1.35;
+    /* Deep sapphire-cobalt zenith + crisp apricot-amber horizon (zero white blowout) */
+    sky.material.uniforms.rayleigh.value=lerp(2.95,2.30,dayFactor)+dusk*1.25+dawn*1.05+twilight*1.20;
+    sky.material.uniforms.turbidity.value=lerp(1.85,1.45,noon)+dusk*0.88+dawn*0.76;
     if(sky.material.uniforms.mieCoefficient)
-      sky.material.uniforms.mieCoefficient.value=0.0014+noon*0.0004+dusk*0.0024+dawn*0.0020;
+      sky.material.uniforms.mieCoefficient.value=0.00085+noon*0.00025+dusk*0.0011+dawn*0.00095;
     if(sky.material.uniforms.mieDirectionalG)
-      sky.material.uniforms.mieDirectionalG.value=lerp(0.82,0.87,goldenFactor);
+      sky.material.uniforms.mieDirectionalG.value=lerp(0.84,0.89,goldenFactor);
   }
   var isDay=sunDir.y>-0.04;
   var lightDir=isDay?sunDir:moonDir;
@@ -86,11 +86,11 @@ function updateSun(){
   /* Clean aerial perspective — foreground & mid-ground razor crisp, mountains softly hazy */
   scene.fog.near=SOFTWARE_GL?120:lerp(lerp(lerp(95,215,dayFactor),118,goldenFactor),110,overcast);
   scene.fog.far=SOFTWARE_GL?520:lerp(lerp(lerp(540,1260,dayFactor),740,goldenFactor),660,overcast);
-  /* auto exposure: balanced contrast so cobalt sky + golden clouds stay vibrant */
+  /* auto exposure: keep golden sky & clouds rich with zero white blowout */
   var camFwd=camera.getWorldDirection(tmpC2v);
   var facing=camFwd.dot(sunDir);
   var sunFacing=Math.max(0,facing);
-  var exposureTarget=clamp(0.58+0.18*dayFactor+goldenFactor*0.05-sunFacing*0.04*dayFactor+(1-dayFactor)*0.18,IS_PHONE?0.62:0.56,0.82);
+  var exposureTarget=clamp(0.49+0.15*dayFactor+goldenFactor*0.02-sunFacing*0.05*dayFactor+(1-dayFactor)*0.18,IS_PHONE?0.52:0.48,0.68);
   exposureState=lerp(exposureState,exposureTarget,0.05);
   renderer.toneMappingExposure=exposureState;
   starMat.opacity=(1-dayFactor)*0.95;
@@ -102,14 +102,14 @@ function updateSun(){
   moon.lookAt(camera.position);
   /* Crisp golden sun disc + controlled corona (zero white sky washout) */
   var lowBoost=sstep(0.55,0.05,sunDir.y);
-  var glareAmt=dayFactor*sstep(0.32,0.92,facing)*(0.42+0.62*lowBoost);
+  var glareAmt=dayFactor*sstep(0.32,0.92,facing)*(0.32+0.48*lowBoost);
   if(glareAmt>0.01)glareAmt*=1-sunOcclusion()*0.72;
-  sunGlare.material.opacity=Math.min(0.42,glareAmt*0.34);
-  sunCore.material.opacity=Math.min(0.88,glareAmt*0.76);
-  sunGlare.scale.set(145+lowBoost*85,145+lowBoost*85,1);
+  sunGlare.material.opacity=Math.min(0.24,glareAmt*0.22);
+  sunCore.material.opacity=Math.min(0.68,glareAmt*0.58);
+  sunGlare.scale.set(125+lowBoost*70,125+lowBoost*70,1);
   sunGlare.position.copy(camera.position).addScaledVector(sunDir,1400);
   sunCore.position.copy(sunGlare.position);
-  var coreScale=34+lowBoost*18;
+  var coreScale=28+lowBoost*14;
   sunCore.scale.set(coreScale,coreScale,1);
   sunGlare.material.color.copy(tmpC.copy(cSunWarm).lerp(tmpC2.set(0xfff0c8),
     sstep(0.03,0.52,sunDir.y)));

@@ -1089,9 +1089,15 @@ function releaseHeroGate(){
         mats.forEach(function(m){
           if(!m)return;
           if(m.alphaTest>0||/leaf|leaves|canopy|needle/i.test(m.name||'')){
-            /* leaf-cluster cards: crisper alpha edge + wind +
-               translucency fake; laptop gets stronger sway detail */
-            if(m.map)m.alphaTest=Math.max(m.alphaTest,0.34);
+            /* leaf-cluster cards: crisper alpha edge + mipmaps/aniso 4 + wind + translucency */
+            if(m.map){
+              m.alphaTest=Math.max(m.alphaTest,0.34);
+              m.map.generateMipmaps=true;
+              m.map.minFilter=THREE.LinearMipmapLinearFilter;
+              m.map.magFilter=THREE.LinearFilter;
+              m.map.anisotropy=Math.min(4,MAX_ANISO||4);
+              m.map.needsUpdate=true;
+            }
             patchLeafWind(m,IS_DESKTOP?0.16:0.11,geoH);
             m.side=THREE.DoubleSide;
             if(m.map&&!m.emissiveMap){

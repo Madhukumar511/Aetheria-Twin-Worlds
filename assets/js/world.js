@@ -788,7 +788,7 @@ var cloudDome=null,cloudUniforms=null;
         ' vec3 shade=mix(uCloudShade,vec3(0.24,0.28,0.34),uStormDark);',
         ' vec3 bright=mix(uCloudLit,vec3(0.62,0.66,0.70),uStormDark*0.75);',
         ' vec3 col=mix(shade,bright,smoothstep(0.08,0.92,lit));',
-        ' col+=uSunColor*(silver*(1.0-density*0.45)*0.55+uGolden*0.24*pow(cosS,2.0));',
+        ' col+=uSunColor*(silver*(1.0-density*0.45)*0.26+uGolden*0.10*pow(cosS,2.0));',
         ' col=mix(col,bright*1.02,wispy*0.45);',
         ' float alpha=clamp((density*0.92+wispy)*horizon*(0.55+0.45*uDay+uGolden*0.2),0.0,0.96);',
         ' if(alpha<0.01)discard;',

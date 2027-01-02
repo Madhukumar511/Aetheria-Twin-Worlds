@@ -92,7 +92,7 @@ window.__isInCity=function(x,z){
 
   /* ---------- Crisp 512x1024 Architectural Facade PBR Textures ---------- */
   function archFacade(style,tint,repX,repY){
-    var W=512,H=1024;
+    var W=IS_DESKTOP?512:256,H=IS_DESKTOP?1024:512;
     var day=canvasTex(W,H,function(gg,w,h){
       gg.fillStyle=tint;gg.fillRect(0,0,w,h);
       if(style==='brick'){
@@ -763,7 +763,8 @@ window.__isInCity=function(x,z){
     if(c.hat)c.hat.visible=false; /* modern city residents without cowboy hats */
     c.root.userData.noMerge=true;
     c.root.userData.streamLive=true;
-    c.root.userData.streamDist=IS_DESKTOP?120:75;
+    c.root.userData.streamDist=IS_DESKTOP?95:46;
+    if(!IS_DESKTOP){c.root.traverse(function(o){if(o.isMesh)o.castShadow=false;});}
     c.root.position.set(lerp(nd.x1,nd.x2,0.25),GY+0.16,lerp(nd.z1,nd.z2,0.25));
     scene.add(c.root);
     var rec={
@@ -831,7 +832,9 @@ window.__isInCity=function(x,z){
       d.pivot.rotation.y=d.angle;
     });
 
-    /* Traffic cars (with gentle slowdown near player so you can steal them!) */
+    var distCity=Math.hypot(px-CX,pz-CZ);
+    if(window.__cityHeli)heli.visible=distCity<(IS_DESKTOP?260:155);
+    /* Traffic cars (distance-culled + gentle slowdown near player so you can steal them!) */
     window.__cityTraffic.forEach(function(tc){
       if(!tc.active){
         tc.respawnT-=dt;
@@ -841,20 +844,25 @@ window.__isInCity=function(x,z){
         return;
       }
       var distP=Math.hypot(px-tc.x,pz-tc.z);
+      var visCar=distP<(IS_DESKTOP?180:95);
+      tc.c.g.visible=visCar;
       var mult=(distP<8.0&&!driving)?0.12:(distP<14.0?0.45:1.0);
       tc.t+=dt*tc.speed*mult;
       var pt=rectPoint(rects[tc.rect],tc.t,tc.lane);
       tc.x=pt.x;tc.z=pt.z;tc.ry=pt.ry;
+      tc.col.x=pt.x;tc.col.z=pt.z;tc.col.rot=pt.ry;
+      if(!visCar)return;
       tc.c.g.position.set(pt.x,GY+0.12,pt.z);
       tc.c.g.rotation.y=pt.ry;
-      tc.col.x=pt.x;tc.col.z=pt.z;tc.col.rot=pt.ry;
       tc.c.wheels.forEach(function(w){w.rotation.x+=dt*9*mult;});
     });
 
-    /* Walking & talking city NPCs */
+    /* Walking & talking city NPCs (distance LOD) */
+    var npcCullDist=IS_DESKTOP?95:46;
     window.__cityNpcs.forEach(function(n){
-      if(!n.c.root.visible)return;
       var distP=Math.hypot(px-n.x,pz-n.z);
+      n.c.root.visible=distP<npcCullDist;
+      if(!n.c.root.visible)return;
       if(n.greetCD>0)n.greetCD-=dt;
       if(n.wave>0){
         n.wave-=dt;
@@ -919,10 +927,15 @@ window.__upgradeCityTrees=function(treeModels){
     clone.scale.setScalar(rr(0.72,0.92));
     clone.position.set(sp.x,sp.y,sp.z);
     clone.rotation.y=rr(0,6.28);
+    clone.userData.streamDist=IS_DESKTOP?240:140;
     clone.traverse(function(o){
-      if(o.isMesh){o.castShadow=IS_DESKTOP;o.receiveShadow=true;}
+      if(o.isMesh){
+        o.castShadow=IS_DESKTOP&&i<6;
+        o.receiveShadow=true;
+      }
     });
     scene.add(clone);
+    if(typeof registerStreamable==='function')registerStreamable(clone);
   });
 };
 

@@ -424,6 +424,10 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
     }
   });
   leafCardTex.wrapS=leafCardTex.wrapT=THREE.ClampToEdgeWrapping;
+  leafCardTex.generateMipmaps=true;
+  leafCardTex.minFilter=THREE.LinearMipmapLinearFilter;
+  leafCardTex.magFilter=THREE.LinearFilter;
+  leafCardTex.anisotropy=Math.min(4,MAX_ANISO||4);
   var leafCardMat=new THREE.MeshStandardMaterial({map:leafCardTex,alphaTest:0.32,
     side:THREE.DoubleSide,roughness:0.78});
   leafCardMat.envMapIntensity=0.55;
@@ -621,18 +625,20 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
     grassTuftTex=new THREE.TextureLoader().load('assets/textures/grass_tuft.png'+(window.AETHERIA_ASSET_V||''),function(tx){
       tx.colorSpace=THREE.SRGBColorSpace;
       tx.wrapS=tx.wrapT=THREE.ClampToEdgeWrapping;
+      tx.generateMipmaps=true;
       tx.minFilter=THREE.LinearMipmapLinearFilter;
       tx.magFilter=THREE.LinearFilter;
-      tx.anisotropy=MAX_ANISO;
+      tx.anisotropy=Math.min(4,MAX_ANISO||4);
       grassMat.map=tx;
       grassMat.needsUpdate=true;
       if(window.__toolboxTuftMat){window.__toolboxTuftMat.map=tx;window.__toolboxTuftMat.needsUpdate=true;}
     });
     grassTuftTex.colorSpace=THREE.SRGBColorSpace;
     grassTuftTex.wrapS=grassTuftTex.wrapT=THREE.ClampToEdgeWrapping;
+    grassTuftTex.generateMipmaps=true;
     grassTuftTex.minFilter=THREE.LinearMipmapLinearFilter;
     grassTuftTex.magFilter=THREE.LinearFilter;
-    grassTuftTex.anisotropy=MAX_ANISO;
+    grassTuftTex.anisotropy=Math.min(4,MAX_ANISO||4);
   }
   window.__grassTuftTex=grassTuftTex;
   var grassMat=new THREE.MeshStandardMaterial({
