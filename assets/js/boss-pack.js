@@ -222,12 +222,12 @@
   function makeArenaFloorTex(kind,hexColor){
     var c=document.createElement('canvas');c.width=512;c.height=512;
     var g=c.getContext('2d');
-    var base=kind==='brute'?['#1e2a1d','#161f15','#0f160e']:
-      (kind==='golem'?['#2a1812','#1e120e','#120a08']:['#31495f','#253a4d','#192836']);
+    var base=kind==='brute'?['#4c5c48','#3c4939','#2d372b']:
+      (kind==='golem'?['#614338','#4e342b','#39251f']:['#5c7890','#476075','#35495a']);
     var gr=g.createRadialGradient(256,256,16,256,256,256);
     gr.addColorStop(0,base[0]);gr.addColorStop(0.6,base[1]);gr.addColorStop(1,base[2]);
     g.fillStyle=gr;g.fillRect(0,0,512,512);
-    g.strokeStyle='rgba(0,0,0,0.65)';g.lineWidth=3;
+    g.strokeStyle='rgba(0,0,0,0.45)';g.lineWidth=3;
     for(var si=0;si<16;si++){
       var sa=si/16*Math.PI*2;
       g.beginPath();g.moveTo(256+Math.cos(sa)*40,256+Math.sin(sa)*40);
@@ -247,13 +247,13 @@
       g.lineTo(256+Math.cos(a+0.78)*68,256+Math.sin(a+0.78)*68);g.stroke();
     }
     g.globalAlpha=1;
-    for(var ni=0;ni<900;ni++){
-      g.fillStyle=Math.random()<0.3?'rgba(255,255,255,0.06)':'rgba(0,0,0,0.28)';
+    for(var ni=0;ni<1100;ni++){
+      g.fillStyle=Math.random()<0.44?'rgba(255,255,255,0.12)':'rgba(0,0,0,0.20)';
       g.fillRect(Math.random()*512,Math.random()*512,2.2,2.2);
     }
     var tex=new THREE.CanvasTexture(c);
     tex.encoding=THREE.sRGBEncoding;
-    tex.anisotropy=MAX_ANISO||4;
+    tex.anisotropy=Math.min(4,MAX_ANISO||4);
     return tex;
   }
   function buildExtraArena(def){
@@ -262,26 +262,30 @@
     var dm=new THREE.Object3D();
     var isSwamp=def.kind==='brute',isLava=def.kind==='golem',isFrost=def.kind==='wyvern';
     var runeCol=def.color;
-    var rimCol=isSwamp?0x2e3b28:(isLava?0x2e1e18:0x608aa8);
-    /* Subdivided terrain-conforming elemental rune dais (zero dirt poke-through!) */
+    var rimCol=isSwamp?0x46563e:(isLava?0x50352a:0x7ba6c4);
+    /* Subdivided terrain-conforming elemental rune dais with rock normal detail */
     var daisGeo=new THREE.RingGeometry(0.01,R,48,8);
     daisGeo.rotateX(-Math.PI/2);
     conformRingGeo(daisGeo,def.x,def.z,0.14);
     var daisTex=makeArenaFloorTex(def.kind,runeCol);
-    var dais=new THREE.Mesh(daisGeo,
-      std({map:daisTex,roughness:isFrost?0.26:0.84,metalness:isFrost?0.26:0.08}));
+    var rockN=(window.SCAN_PBR&&window.SCAN_PBR.rock&&window.SCAN_PBR.rock.normalMap)?window.SCAN_PBR.rock.normalMap:null;
+    var daisMat=std({map:daisTex,normalMap:isFrost?null:rockN,normalScale:new THREE.Vector2(0.65,0.65),
+      roughness:isFrost?0.26:0.84,metalness:isFrost?0.26:0.06,
+      emissive:isFrost?0x182b3a:(isLava?0x22120c:0x141d12),emissiveIntensity:0.28});
+    daisMat.envMapIntensity=0.52;
+    var dais=new THREE.Mesh(daisGeo,daisMat);
     dais.position.set(def.x,0,def.z);
     dais.receiveShadow=true;grp.add(dais);
-    /* Glowing elemental inner sigil ring */
+    /* Glowing elemental inner sigil ring (soft additive <=0.45) */
     var sigilGeo=new THREE.RingGeometry(R*0.48,R*0.52,48,2);
     sigilGeo.rotateX(-Math.PI/2);
     conformRingGeo(sigilGeo,def.x,def.z,0.19);
     var sigil=new THREE.Mesh(sigilGeo,
-      new THREE.MeshBasicMaterial({color:runeCol,transparent:true,opacity:0.58,
+      new THREE.MeshBasicMaterial({color:runeCol,transparent:true,opacity:0.42,
         side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
     sigil.position.set(def.x,0,def.z);grp.add(sigil);
     /* Instanced elemental fissure cracks radiating out */
-    var crackMat=new THREE.MeshBasicMaterial({color:runeCol,transparent:true,opacity:0.75,
+    var crackMat=new THREE.MeshBasicMaterial({color:runeCol,transparent:true,opacity:0.45,
       blending:THREE.AdditiveBlending,depthWrite:false});
     var crackGeo=new THREE.PlaneGeometry(1,1);crackGeo.rotateX(-Math.PI/2);
     var crackIM=new THREE.InstancedMesh(crackGeo,crackMat,26);
@@ -298,7 +302,7 @@
     var rGeo=isFrost?new THREE.ConeGeometry(1.05,4.6,6):
       (window.SCAN_ROCK&&window.SCAN_ROCK.lod1?window.SCAN_ROCK.lod1:new THREE.DodecahedronGeometry(1.0,1));
     var rMat=isFrost?std({color:0x9ae9ff,emissive:0x1b6d96,emissiveIntensity:0.5,roughness:0.16,metalness:0.28,transparent:true,opacity:0.9}):
-      std({color:isLava?0x2a1c17:0x343f2d,roughness:0.9,metalness:0.06});
+      std({color:isLava?0x4a3228:0x4a5940,roughness:0.9,metalness:0.06});
     var rockN=16;
     var rIM=new THREE.InstancedMesh(rGeo,rMat,rockN);
     for(var ri=0;ri<rockN;ri++){
@@ -320,24 +324,29 @@
     }
     rIM.castShadow=IS_DESKTOP;rIM.receiveShadow=true;rIM.instanceMatrix.needsUpdate=true;
     rIM.computeBoundingSphere();grp.add(rIM);
-    /* Crusted elemental pools (Swamp toxin / Lava magma) */
+    /* Soft radial additive elemental pools (zero hard sticker discs, <=0.48 opacity) */
     if(isSwamp||isLava){
-      var rimIM=new THREE.InstancedMesh(new THREE.CircleGeometry(1.18,18).rotateX(-Math.PI/2),
-        std({color:0x111012,roughness:0.92}),5);
-      var pMat=std({color:isSwamp?0x0c341d:0x421606,emissive:runeCol,emissiveIntensity:0.95,roughness:0.18});
-      var pGeo=new THREE.CircleGeometry(1,18);pGeo.rotateX(-Math.PI/2);
+      var pTex=window.__makeSoftPoolTex?window.__makeSoftPoolTex(
+        isSwamp?'rgba(110,255,155,1.0)':'rgba(255,180,90,1.0)',
+        isSwamp?'rgba(38,215,104,0.48)':'rgba(255,95,28,0.52)'
+      ):null;
+      var pMat=new THREE.MeshBasicMaterial({
+        map:pTex,color:isSwamp?0xffffff:0xffccaa,transparent:true,opacity:0.38,
+        depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide
+      });
+      pMat.userData.baseOp=0.38;pMat.userData.ph=isSwamp?1.7:3.4;
+      window.__bossPoolMats=window.__bossPoolMats||[];
+      window.__bossPoolMats.push(pMat);
+      var pGeo=new THREE.CircleGeometry(1,22);pGeo.rotateX(-Math.PI/2);
       var pIM=new THREE.InstancedMesh(pGeo,pMat,5);
       for(var pi=0;pi<5;pi++){
-        var pa=pi/5*Math.PI*2+0.4,prad=rr(R*0.38,R*0.72),pr=rr(1.3,2.2);
+        var pa=pi/5*Math.PI*2+0.4,prad=rr(R*0.38,R*0.72),pr=rr(1.6,2.8);
         var px=def.x+Math.cos(pa)*prad,pz=def.z+Math.sin(pa)*prad;
         var py=heightAt(px,pz);
-        dm.position.set(px,py+0.17,pz);dm.rotation.set(0,0,0);dm.scale.set(pr,1,pr);
-        dm.updateMatrix();rimIM.setMatrixAt(pi,dm.matrix);
-        dm.position.set(px,py+0.185,pz);dm.scale.set(pr*0.86,1,pr*0.86);
+        dm.position.set(px,py+0.185,pz);dm.rotation.set(0,0,0);dm.scale.set(pr,1,pr);
         dm.updateMatrix();pIM.setMatrixAt(pi,dm.matrix);
         if(isSwamp&&window.__registerSmallWater)window.__registerSmallWater(px,py+0.19,pz,pr,'pool');
       }
-      rimIM.instanceMatrix.needsUpdate=true;rimIM.computeBoundingSphere();grp.add(rimIM);
       pIM.instanceMatrix.needsUpdate=true;pIM.computeBoundingSphere();grp.add(pIM);
     }
     /* Monolith pillars with plinth bases + glowing brazier flames */
@@ -563,6 +572,7 @@
             eb.curMove=cSeq.shift();
             eb.comboQueue=cSeq;
             eb.state='windup';eb.t=0;eb.hitDone=false;eb._chained=false;
+            if(window.__vfx)window.__vfx.ring(eb.x,heightAt(eb.x,eb.z),eb.z,eb.def.reach,0.58/(enraged?1.18:1.0),0xff4020);
             if(eb.curMove==='crush'||eb.curMove==='eruption'||eb.curMove==='dive'){
               if(typeof showPeril==='function')showPeril(eb.name+' '+eb.curMove.toUpperCase(),0.58);
             }
@@ -607,6 +617,7 @@
             }else{
               var mvReach=eb.curMove==='sweep'?eb.def.reach*1.16:(eb.curMove==='eruption'?eb.def.reach*1.32:eb.def.reach);
               var mvDmg=Math.round(eb.def.dmg*(enraged?1.15:1.0)*(eb.curMove==='crush'||eb.curMove==='eruption'||eb.curMove==='dive'?1.28:1.0));
+              if(window.__vfx)window.__vfx.slam(eb.x,strikeGy,eb.z,mvReach);
               if(typeof spawnShockwave==='function')
                 spawnShockwave(eb.x,strikeGy+0.15,eb.z,eb.def.color,mvReach,0.34);
               if(typeof spawnBurst==='function')
@@ -624,6 +635,7 @@
               eb.curMove=eb.comboQueue.shift();
               eb._chained=true;
               eb.state='windup';eb.t=0;eb.hitDone=false;
+              if(window.__vfx)window.__vfx.ring(eb.x,heightAt(eb.x,eb.z),eb.z,eb.def.reach,0.42/(enraged?1.18:1.0),0xff4020);
             }else{
               eb._chained=false;
               eb.state='recover';eb.t=0;eb.ring.material.opacity=0;

@@ -30,14 +30,14 @@ var projectiles=[],pillars=[],debris=[];
 window.__combatStats={hits:0,damage:0,lastHitAt:0,lastDamage:0,bossDeaths:0,playerDeaths:0};
 (function buildArenaAndBoss(){
   var gy=heightAt(ARENA.x,ARENA.z);
-  /* Procedural carved obsidian-stone arena floor with concentric rune rings & cracked plates */
+  /* Procedural rock-textured arena floor with concentric rune rings (readable, not black!) */
   var _ac=document.createElement('canvas');_ac.width=512;_ac.height=512;
   var _ax=_ac.getContext('2d');
   var _ag=_ax.createRadialGradient(256,256,18,256,256,256);
-  _ag.addColorStop(0,'#22192f');_ag.addColorStop(0.55,'#1d1727');_ag.addColorStop(0.88,'#16121d');_ag.addColorStop(1,'#0e0b12');
+  _ag.addColorStop(0,'#5d5566');_ag.addColorStop(0.55,'#4a4352');_ag.addColorStop(0.88,'#3d3644');_ag.addColorStop(1,'#312b38');
   _ax.fillStyle=_ag;_ax.fillRect(0,0,512,512);
   /* Radial stone flagstone seams */
-  _ax.strokeStyle='rgba(8,6,12,0.75)';_ax.lineWidth=3;
+  _ax.strokeStyle='rgba(20,16,26,0.58)';_ax.lineWidth=3;
   for(var _si=0;_si<16;_si++){
     var _sa=_si/16*Math.PI*2;
     _ax.beginPath();_ax.moveTo(256+Math.cos(_sa)*42,256+Math.sin(_sa)*42);
@@ -45,13 +45,13 @@ window.__combatStats={hits:0,damage:0,lastHitAt:0,lastDamage:0,bossDeaths:0,play
   }
   [54,108,162,212,240].forEach(function(_rr,idx){
     _ax.beginPath();_ax.arc(256,256,_rr,0,Math.PI*2);
-    _ax.strokeStyle=idx%2===0?'rgba(57,255,122,0.22)':'rgba(10,8,14,0.8)';
+    _ax.strokeStyle=idx%2===0?'rgba(57,255,122,0.28)':'rgba(22,18,28,0.62)';
     _ax.lineWidth=idx%2===0?3:5;_ax.stroke();
   });
-  /* Subtle mossy stone speckle & emerald inner sigil */
-  for(var _ni=0;_ni<900;_ni++){
+  /* Rock grit & worn stone grain */
+  for(var _ni=0;_ni<1400;_ni++){
     var _nx=Math.random()*512,_ny=Math.random()*512,_nr=1+Math.random()*2.8;
-    _ax.fillStyle=Math.random()<0.25?'rgba(62,48,80,0.28)':'rgba(12,10,16,0.34)';
+    _ax.fillStyle=Math.random()<0.42?'rgba(145,134,158,0.22)':'rgba(24,20,30,0.22)';
     _ax.fillRect(_nx,_ny,_nr,_nr);
   }
   _ax.strokeStyle='rgba(57,255,122,0.34)';_ax.lineWidth=2.5;
@@ -65,24 +65,27 @@ window.__combatStats={hits:0,damage:0,lastHitAt:0,lastDamage:0,bossDeaths:0,play
   }
   var arenaTex=new THREE.CanvasTexture(_ac);
   arenaTex.encoding=THREE.sRGBEncoding;
-  arenaTex.anisotropy=MAX_ANISO||4;
-  var disc=new THREE.Mesh(new THREE.CircleGeometry(ARENA.r,56),
-    std({map:arenaTex,roughness:0.84,metalness:0.08}));
+  arenaTex.anisotropy=Math.min(4,MAX_ANISO||4);
+  var rockNrm=(window.SCAN_PBR&&window.SCAN_PBR.rock&&window.SCAN_PBR.rock.normalMap)?window.SCAN_PBR.rock.normalMap:null;
+  var discMat=std({map:arenaTex,normalMap:rockNrm,normalScale:new THREE.Vector2(0.7,0.7),
+    roughness:0.86,metalness:0.06,emissive:0x1b1722,emissiveIntensity:0.35});
+  discMat.envMapIntensity=0.52;
+  var disc=new THREE.Mesh(new THREE.CircleGeometry(ARENA.r,56),discMat);
   disc.rotation.x=-Math.PI/2;disc.position.set(ARENA.x,gy+0.07,ARENA.z);
   disc.receiveShadow=true;scene.add(disc);
   /* Raised carved stone perimeter curb ring */
-  var curbMat=std({color:0x362d40,roughness:0.88,metalness:0.1});
+  var curbMat=std({color:0x52495c,roughness:0.88,metalness:0.1});
   var curb=new THREE.Mesh(new THREE.TorusGeometry(ARENA.r-0.35,0.65,8,56),curbMat);
   curb.rotation.x=Math.PI/2;curb.position.set(ARENA.x,gy+0.12,ARENA.z);
   curb.scale.set(1,1,0.55);curb.receiveShadow=true;curb.castShadow=IS_DESKTOP;scene.add(curb);
   /* Inner glowing emerald rune ring inlaid into stone floor */
   var runeRing=new THREE.Mesh(new THREE.RingGeometry(ARENA.r*0.44,ARENA.r*0.455,56),
-    new THREE.MeshBasicMaterial({color:0x39ff7a,transparent:true,opacity:0.42,
+    new THREE.MeshBasicMaterial({color:0x39ff7a,transparent:true,opacity:0.34,
       side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
   runeRing.rotation.x=-Math.PI/2;runeRing.position.set(ARENA.x,gy+0.11,ARENA.z);
   scene.add(runeRing);
   var __dm=new THREE.Object3D();
-  var crackMat=new THREE.MeshBasicMaterial({color:0x39ff7a,transparent:true,opacity:0.78,
+  var crackMat=new THREE.MeshBasicMaterial({color:0x39ff7a,transparent:true,opacity:0.46,
     blending:THREE.AdditiveBlending,depthWrite:false});
   var crackGeo=new THREE.PlaneGeometry(1,1);crackGeo.rotateX(-Math.PI/2);
   var crackIM=new THREE.InstancedMesh(crackGeo,crackMat,52);
@@ -94,23 +97,37 @@ window.__combatStats={hits:0,damage:0,lastHitAt:0,lastDamage:0,bossDeaths:0,play
     __dm.updateMatrix();crackIM.setMatrixAt(i,__dm.matrix);
   }
   crackIM.instanceMatrix.needsUpdate=true;crackIM.computeBoundingSphere();scene.add(crackIM);
-  /* Layered emerald toxin pools with dark obsidian outer crust rims */
-  var poolRimMat=std({color:0x141219,roughness:0.92,metalness:0.06});
-  var poolRimGeo=new THREE.CircleGeometry(1.18,22);poolRimGeo.rotateX(-Math.PI/2);
-  var poolRimIM=new THREE.InstancedMesh(poolRimGeo,poolRimMat,7);
-  var poolMat=std({color:0x0a381d,emissive:0x22e868,emissiveIntensity:0.85,roughness:0.18,metalness:0.18});
-  var poolGeo=new THREE.CircleGeometry(1,22);poolGeo.rotateX(-Math.PI/2);
+  /* Shared soft radial alpha texture so elemental pools blend seamlessly (never flat stickers!) */
+  window.__makeSoftPoolTex=window.__makeSoftPoolTex||function(innerRgba,midRgba){
+    var pc=document.createElement('canvas');pc.width=128;pc.height=128;
+    var pg=pc.getContext('2d');
+    var pgr=pg.createRadialGradient(64,64,4,64,64,62);
+    pgr.addColorStop(0,innerRgba||'rgba(110,255,155,1.0)');
+    pgr.addColorStop(0.42,midRgba||'rgba(38,220,104,0.55)');
+    pgr.addColorStop(0.76,'rgba(20,120,60,0.16)');
+    pgr.addColorStop(1,'rgba(0,0,0,0.0)');
+    pg.fillStyle=pgr;pg.fillRect(0,0,128,128);
+    var ptx=new THREE.CanvasTexture(pc);
+    ptx.colorSpace=THREE.SRGBColorSpace;
+    return ptx;
+  };
+  window.__bossPoolMats=window.__bossPoolMats||[];
+  /* Soft radial additive toxin glow pools (opacity <= 0.48, slow pulse) */
+  var poolGeo=new THREE.CircleGeometry(1,24);poolGeo.rotateX(-Math.PI/2);
+  var poolMat=new THREE.MeshBasicMaterial({
+    map:window.__makeSoftPoolTex('rgba(120,255,165,1.0)','rgba(42,225,112,0.52)'),
+    transparent:true,opacity:0.40,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide
+  });
+  poolMat.userData.baseOp=0.38;poolMat.userData.ph=0;
+  window.__bossPoolMats.push(poolMat);
   var poolIM=new THREE.InstancedMesh(poolGeo,poolMat,7);
   for(var pi=0;pi<7;pi++){
-    var pa=(pi/7)*Math.PI*2+rr(-0.22,0.22),prad=rr(11,ARENA.r-6),pr=rr(1.4,2.5);
+    var pa=(pi/7)*Math.PI*2+rr(-0.22,0.22),prad=rr(11,ARENA.r-6),pr=rr(1.7,2.9);
     var px2=ARENA.x+Math.cos(pa)*prad,pz2=ARENA.z+Math.sin(pa)*prad;
-    __dm.position.set(px2,gy+0.10,pz2);__dm.rotation.set(0,0,0);__dm.scale.set(pr,1,pr);
-    __dm.updateMatrix();poolRimIM.setMatrixAt(pi,__dm.matrix);
-    __dm.position.set(px2,gy+0.115,pz2);__dm.scale.set(pr*0.88,1,pr*0.88);
+    __dm.position.set(px2,gy+0.115,pz2);__dm.rotation.set(0,0,0);__dm.scale.set(pr,1,pr);
     __dm.updateMatrix();poolIM.setMatrixAt(pi,__dm.matrix);
     if(window.__registerSmallWater)window.__registerSmallWater(px2,gy+0.12,pz2,pr,'pool');
   }
-  poolRimIM.instanceMatrix.needsUpdate=true;poolRimIM.computeBoundingSphere();scene.add(poolRimIM);
   poolIM.instanceMatrix.needsUpdate=true;poolIM.computeBoundingSphere();scene.add(poolIM);
   /* Ring of grounded rim rocks (seated INTO slope) + ruined brazier pillars with plinths & colliders */
   var rockIM=new THREE.InstancedMesh(window.SCAN_ROCK.lod1,MAT.scanRock,28);
@@ -1428,18 +1445,24 @@ function bossAttack(kind){
   boss.state='windup';boss.t=0;boss.attackKind=kind;
   boss.flash=0.7;boss.perilous=null;boss.mikiriDone=false;
   var bgy=heightAt(boss.x,boss.z);
+  var isChain=(boss.comboQueue&&boss.comboQueue._chained);
+  var windSec=(kind==='flame'?0.76:0.64)*(isChain?0.72:1.0);
   if(kind==='sweep'){
     if(boss.phase>=2||rnd()<0.4){
       boss.perilous='sweep';
       showPeril('SWEEP — JUMP',0.85);
     }
-    spawnShockwave(boss.x,bgy+0.15,boss.z,boss.perilous?0xff3b30:0x39ff7a,9.5,0.68);
+    if(window.__vfx)window.__vfx.ring(boss.x,bgy,boss.z,9.5,windSec,0xff4020);
+    else spawnShockwave(boss.x,bgy+0.15,boss.z,boss.perilous?0xff3b30:0x39ff7a,9.5,0.68);
   }else if(kind==='lunge'){
     boss.perilous='thrust';
     showPeril('THRUST — DODGE / MIKIRI',0.85);
-    spawnShockwave(boss.x+Math.sin(boss.ry)*3.8,bgy+0.15,boss.z+Math.cos(boss.ry)*3.8,0xff3b30,5.2,0.62);
+    var lx=boss.x+Math.sin(boss.ry)*3.8,lz=boss.z+Math.cos(boss.ry)*3.8;
+    if(window.__vfx)window.__vfx.ring(lx,bgy,lz,6.5,windSec,0xff4020);
+    else spawnShockwave(lx,bgy+0.15,lz,0xff3b30,5.2,0.62);
   }else if(kind==='eruption'||kind==='pillars'){
-    spawnShockwave(boss.x,bgy+0.15,boss.z,0x39ff7a,11.0,0.78);
+    if(window.__vfx)window.__vfx.ring(boss.x,bgy,boss.z,12.5,windSec,0xff4020);
+    else spawnShockwave(boss.x,bgy+0.15,boss.z,0x39ff7a,11.0,0.78);
     tone(145,0.55,0.08,'sawtooth');
   }else{
     tone(196,0.5,0.06,'sawtooth');
@@ -1452,6 +1475,7 @@ function bossStrike(){
   if(kind==='sweep'||kind==='lunge'){
     noiseBurst(0.35,260,0.13);
     var ix=boss.x+Math.sin(boss.ry)*4.4,iz=boss.z+Math.cos(boss.ry)*4.4;
+    if(window.__vfx)window.__vfx.slam(ix,gy,iz,kind==='lunge'?7.5:9.2);
     spawnBurst(ix,gy+1.2,iz,26,3,2.4,0x39ff7a);
     spawnShockwave(ix,gy+0.15,iz,kind==='lunge'?0xff4d3b:0x39ff7a,kind==='lunge'?7.5:9.2,0.42);
     spawnDebris(ix,gy+0.6,iz,8);
@@ -1476,6 +1500,7 @@ function bossStrike(){
     }
     noiseBurst(0.4,700,0.1);
   }else if(kind==='pillars'||kind==='eruption'){
+    if(window.__vfx)window.__vfx.slam(boss.x,gy,boss.z,14.0);
     spawnShockwave(boss.x,gy+0.15,boss.z,0x39ff7a,14.0,0.52);
     var n=kind==='eruption'?9:5;
     for(var i=0;i<n;i++){
@@ -1642,7 +1667,13 @@ function updateCombat(dt,t){
     __bossBeacon.position.x=boss.x;__bossBeacon.position.z=boss.z;
   }
   if(window.__arenaRuneRing&&!boss.defeated&&__bdLight<95){
-    window.__arenaRuneRing.material.opacity=boss.state==='sleep'?0.28+0.12*Math.sin(t*1.6):0.45+0.22*Math.sin(t*3.8);
+    window.__arenaRuneRing.material.opacity=boss.state==='sleep'?0.24+0.10*Math.sin(t*1.6):0.34+0.14*Math.sin(t*2.8);
+  }
+  if(window.__bossPoolMats&&window.__bossPoolMats.length){
+    for(var pmi=0;pmi<window.__bossPoolMats.length;pmi++){
+      var pm=window.__bossPoolMats[pmi];
+      pm.opacity=Math.min(0.48,(pm.userData.baseOp||0.36)*(0.74+0.26*Math.sin(t*1.35+(pm.userData.ph||0))));
+    }
   }
   var blEl=document.getElementById('bossLoc');
   if(blEl){
