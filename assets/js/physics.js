@@ -228,75 +228,84 @@ function drivePhysics(dt){
   var handbrake=jumpQueued;jumpQueued=false;
   var groundHere=groundAt(P.pos.x,P.pos.z);
   __evalWetState(P.pos.x,P.pos.z,P.pos.y,groundHere);
+  var strCurved=Math.sign(str)*Math.pow(Math.abs(str),1.3);
   var offroad=pathDist(P.pos.x,P.pos.z)>4.2&&gameMode==='open';
-  var _cs=window.__carSpec||{maxSpeed:36,torque:13.5,offroad:0.68,drift:0.32};
-  var gripBase=P.inWater?2.2:offroad?(4.6*(_cs.offroad/0.68)):8.5;
+  var _cs=window.__carSpec||{maxSpeed:38,torque:14.2,offroad:0.68,drift:0.32};
+  var gripBase=P.inWater?2.8:offroad?(6.4*(_cs.offroad/0.68)):10.2;
   var sinF=Math.sin(P.facing),cosF=Math.cos(P.facing);
-  /* decompose velocity: forward keeps momentum, lateral is killed by grip */
   var vFwd=P.vel.x*sinF+P.vel.z*cosF;
   var vLat=P.vel.x*cosF-P.vel.z*sinF;
-  var maxSpeed=(boost?_cs.maxSpeed:_cs.maxSpeed*0.72)*(P.inWater?0.42:offroad?_cs.offroad:1);
+  var maxSpeed=(boost?_cs.maxSpeed:_cs.maxSpeed*0.76)*(P.inWater?0.46:offroad?Math.max(0.76,_cs.offroad):1);
   if(fwd>0){
-    /* engine torque curve: strong launch, tapers to top speed; boost adds top end */
-    var torque=(boost?_cs.torque:_cs.torque*0.72)*(1-clamp(vFwd/maxSpeed,0,1)*0.82);
-    if(vFwd<0)torque+=16; /* braking from reverse */
+    var torque=(boost?_cs.torque*1.12:_cs.torque*0.86)*(1-clamp(vFwd/maxSpeed,0,1)*0.76);
+    if(vFwd<0)torque+=22;
     vFwd+=torque*dt*fwd;
   }else if(fwd<0){
-    if(vFwd>0.8)vFwd-=21*dt;             /* strong brakes, nose dives */
-    else vFwd=Math.max(vFwd-7.5*dt,-9);   /* reverse */
+    if(vFwd>0.6)vFwd-=25*dt;
+    else vFwd=Math.max(vFwd-9.5*dt,-11);
   }
-  /* drag + rolling resistance: heavy car coasts a long way */
-  vFwd-=vFwd*dt*(offroad?0.55:0.16)+Math.sign(vFwd)*Math.min(Math.abs(vFwd),dt*(offroad?2.2:0.7));
-  if(handbrake)vFwd-=vFwd*dt*2.6;
-  vFwd=clamp(vFwd,-9,maxSpeed+3);
-  /* steering: rate-limited (lag) and speed-sensitive */
-  var steerMax=clamp(1.05-Math.abs(vFwd)*0.024,0.3,1.05);
-  var steerTarget=str*steerMax;
-  var steerRate=handbrake?5.5:3.4;
-  carState.steer+=clamp(steerTarget-carState.steer,-steerRate*dt,steerRate*dt);
-  /* yaw from bicycle-ish model; handbrake + steering = drift rotation */
+  vFwd-=vFwd*dt*(offroad?0.42:0.14)+Math.sign(vFwd)*Math.min(Math.abs(vFwd),dt*(offroad?1.8:0.58));
+  if(handbrake)vFwd-=vFwd*dt*2.4;
+  vFwd=clamp(vFwd,-11,maxSpeed+3);
+  var speedFrac=clamp(Math.abs(vFwd)/36,0,1);
+  var steerMax=lerp(1.05,0.48,speedFrac);
+  var steerTarget=strCurved*steerMax;
+  var centering=Math.abs(str)<0.05;
+  var steerResp=handbrake?11.5:(centering?12.0:8.5);
+  carState.steer=damp(carState.steer,steerTarget,steerResp,dt);
+  if(centering&&Math.abs(carState.steer)<0.004)carState.steer=0;
   var yawRate=0;
-  if(Math.abs(vFwd)>0.15){
-    yawRate=-carState.steer*clamp(vFwd,-14,20)*0.148*(handbrake?1.85:1);
+  if(Math.abs(vFwd)>0.12){
+    var effSpd=Math.sign(vFwd)*lerp(Math.abs(vFwd),12+Math.abs(vFwd)*0.45,speedFrac*0.55);
+    effSpd=clamp(effSpd,-14,24);
+    yawRate=-carState.steer*effSpd*0.165*(handbrake?1.75:1);
     P.facing+=yawRate*dt;
   }
   carState.ry=P.facing;
   sinF=Math.sin(P.facing);cosF=Math.cos(P.facing);
-  /* lateral grip: normal driving kills slide, handbrake keeps it (drift) */
-  var grip=handbrake?gripBase*_cs.drift:gripBase*(1+Math.abs(carState.steer)*0.6);
+  var grip=handbrake?Math.max(1.8,gripBase*Math.max(0.28,_cs.drift)):gripBase*(1+Math.abs(carState.steer)*0.45);
   vLat*=Math.exp(-grip*dt);
   carDyn.slip=Math.abs(vLat);
-  carDyn.drift=carDyn.slip>2.4&&Math.abs(vFwd)>6;
+  carDyn.drift=carDyn.slip>2.2&&Math.abs(vFwd)>5.5;
   P.vel.x=sinF*vFwd+cosF*vLat;
   P.vel.z=cosF*vFwd-sinF*vLat;
   carState.speed=vFwd;
-  /* weight transfer springs: pitch from accel, roll from cornering */
   var accel=(vFwd-carDyn.prevSpeed)/Math.max(dt,0.001);
   carDyn.prevSpeed=vFwd;
-  var pitchT=clamp(-accel*0.0062,-0.075,0.09);
-  var rollT=clamp(yawRate*vFwd*0.0042,-0.11,0.11);
-  carDyn.pitchV+=((pitchT-carDyn.pitch)*42-carDyn.pitchV*8.5)*dt;
+  var pitchT=clamp(-accel*0.0052,-0.065,0.08);
+  var rollT=clamp(yawRate*vFwd*0.0034,-0.095,0.095);
+  carDyn.pitchV+=((pitchT-carDyn.pitch)*44-carDyn.pitchV*10)*dt;
   carDyn.pitch+=carDyn.pitchV*dt;
-  carDyn.rollV+=((rollT-carDyn.roll)*38-carDyn.rollV*8)*dt;
+  carDyn.rollV+=((rollT-carDyn.roll)*40-carDyn.rollV*9.5)*dt;
   carDyn.roll+=carDyn.rollV*dt;
-  /* swept collision substeps: no clipping at speed */
   var spd=Math.hypot(P.vel.x,P.vel.z);
   var subSteps=Math.max(1,Math.ceil(spd*dt/0.26));
   var subDt=dt/subSteps,hitPen=0;
   for(var ss=0;ss<subSteps;ss++){
+    var prevX=P.pos.x,prevZ=P.pos.z;
     P.pos.x+=P.vel.x*subDt;P.pos.z+=P.vel.z*subDt;
     var pen=collideBody([-1.55,0,1.55],0.92);
     if(pen>hitPen)hitPen=pen;
-    if(pen>0.02){
-      if(spd>7&&ss===0){
-        noiseBurst(0.25,160,0.14);
-        spawnBurst(P.pos.x,P.pos.y+0.5,P.pos.z,14,1.4,1.4,0xd8c49a);
-        toast('Careful','The valley is not a racetrack… mostly');
-        carDyn.bounceV+=1.6;
+    if(pen>0.015){
+      var pushX=P.pos.x-(prevX+P.vel.x*subDt),pushZ=P.pos.z-(prevZ+P.vel.z*subDt);
+      var pLen=Math.hypot(pushX,pushZ);
+      if(pLen>0.0001){
+        var nx=pushX/pLen,nz=pushZ/pLen;
+        var vn=P.vel.x*nx+P.vel.z*nz;
+        if(vn<0){
+          var hardHit=-vn;
+          P.vel.x-=nx*vn*1.08;P.vel.z-=nz*vn*1.08;
+          var dampFactor=clamp(1-hardHit*0.018,0.58,0.96);
+          P.vel.x*=dampFactor;P.vel.z*=dampFactor;
+          carState.speed=P.vel.x*sinF+P.vel.z*cosF;
+          carDyn.prevSpeed=carState.speed;
+          if(hardHit>9&&ss===0){
+            noiseBurst(0.22,160,0.12);
+            spawnBurst(P.pos.x,P.pos.y+0.5,P.pos.z,12,1.3,1.2,0xd8c49a);
+            carDyn.bounceV+=1.1;
+          }
+        }
       }
-      /* crash: kill velocity into the obstacle, keep some slide */
-      P.vel.x*=0.32;P.vel.z*=0.32;
-      carState.speed*=0.32;carDyn.prevSpeed=carState.speed;
     }
   }
   var rad=gameMode==='car'?Math.hypot(P.pos.x-CM.x,P.pos.z-CM.z)
