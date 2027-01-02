@@ -515,11 +515,12 @@ window.__isInCity=function(x,z){
           bz<135?[103,127]:[143,167];
         bw=Math.min(bw,xInt[1]-xInt[0]-1.6);
         bd=Math.min(bd,zInt[1]-zInt[0]-1.6);
-        var px=clamp(bx+rr(-3.5,3.5),xInt[0]+bw/2,xInt[1]-bw/2);
-        var pz=clamp(bz+rr(-3.5,3.5),zInt[0]+bd/2,zInt[1]-bd/2);
-        /* keep central avenue, plaza fountain, and our 3 walk-in shops completely clear */
+        var px=(xInt[0]+xInt[1])*0.5;
+        var pz=(n===1)?(zInt[0]+zInt[1])*0.5:(i===0?zInt[0]+bd/2+0.6:zInt[1]-bd/2-0.6);
+        /* keep central avenue, plaza fountain, our 3 walk-in shops, and Sofia's Boutique completely clear */
         if(Math.abs(px-145)<11&&Math.abs(pz-95)<11)continue;
         if(Math.hypot(px-132,pz-82)<11)continue;
+        if(Math.hypot(px-126,pz-80.5)<13)continue;
         if(Math.hypot(px-126,pz-109.5)<13)continue;
         if(Math.hypot(px-164,pz-109.5)<13)continue;
         if(Math.hypot(px-164,pz-80.5)<13)continue;
@@ -785,56 +786,8 @@ window.__isInCity=function(x,z){
     window.__cityTraffic.push(rec);
   });
 
-  /* ---------- 12 Living Walking & Talking City NPCs ---------- */
-  var npcDefs=[
-    {name:'Maya',coat:'#c83d54',shirt:'#f2ece4',pants:'#242933',hair:0x1b120e,skin:'#b87c54',
-      x1:111.8,z1:58,x2:111.8,z2:128,line:'Maya: "Try Aetheria Threads across the plaza — you can swap your whole outfit right inside!"'},
-    {name:'Devon',coat:'#26466d',shirt:'#e8ecf0',pants:'#2e3338',hair:0x14100c,skin:'#6e462f',
-      x1:138.2,z1:62,x2:138.2,z2:130,line:'Devon: "Hear that chopper overhead? Neon City never sleeps around here."'},
-    {name:'Zoe',coat:'#2d7a64',shirt:'#fff5ea',pants:'#2b2b30',hair:0x3d2210,skin:'#e0b08a',
-      x1:151.8,z1:60,x2:151.8,z2:128,line:'Zoe: "Nexus Phones just got the new City Phone — press P anytime once you pick it up!"'},
-    {name:'Arjun',coat:'#353942',shirt:'#e68a2e',pants:'#1c2026',hair:0x120f0c,skin:'#a86c44',
-      x1:178.2,z1:64,x2:178.2,z2:124,line:'Arjun: "Watch the traffic! Or just hit E next to a car if you feel like borrowing one..."'},
-    {name:'Elena',coat:'#7c4668',shirt:'#f5ede0',pants:'#303842',hair:0x542c14,skin:'#d8a882',
-      x1:112,z1:101.8,x2:176,z2:101.8,line:'Elena: "Sunset Cafe has the best espresso in town. Fixes you right up when you\'re beat."'},
-    {name:'Marcus',coat:'#44523a',shirt:'#d9d2c4',pants:'#232428',hair:0x22201e,skin:'#8a5636',
-      x1:114,z1:88.2,x2:178,z2:88.2,line:'Marcus: "Outside the city? Stay clear of the Swamp Brute and Lava Golem arenas!"'},
-    {name:'Priya',coat:'#9c3838',shirt:'#f2e6d8',pants:'#282c36',hair:0x0f0b09,skin:'#a66840',
-      x1:122,z1:104.2,x2:130,z2:104.2,line:'Priya: "Love the new jackets at Aetheria Threads. Go on inside, the door opens right up!"'},
-    {name:'Kai',coat:'#1e5478',shirt:'#e0eef5',pants:'#22252b',hair:0x1a1410,skin:'#cf9d74',
-      x1:160,z1:104.2,x2:168,z2:104.2,line:'Kai: "Need your supercar delivered? Grab the phone at Nexus Phones and call it in!"'},
-    {name:'Sofia',coat:'#c48a34',shirt:'#faf2e6',pants:'#323842',hair:0x2e1a0c,skin:'#c99268',
-      x1:160,z1:85.8,x2:168,z2:85.8,line:'Sofia: "Fresh roast just finished at Sunset Cafe — smell that?"'},
-    {name:'Liam',coat:'#2e343c',shirt:'#d0dce6',pants:'#1c222a',hair:0x4b321b,skin:'#dfb38c',
-      x1:128,z1:79,x2:136,z2:79,line:'Liam: "Ever seen Nova out here? She usually hangs near the central plaza."'},
-    {name:'Nadia',coat:'#5c3e78',shirt:'#f0e6f5',pants:'#26262e',hair:0x171110,skin:'#8f5c3a',
-      x1:112,z1:61.8,x2:176,z2:61.8,line:'Nadia: "The forest wraps right around the plateau — awesome ride out toward the lake."'},
-    {name:'Rohan',coat:'#2a6446',shirt:'#e8ebe6',pants:'#24292e',hair:0x100d0a,skin:'#b07248',
-      x1:112,z1:128.2,x2:176,z2:128.2,line:'Rohan: "Careful on the crosswalks! Drivers round here don\'t always hit the brakes."'}
-  ];
-  npcDefs.forEach(function(nd,i){
-    var c=buildCharacter({
-      coat:nd.coat,shirt:nd.shirt,vest:nd.coat,pants:nd.pants,
-      hat:nd.coat,scarf:nd.shirt,boots:'#1a1c20',
-      hair:nd.hair,skin:nd.skin,rifle:false,simple:true
-    });
-    if(c.hat)c.hat.visible=false; /* modern city residents without cowboy hats */
-    c.root.userData.noMerge=true;
-    c.root.userData.streamLive=true;
-    c.root.userData.streamDist=IS_DESKTOP?95:46;
-    if(!IS_DESKTOP){c.root.traverse(function(o){if(o.isMesh)o.castShadow=false;});}
-    c.root.position.set(lerp(nd.x1,nd.x2,0.25),GY+0.16,lerp(nd.z1,nd.z2,0.25));
-    scene.add(c.root);
-    var rec={
-      c:c,name:nd.name,line:nd.line,
-      x:c.root.position.x,z:c.root.position.z,ry:0,
-      x1:nd.x1,z1:nd.z1,x2:nd.x2,z2:nd.z2,
-      t:rnd(),dir:rnd()<0.5?1:-1,speed:rr(1.3,1.85),
-      phase:i*1.7,wave:0,pauseT:0,greetCD:rr(4,12),isCity:true
-    };
-    window.__cityNpcs.push(rec);
-    if(typeof npcs!=='undefined')npcs.push(rec);
-  });
+  /* Legacy procedural city NPCs removed — replaced by 10 rigged Neon City GLB NPCs in assets/js/npcs20.js */
+  var npcDefs=[];
 
   /* Merge static city meshes for crisp frame rates (keeps doors/cars/heli/beacons/lamps live!) */
   if(typeof mergeStatic==='function')mergeStatic(g,function(o){

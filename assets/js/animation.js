@@ -771,6 +771,7 @@ function animateWorld(dt){
   if(windGain&&soundOn)windGain.gain.value=0.12+Math.sin(t*0.23)*0.05+Math.sin(t*0.071)*0.04;
   if(dayFactor>0.55&&Math.random()<dt*0.14)chirp();
   if(window.__vfx)window.__vfx.update(dt);
+  if(window.__updateNPC20)window.__updateNPC20(dt);
 }
 
 /* ---------- camera & HUD ---------- */

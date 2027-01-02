@@ -16,7 +16,7 @@
   /* Asset version: defeats stale browser cache (an old cached
      module/model set is how a player can end up staring at the
      old procedural hero after an update). Bump on model changes. */
-  var V = '?v=20270102f';
+  var V = '?v=20270102h';
   window.AETHERIA_ASSET_V = V;
   /* Device class before first paint: laptop (fine pointer + hover)
      gets keyboard/mouse HUD only — no phone joystick/buttons.
@@ -394,7 +394,7 @@
     'core', 'land', 'mapdesign', 'textures', 'scanned', 'world', 'vegetation', 'twiggy', 'buildings', 'characters',
     'animals', 'valley', 'car', 'roads', 'modes', 'city', 'collectibles', 'outer', 'forest',
     'realism', 'deform', 'models', 'water', 'combat', 'vfx', 'boss-pack', 'rendering', 'state', 'sky',
-    'physics', 'locomotion', 'animlib', 'toolbox', 'minimap', 'interiors', 'animation'
+    'physics', 'locomotion', 'animlib', 'toolbox', 'minimap', 'interiors', 'npcs20', 'animation'
   ];
   /* QA/reporting only (window.AETHERIA_QA): never on the Ready
      path. Loaded idle after Ready / on Play, whichever first. */
