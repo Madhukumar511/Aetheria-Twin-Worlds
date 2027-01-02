@@ -779,21 +779,8 @@
         cfg: { coat: '#6d3a4a', shirt: '#e6d7bd', vest: '#4a2c38', pants: '#4c4038',
                hat: '#8a6a3c', scarf: '#b08a3e', hair: 0x3a2410, skin: '#b57e56', rifle: false } }
     ];
-    defs.forEach(function (d, i) {
-      try {
-        d.cfg.simple = true; /* townsfolk LOD: full rig was ~116 draws each */
-        var c = buildCharacter(d.cfg);
-        c.root.userData.streamLive = true;
-        c.root.userData.streamDist = 75;
-        c.root.position.set(d.x, heightAt(d.x, d.z), d.z);
-        c.root.rotation.y = d.ry;
-        scene.add(c.root);
-        var col = { x: d.x, z: d.z, r: 0.45 };
-        colliders.push(col);
-        npcs.push({ c: c, x: d.x, z: d.z, ry: d.ry, name: d.name, line: d.line,
-                    phase: 4 + i * 1.7, wave: 0 });
-      } catch (e) { /* a missing townsfolk never blocks the game */ }
-    });
+    /* Legacy procedural townsfolk (Bram/Wren/Tomas/Ada) removed — replaced by 20 rigged GLB NPCs in npcs20.js */
+    defs.length = 0;
   })();
 
   var nav = null;

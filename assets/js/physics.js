@@ -307,10 +307,15 @@ function drivePhysics(dt){
           P.vel.x*=dampFactor;P.vel.z*=dampFactor;
           carState.speed=P.vel.x*sinF+P.vel.z*cosF;
           carDyn.prevSpeed=carState.speed;
-          if(hardHit>9&&ss===0){
-            noiseBurst(0.22,160,0.12);
-            spawnBurst(P.pos.x,P.pos.y+0.5,P.pos.z,12,1.3,1.2,0xd8c49a);
-            carDyn.bounceV+=1.1;
+          if(hardHit>4.2&&ss===0){
+            var launchV=clamp(hardHit*0.58,3.6,11.6);
+            carDyn.bounceV=Math.max(carDyn.bounceV,launchV);
+            carDyn.pitchV+=clamp(hardHit*0.13,0.7,2.4);
+            var sideSign=((nx*cosF-nz*sinF)>=0)?1:-1;
+            carDyn.rollV+=sideSign*clamp(hardHit*0.10,0.4,1.8);
+            noiseBurst(0.24,145,Math.min(0.16,0.06+hardHit*0.006));
+            spawnBurst(P.pos.x,P.pos.y+0.45,P.pos.z,Math.min(20,Math.round(8+hardHit*0.6)),1.45,1.8,0xd8c49a);
+            spawnBurst(P.pos.x,P.pos.y+0.55,P.pos.z,Math.min(10,Math.round(hardHit*0.5)),1.2,2.2,0xffd078);
           }
         }
       }
@@ -329,12 +334,28 @@ function drivePhysics(dt){
   }
   var g=groundAt(P.pos.x,P.pos.z);
   if(g<-0.32)g=Math.max(g,-0.62);
-  /* suspension bounce spring toward terrain height */
-  carDyn.bounceV+=((g-P.pos.y)*55-carDyn.bounceV*9)*dt;
-  P.pos.y+=carDyn.bounceV*dt;
-  if(Math.abs(P.pos.y-g)<0.01&&Math.abs(carDyn.bounceV)<0.05)P.pos.y=g;
+  /* GTA-style airborne jump arc when launched off rocks/bumps; suspension spring on ground */
+  if(P.pos.y>g+0.14||carDyn.bounceV>2.2){
+    carDyn.bounceV-=19.5*dt;
+    P.pos.y+=carDyn.bounceV*dt;
+    if(P.pos.y<=g){
+      P.pos.y=g;
+      if(carDyn.bounceV<-3.5){
+        spawnBurst(P.pos.x,g+0.18,P.pos.z,10,1.4,0.9,P.inWater?0xcfeef8:0xd8c49a);
+        noiseBurst(0.18,120,0.09);
+      }
+      carDyn.bounceV=-carDyn.bounceV*0.24;
+      if(Math.abs(carDyn.bounceV)<0.6)carDyn.bounceV=0;
+    }
+    P.grounded=(P.pos.y<=g+0.18);
+  }else{
+    carDyn.bounceV+=((g-P.pos.y)*55-carDyn.bounceV*9)*dt;
+    P.pos.y+=carDyn.bounceV*dt;
+    if(Math.abs(P.pos.y-g)<0.01&&Math.abs(carDyn.bounceV)<0.05)P.pos.y=g;
+    P.grounded=true;
+  }
   carDyn.bounce=P.pos.y-g;
-  P.grounded=true;P.vy=0;
+  P.vy=carDyn.bounceV;
   P.speedNow=Math.hypot(P.vel.x,P.vel.z);
   P.phase+=dt*P.speedNow*0.6;
   carState.x=P.pos.x;carState.z=P.pos.z;

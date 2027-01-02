@@ -1183,10 +1183,10 @@ if(MAT.pine.map&&!MAT.pine.emissiveMap){
      dead-pine / rounded variants below are our own procedural
      geometry, instanced with per-instance tint/scale/rotation. */
   var lod1=[];
-  var lodTarget=SOFTWARE_GL?36:(IS_DESKTOP?240:110);
+  var lodTarget=SOFTWARE_GL?24:(IS_DESKTOP?180:80);
   var lodTries=0;
   while(lod1.length<lodTarget&&lodTries++<16000){
-    var la=rr(0,6.283),lrad=112+Math.pow(rnd(),0.8)*176;
+    var la=rr(0,6.283),lrad=195+Math.pow(rnd(),0.85)*120;
     var lx2=Math.cos(la)*lrad,lz2=Math.sin(la)*lrad;
     if(!scatterOK(lx2,lz2,{maxH:32,path:4,town:34,place:'FT'}))continue;
     var kindRoll=rnd();

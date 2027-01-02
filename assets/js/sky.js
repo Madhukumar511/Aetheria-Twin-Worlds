@@ -337,8 +337,19 @@ for(var _si=0;_si<_wSnowCount;_si++){
 }
 var _wSnowGeo=new THREE.BufferGeometry();
 _wSnowGeo.setAttribute('position',new THREE.BufferAttribute(_wSnowPos,3));
+var _wSnowTex=(function(){
+  var cv=document.createElement('canvas');cv.width=32;cv.height=32;
+  var cx=cv.getContext('2d');
+  var rg=cx.createRadialGradient(16,16,1,16,16,15);
+  rg.addColorStop(0,'rgba(255,255,255,1)');
+  rg.addColorStop(0.45,'rgba(240,248,255,0.85)');
+  rg.addColorStop(1,'rgba(240,248,255,0)');
+  cx.fillStyle=rg;cx.fillRect(0,0,32,32);
+  var tx=new THREE.CanvasTexture(cv);
+  return tx;
+})();
 var _wSnowMesh=new THREE.Points(_wSnowGeo,new THREE.PointsMaterial({
-  color:0xf2f7ff,size:0.22,transparent:true,opacity:0.82,depthWrite:false
+  map:_wSnowTex,color:0xf2f7ff,size:0.28,transparent:true,opacity:0.88,depthWrite:false,alphaTest:0.02
 }));
 _wSnowMesh.frustumCulled=false;_wSnowMesh.visible=false;scene.add(_wSnowMesh);
 

@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var V = window.AETHERIA_ASSET_V || '?v=20270102g';
+  var V = window.AETHERIA_ASSET_V || '?v=20270102i';
 
   /* 4 NPC Workplace Buildings — exact dimensions & -Z front orientation from docs/npc-buildings.md.
      Three.js Y-rotation of local -Z front:
@@ -156,6 +156,119 @@
     return mesh;
   }
 
+  function makeArchBuilding(def) {
+    var g = new THREE.Group();
+    function box(w, h, d, color, x, y, z, rough, metal, emissive) {
+      var mat = new THREE.MeshStandardMaterial({
+        color: color,
+        roughness: rough == null ? 0.78 : rough,
+        metalness: metal == null ? 0.05 : metal,
+        emissive: emissive || 0x000000,
+        emissiveIntensity: emissive ? 0.55 : 0
+      });
+      var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      m.castShadow = IS_DESKTOP;
+      m.receiveShadow = true;
+      g.add(m);
+      return m;
+    }
+    function win(w, h, x, y, z, glow) {
+      var mat = new THREE.MeshStandardMaterial({
+        color: glow ? 0xffe4a8 : 0x7cb0d8,
+        roughness: 0.18, metalness: 0.55,
+        emissive: glow ? 0xffb347 : 0x1a3a52,
+        emissiveIntensity: glow ? 0.65 : 0.25
+      });
+      var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), mat);
+      m.position.set(x, y, z);
+      g.add(m);
+    }
+    var w = def.w, d = def.d;
+    /* Stone foundation plinth sunk slightly to prevent floating */
+    box(w + 0.5, 0.7, d + 0.5, 0x6b655c, 0, 0.15, 0.2, 0.9);
+    if (def.id === 'elias-forge') {
+      /* Stone & warm timber smithy with covered porch, chimney & glowing hearth */
+      box(w - 0.8, 3.8, d - 2.6, 0x8b7e6d, 0, 2.2, 1.3, 0.88);
+      box(w - 0.2, 0.45, d - 1.8, 0x5c3c24, 0, 4.25, 1.0, 0.75);
+      /* Gable roof */
+      var rf = new THREE.Mesh(new THREE.ConeGeometry(w * 0.68, 2.3, 4),
+        new THREE.MeshStandardMaterial({ color: 0x4c3728, roughness: 0.82 }));
+      rf.position.set(0, 5.4, 1.2); rf.rotation.y = Math.PI / 4; rf.scale.set(1.05, 1, 0.9);
+      rf.castShadow = IS_DESKTOP; g.add(rf);
+      /* Porch awning & timber posts */
+      box(w - 0.6, 0.22, 2.8, 0x6a4428, 0, 3.35, -2.55, 0.8);
+      [-3.5, -1.5, 1.5, 3.5].forEach(function (px) { box(0.24, 3.1, 0.24, 0x4a2f1b, px, 1.75, -3.7, 0.85); });
+      /* Chimney + forge hearth glow */
+      box(1.5, 5.8, 1.4, 0x5a5550, -3.1, 3.1, 1.6, 0.92);
+      box(1.9, 1.5, 1.5, 0x44403d, -2.3, 1.0, -2.1, 0.9);
+      box(1.2, 0.65, 0.25, 0xff7a1a, -2.3, 1.15, -2.8, 0.3, 0.0, 0xff5a00);
+      /* Anvil & workbench */
+      box(1.2, 0.65, 0.55, 0x2b2d30, 1.4, 0.75, -2.5, 0.4, 0.75);
+      box(1.4, 0.14, 0.7, 0x6d482a, 2.2, 1.15, -1.8, 0.8);
+      /* Door & warm windows */
+      box(1.4, 2.35, 0.16, 0x4e311d, 0, 1.5, -1.52, 0.82);
+      win(1.15, 0.95, 2.4, 2.2, -1.52, true);
+    } else if (def.id === 'rosa-saloon') {
+      /* Bright 2-story warm western saloon with porch, balcony rail & trim */
+      box(w - 0.6, 6.4, d - 2.2, 0xb87b4b, 0, 3.5, 0.9, 0.78);
+      /* Lower & upper trim bands */
+      box(w - 0.3, 0.26, d - 1.9, 0x6e4326, 0, 3.45, 0.9, 0.72);
+      box(w - 0.2, 0.55, d - 1.6, 0x5c361e, 0, 6.85, 0.9, 0.74);
+      /* Classic western false-front parapet */
+      box(w - 0.4, 1.55, 0.45, 0xa86c3e, 0, 7.65, -2.75, 0.76);
+      box(w - 0.1, 0.28, 0.65, 0x4e2d18, 0, 8.45, -2.75, 0.72);
+      /* Covered porch + upper balcony */
+      box(w - 0.4, 0.22, 2.6, 0x7c4c2b, 0, 3.45, -3.55, 0.8);
+      [-4.1, -1.8, 1.8, 4.1].forEach(function (px) { box(0.24, 3.3, 0.24, 0x56321a, px, 1.8, -4.65, 0.82); });
+      box(w - 0.5, 0.12, 0.14, 0x6e4326, 0, 4.45, -4.65, 0.8);
+      [-4.1, -2.0, 0, 2.0, 4.1].forEach(function (px) { box(0.14, 0.95, 0.14, 0x6e4326, px, 4.0, -4.65, 0.82); });
+      /* Batwing double doors */
+      box(1.9, 2.4, 0.18, 0x5a321a, 0, 1.55, -2.32, 0.78);
+      /* Warm lit windows */
+      [-2.9, 2.9].forEach(function (wx) { win(1.25, 1.25, wx, 2.1, -2.32, true); });
+      [-3.1, 0, 3.1].forEach(function (wx) { win(1.2, 1.35, wx, 5.15, -2.32, true); });
+    } else if (def.id === 'june-clinic') {
+      /* Crisp white-and-sage frontier clinic with pitched roof, porch & cross sign */
+      box(w - 0.6, 4.0, d - 2.0, 0xf2f0e8, 0, 2.3, 0.7, 0.72);
+      box(w - 0.3, 0.35, d - 1.7, 0x4f7a62, 0, 4.4, 0.7, 0.75);
+      /* Pitched sage-slate roof */
+      var crf = new THREE.Mesh(new THREE.ConeGeometry(w * 0.66, 2.1, 4),
+        new THREE.MeshStandardMaterial({ color: 0x3f6452, roughness: 0.78 }));
+      crf.position.set(0, 5.5, 0.7); crf.rotation.y = Math.PI / 4; crf.scale.set(1.05, 1, 0.95);
+      crf.castShadow = IS_DESKTOP; g.add(crf);
+      /* Porch */
+      box(w - 0.8, 0.2, 2.4, 0xe6e2d6, 0, 3.1, -3.3, 0.76);
+      [-3.4, -1.6, 1.6, 3.4].forEach(function (px) { box(0.2, 2.9, 0.2, 0xffffff, px, 1.7, -4.3, 0.65); });
+      /* Red clinic cross emblem */
+      box(0.85, 0.26, 0.14, 0xd43838, 0, 3.85, -2.38, 0.45);
+      box(0.26, 0.85, 0.14, 0xd43838, 0, 3.85, -2.38, 0.45);
+      /* Door & clean daylight windows */
+      box(1.4, 2.35, 0.16, 0x4f7a62, 0, 1.5, -2.32, 0.72);
+      [-2.5, 2.5].forEach(function (wx) { win(1.25, 1.15, wx, 2.15, -2.32, false); });
+      /* Flower boxes */
+      [-2.5, 2.5].forEach(function (wx) { box(1.3, 0.28, 0.36, 0x7c5334, wx, 1.42, -2.52, 0.85); });
+    } else {
+      /* Sofia's Boutique — cream-and-gold modern storefront with awning & glass display */
+      box(w - 0.4, 6.2, d - 1.2, 0xf5efe2, 0, 3.4, 0.4, 0.62);
+      /* Gold cornice trim */
+      box(w - 0.1, 0.32, d - 0.9, 0xd4a448, 0, 6.6, 0.4, 0.35, 0.65);
+      box(w - 0.1, 0.22, d - 0.9, 0xd4a448, 0, 3.45, 0.4, 0.35, 0.65);
+      /* Striped boutique awning */
+      for (var ai = -3; ai <= 3; ai++) {
+        var acol = (ai % 2 === 0) ? 0x1e2a3a : 0xf4eee0;
+        var awn = box(1.18, 0.14, 1.85, acol, ai * 1.18, 3.15, -3.55, 0.65);
+        awn.rotation.x = 0.28;
+      }
+      /* Glass storefront display windows & door */
+      win(2.4, 2.15, -2.55, 1.55, -3.22, true);
+      win(2.4, 2.15, 2.55, 1.55, -3.22, true);
+      box(1.5, 2.45, 0.18, 0x202b38, 0, 1.55, -3.22, 0.4, 0.45);
+      [-2.4, 0, 2.4].forEach(function (wx) { win(1.5, 1.55, wx, 5.05, -3.22, false); });
+    }
+    return g;
+  }
+
   function makeBuildingEntry(def) {
     var gy = groundAt(def.x, def.z);
     var holder = new THREE.Group();
@@ -163,8 +276,11 @@
     holder.position.set(def.x, gy - 0.08, def.z);
     holder.rotation.y = def.ry;
     holder.userData.noMerge = true;
-    holder.visible = false;
+    holder.visible = true;
     scene.add(holder);
+
+    /* Clean architectural procedural building (replaces rejected fused GLB models) */
+    holder.add(makeArchBuilding(def));
 
     /* Blank board signboard overlay */
     if (def.signText) {
@@ -189,43 +305,13 @@
       window.__registerGrassClear(def.x, def.z, Math.max(def.w, def.d) * 0.62);
     }
 
-    return { def: def, holder: holder, loaded: false, loading: false };
+    return { def: def, holder: holder, loaded: true, loading: false };
   }
 
   function loadBuildingGLB(rec) {
-    if (!loader || rec.loaded || rec.loading || activeLoads >= MAX_CONCURRENT) return;
-    rec.loading = true;
-    activeLoads++;
-    loader.load(rec.def.file + V, function (gltf) {
-      activeLoads = Math.max(0, activeLoads - 1);
-      var root = gltf.scene || gltf.scenes[0];
-      if (!root) { rec.loading = false; return; }
-      var box = new THREE.Box3().setFromObject(root);
-      var size = new THREE.Vector3();
-      box.getSize(size);
-      var scale = rec.def.w / Math.max(0.01, size.x);
-      root.scale.setScalar(scale);
-      root.position.set(0, -box.min.y * scale, 0);
-      root.traverse(function (o) {
-        if (o.isMesh) {
-          o.castShadow = IS_DESKTOP;
-          o.receiveShadow = true;
-          var m = o.material;
-          if (m && m.map) {
-            m.map.generateMipmaps = true;
-            m.map.minFilter = THREE.LinearMipmapLinearFilter;
-            m.map.anisotropy = Math.min(4, (typeof MAX_ANISO !== 'undefined' && MAX_ANISO) || 4);
-          }
-        }
-      });
-      rec.holder.add(root);
-      rec.loaded = true;
-      rec.loading = false;
-      rec.holder.visible = true;
-    }, undefined, function () {
-      activeLoads = Math.max(0, activeLoads - 1);
-      rec.loading = false;
-    });
+    rec.loaded = true;
+    rec.loading = false;
+    rec.holder.visible = true;
   }
 
   function makeNpcEntry(def) {

@@ -55,34 +55,36 @@ function animateWorld(dt){
     player.body.rotation.x=0.14;
   }else if(riding){
     var gallop=clamp(P.speedNow/15.6,0,1);
-    player.legL.hip.rotation.x=-0.62;player.legR.hip.rotation.x=-0.62;
-    player.legL.hip.rotation.z=-0.52;player.legR.hip.rotation.z=0.52;
-    player.legL.knee.rotation.x=1.02;player.legR.knee.rotation.x=1.02;
-    var reinTurn=(typeof horseCtrl!=='undefined')?horseCtrl.turn:0;
-    player.armL.sh.rotation.x=-0.78-gallop*0.22+reinTurn*0.16;
-    player.armR.sh.rotation.x=-0.78-gallop*0.22-reinTurn*0.16;
-    player.armL.sh.rotation.z=-0.16;player.armR.sh.rotation.z=0.16;
-    player.armL.el.rotation.x=-0.42;player.armR.el.rotation.x=-0.42;
-    player.body.rotation.x=0.08+gallop*0.24+(P.grounded?0:-0.14)
-      +Math.sin(horseState.phase)*0.05*gallop;
-    player.body.position.y=P.grounded?
-      Math.sin(horseState.phase*2)*0.04*clamp(P.speedNow/6,0,1)
-      +Math.abs(Math.sin(horseState.phase))*0.035*gallop:0.03;
-    player.body.rotation.y=clamp((typeof horseCtrl!=='undefined'?horseCtrl.turn:0)*0.14,-0.2,0.2);
-    player.body.rotation.z=horseLean*0.55;
-    player.head.rotation.x=-0.12-gallop*0.1;
-    player.head.rotation.y=((typeof horseCtrl!=='undefined')?horseCtrl.headTurn*0.55:0);
-    if(typeof applyPoseBlend==='function'){
+    var airT=P.grounded?0:1;
+    var airPitch=P.grounded?0:clamp(P.vy*0.04,-0.22,0.28);
+    var reinTurn=(typeof horseCtrl!=='undefined')?clamp(horseCtrl.turn,-1,1):0;
+    /* Seated squarely in saddle, thighs gripping flanks, knees bent neatly down */
+    player.legL.hip.rotation.set(-0.68-airT*0.18,0,-0.46);
+    player.legR.hip.rotation.set(-0.68-airT*0.18,0,0.46);
+    player.legL.knee.rotation.set(1.12+airT*0.2,0,0);
+    player.legR.knee.rotation.set(1.12+airT*0.2,0,0);
+    /* Both hands cleanly forward holding the reins (never sticking back) */
+    player.armL.sh.rotation.set(-0.88-gallop*0.16+reinTurn*0.12,0.12,-0.14);
+    player.armR.sh.rotation.set(-0.88-gallop*0.16-reinTurn*0.12,-0.12,0.14);
+    player.armL.el.rotation.set(-0.56-gallop*0.08,0,0);
+    player.armR.el.rotation.set(-0.56-gallop*0.08,0,0);
+    /* Upright balanced torso leaning into gallop & jump arc */
+    player.body.position.x=0;
+    player.body.position.z=0;
+    player.body.position.y=(P.grounded?
+      Math.sin(horseState.phase*2)*0.028*clamp(P.speedNow/6,0,1)
+      +Math.abs(Math.sin(horseState.phase))*0.022*gallop:0.06);
+    player.body.rotation.x=0.06+gallop*0.22-airPitch*0.65
+      +Math.sin(horseState.phase)*0.035*gallop;
+    player.body.rotation.y=clamp(reinTurn*0.12,-0.16,0.16);
+    player.body.rotation.z=clamp(horseLean*0.45,-0.22,0.22);
+    player.head.rotation.x=-0.06-gallop*0.08+airPitch*0.25;
+    player.head.rotation.y=clamp((typeof horseCtrl!=='undefined'?horseCtrl.headTurn*0.45:0),-0.35,0.35);
+    if(typeof ANIM!=='undefined'){
       var gait=(typeof horseCtrl!=='undefined')?horseCtrl.gait:'idle';
-      var rideId=!P.grounded?(P.vy>1?'ride-rideLeapTakeoff':'ride-rideLeapAir')
+      ANIM.current=!P.grounded?(P.vy>1?'ride-rideLeapTakeoff':'ride-rideLeapAir')
         :gait==='gallop'?'ride-rideGallop':gait==='canter'?'ride-rideCanter'
-        :gait==='trot'?'ride-rideTrot':gait==='walk'?'ride-rideWalk'
-        :gait==='backing'?'ride-rideBacking':'ride-rideIdle';
-      if(P.grounded&&Math.abs(reinTurn)>0.55&&P.speedNow>1)
-        rideId=reinTurn>0?'ride-rideTurnR':'ride-rideTurnL';
-      var rideU=((horseState.phase/(Math.PI*2))%1+1)%1;
-      applyPoseBlend(player,sampleClip(rideId,rideU,{phase:rideU}),0.82);
-      if(typeof ANIM!=='undefined')ANIM.current=rideId;
+        :gait==='trot'?'ride-rideTrot':gait==='walk'?'ride-rideWalk':'ride-rideIdle';
     }
   }else{
     /* grounded locomotion + air pose + landing absorption:
@@ -451,9 +453,35 @@ function animateWorld(dt){
     (hSpeed>0.3?Math.abs(Math.sin(hPhase))*0.09*hGallop:0),
     horseState.z);
   horse.g.rotation.y=horseState.ry;
-  horse.g.rotation.z=riding?horseLean:0;
+  var hTurn=(typeof horseCtrl!=='undefined')?clamp(horseCtrl.turn,-1,1):0;
+  horse.g.rotation.z=riding?clamp(horseLean*1.15-hTurn*0.09,-0.28,0.28):0;
   horseAO.position.set(horseState.x,groundAt(horseState.x,horseState.z)+0.04,horseState.z);
-  if(hSpeed>0.3&&typeof horseLegPose==='function'){
+  var hAir=(riding&&!P.grounded);
+  var hAirPitch=hAir?clamp(P.vy*0.055,-0.32,0.38):0;
+  if(hAir){
+    /* Airborne jump pose: nose pitches with vertical velocity, front legs tuck neatly, hind legs drive/tuck */
+    var upT=clamp(P.vy/5.0,-1,1);
+    horse.body.position.y=0.06;
+    horse.body.rotation.x=-hAirPitch;
+    horse.body.rotation.z=hTurn*0.08;
+    horse.neck.rotation.x=lerp(0.32,-0.12,upT*0.5+0.5);
+    horse.head.rotation.x=lerp(-0.18,0.18,upT*0.5+0.5);
+    horse.neck.rotation.y=hTurn*0.32;
+    horse.head.rotation.y=hTurn*0.18;
+    horse.tail.rotation.x=0.95;
+    horse.tail.rotation.z=-hTurn*0.28;
+    horse.legs.forEach(function(l){
+      if(!l.hind){
+        l.hip.rotation.x=-0.92-upT*0.18;
+        l.knee.rotation.x=1.45;
+        l.fet.rotation.x=0.45;
+      }else{
+        l.hip.rotation.x=upT>0?0.68:-0.62;
+        l.knee.rotation.x=upT>0?-0.45:-1.05;
+        l.fet.rotation.x=upT>0?0.25:0.55;
+      }
+    });
+  }else if(hSpeed>0.3&&typeof horseLegPose==='function'){
     /* Quadruped gaits with hoof planting (locomotion.js):
        walk 4-beat lateral sequence (LH LF RH RF), trot diagonal
        pairs, gallop hind pair -> fore pair -> suspension. Each
@@ -513,28 +541,28 @@ function animateWorld(dt){
       +wWalk*Math.sin(hPhase)*0.012-0.02*hGallop;
     horse.body.rotation.z=wWalk*Math.sin(hPhase)*0.028
       +wTrot*Math.sin(hPhase)*0.01;
-    /* neck/head counterphase to spine and foreleg strike */
+    /* neck/head counterphase to spine and turn-lead into curves */
     horse.neck.rotation.x=lerp(0.16,-0.16,hGallop)
       +Math.sin(hPhase-0.9)*(0.05*wWalk+0.13*wGal)+wTrot*Math.sin(hPhase*2)*0.02;
     horse.head.rotation.x=lerp(-0.08,0.24,hGallop)
       -Math.sin(hPhase-0.9)*(0.04*wWalk+0.09*wGal);
-    horse.neck.rotation.y=(typeof horseCtrl!=='undefined')?horseCtrl.headTurn*0.5:0;
-    horse.head.rotation.y=0;
+    var headLead=((typeof horseCtrl!=='undefined')?horseCtrl.headTurn*0.55:0)+hTurn*0.28;
+    horse.neck.rotation.y=clamp(headLead,-0.58,0.58);
+    horse.head.rotation.y=clamp(hTurn*0.22,-0.3,0.3);
     /* tail streams with lag spring, sways against roll */
     if(horseState.tailLagV===undefined){horseState.tailLag=0;horseState.tailLagV=0;}
     var tailTarget=0.22+hGallop*0.8;
     horseState.tailLagV+=((tailTarget-horseState.tailLag)*26-horseState.tailLagV*6.5)*dt;
     horseState.tailLag+=horseState.tailLagV*dt;
     horse.tail.rotation.x=horseState.tailLag;
-    horse.tail.rotation.z=Math.sin(t*2.6)*0.13-Math.sin(hPhase)*0.1*wWalk
-      -((typeof horseCtrl!=='undefined')?horseCtrl.turn*0.35:0);
+    horse.tail.rotation.z=Math.sin(t*2.6)*0.13-Math.sin(hPhase)*0.1*wWalk-hTurn*0.38;
   }else{
     horse.body.position.y=Math.sin(t*1.35)*0.014;
     horse.body.rotation.x=0;
     horse.neck.rotation.x=0.22+Math.sin(t*0.42)*0.2;
     horse.head.rotation.x=-0.24+Math.sin(t*0.42+0.6)*0.16;
-    horse.neck.rotation.y=Math.sin(t*0.31)*0.14;
-    horse.head.rotation.y=Math.sin(t*0.31+0.5)*0.2;
+    horse.neck.rotation.y=Math.sin(t*0.31)*0.14+hTurn*0.32;
+    horse.head.rotation.y=Math.sin(t*0.31+0.5)*0.2+hTurn*0.18;
     horse.tail.rotation.z=Math.sin(t*1.7)*0.38;
     horse.tail.rotation.x=0.16+Math.sin(t*0.9)*0.08;
     horse.legs.forEach(function(l,li){

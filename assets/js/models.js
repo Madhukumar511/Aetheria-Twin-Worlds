@@ -1284,19 +1284,23 @@ function releaseHeroGate(){
       crate(fx+rr(-6,6),fz+rr(-6,6),rr(0,3));
       farms++;
     }
-    /* Neon City suburbs & City->Forest transition ring: real GLB buildings */
+    /* Neon City suburbs outside ALL road corridors: real GLB buildings */
     if(M.house||M.storefront||M.cabin){
-      var subCount=IS_DESKTOP?18:10;
+      var subCount=IS_DESKTOP?16:8;
       for(var hi=0;hi<subCount;hi++){
-        var ha=hi/subCount*6.283+rr(-0.1,0.1);
-        var rad=rr(82,114);
+        var ha=hi/subCount*6.283;
+        var rad=rr(102,124);
         var hxx=145+Math.cos(ha)*rad,hzz=95+Math.sin(ha)*rad;
         if(Math.abs(hxx)>275||Math.abs(hzz)>275)continue;
-        if(Math.abs(hxx-riverX(hzz))<10)continue;
+        if(Math.abs(hxx-riverX(hzz))<12)continue;
+        /* Keep every Neon City road & exit corridor completely clear */
+        if(Math.abs(hxx-145)<18||Math.abs(hzz-95)<18)continue;
+        if(Math.abs(hxx-105)<14||Math.abs(hxx-185)<14)continue;
+        if(Math.abs(hzz-55)<14||Math.abs(hzz-135)<14)continue;
         if(!flatSpot(hxx,hzz,0.45)&&heightAt(hxx,hzz)>14)continue;
-        var kind=rad<92&&M.storefront?'storefront':(rad<104&&M.house?'house':(M.cabin?'cabin':'house'));
+        var kind=rad<108&&M.storefront?'storefront':(M.house?'house':'cabin');
         if(!M[kind])continue;
-        placeBuilding(M[kind],kind,hxx,hzz,Math.atan2(145-hxx,95-hzz)+Math.PI,rr(0.95,1.14));
+        placeBuilding(M[kind],kind,hxx,hzz,Math.atan2(145-hxx,95-hzz)+Math.PI,rr(0.95,1.10));
       }
     }
     /* far props so the rim is not empty: rocks, bushes, logs */

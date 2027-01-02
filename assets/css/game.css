@@ -63,9 +63,8 @@
   #fpsBadge{display:none;position:fixed;z-index:48;left:60px;top:10px;min-height:34px;align-items:center;padding:0 10px;border-radius:8px;background:rgba(12,14,18,.78);border:1px solid rgba(110,231,183,.5);color:#b7f7d8;font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;pointer-events:auto;cursor:pointer;white-space:nowrap}
   #fpsBadge.on{display:flex}
   #topbar{justify-content:flex-end}
-  #timeWrap{left:50%;bottom:calc(64px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%);
-    display:flex;align-items:center;gap:8px;pointer-events:auto;font-size:11px;letter-spacing:.14em;color:#e8d9b8;text-shadow:0 1px 4px #000}
-  #timeSlider{width:min(200px,34vw);accent-color:#d9a441;height:32px}
+  #timeWrap{display:flex;align-items:center;gap:8px;pointer-events:auto;font-size:12px;letter-spacing:.08em;color:#e8d9b8;margin:0}
+  #timeSlider{min-width:110px;accent-color:#d9a441;height:28px}
   /* clean title / loading screen: name at top, progress + Play at
      the bottom, the valley itself visible in between. Nothing else. */
   #start{position:fixed;z-index:10;inset:0;display:flex;flex-direction:column;
@@ -182,7 +181,6 @@
     #meters{bottom:calc(34px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:104px}
     #meters .lab{font-size:8.5px}
     #speedo{bottom:calc(138px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))!important;right:10px!important}
-    #timeWrap{display:none}
     #toast{bottom:24%;width:92vw}
     #start{padding-top:calc(7vh + env(safe-area-inset-top,0px))}
       .charCard{width:132px;padding:16px 10px 13px}
@@ -437,7 +435,6 @@
     #actBtn{right:138px;bottom:10px}
     #meters{bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(210px,32vw)}
     #meters .lab{font-size:8.5px}
-    #timeWrap{display:none}
     #swordHp{left:50%;transform:translateX(-50%);bottom:calc(48px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
     #swordHp .swordTrack{width:140px;height:7px}
     #bossBar{top:calc(40px + env(safe-area-inset-top,0px));width:min(420px,56vw)}

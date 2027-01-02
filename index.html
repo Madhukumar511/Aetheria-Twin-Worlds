@@ -150,6 +150,9 @@
     <option value="med">Quality: Medium</option>
     <option value="low">Quality: Low</option>
   </select>
+  <label class="btn" id="timeWrap" style="display:flex;gap:8px;align-items:center;position:static;transform:none;width:100%;box-sizing:border-box"><span>☀ Time</span>
+    <input id="timeSlider" type="range" min="0" max="24" step="0.05" value="17.55" aria-label="Time of day" style="flex:1">
+  </label>
   <button class="btn" id="emoteBtn" type="button">✦ Emote</button>
   <button class="btn" id="resetBtn" type="button">↺ Reset</button>
   <div id="perfLine" aria-label="Performance" title="Tap to toggle on-screen perf overlay (F3)">measuring…</div>
@@ -157,7 +160,6 @@
 <div id="perfOverlay" hidden style="position:fixed;top:118px;left:12px;z-index:900;pointer-events:none;background:rgba(10,14,20,0.86);border:1px solid rgba(110,231,183,0.45);border-radius:8px;padding:8px 10px;font:600 11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:#f5f2e6;white-space:pre;min-width:190px;box-shadow:0 6px 20px rgba(0,0,0,0.4)">PERF</div>
 
 <div class="hud plate" id="keyHints"><b>W A S D</b> move · <b>Tab</b> weapon wheel · <b>1-6</b> weapons · <b>R</b> reload · <b>E</b> drive / ride · <b>H</b> horn</div>
-<div class="hud" id="timeWrap"><span>☀ TIME</span><input id="timeSlider" type="range" min="0" max="24" step="0.05" value="17.55" aria-label="Time of day"></div>
 <div class="hud" id="meters">
   <div class="lab">STAMINA</div><div class="bar" id="stBar"><i style="width:100%"></i></div>
   <div class="bar" id="hpBar"><i style="width:100%"></i></div>
@@ -228,6 +230,6 @@
   <button class="btn" id="againBtn" type="button" style="font-size:15px;padding:12px 24px">Ride again</button>
 </div></div>
 
-<script src="assets/js/loader.js?v=20270102h"></script>
+<script src="assets/js/loader.js?v=20270102i"></script>
 </body>
 </html>
