@@ -16,7 +16,7 @@
   /* Asset version: defeats stale browser cache (an old cached
      module/model set is how a player can end up staring at the
      old procedural hero after an update). Bump on model changes. */
-  var V = '?v=20270102i';
+  var V = '?v=20270102j';
   window.AETHERIA_ASSET_V = V;
   /* Device class before first paint: laptop (fine pointer + hover)
      gets keyboard/mouse HUD only — no phone joystick/buttons.
@@ -340,12 +340,13 @@
     });
   }
   function scheduleDeferred() {
-    /* after Ready: idle time, or immediately when Play is tapped */
-    if (btn) btn.addEventListener('click', loadDeferred,
-      { once: true });
+    /* after Ready: idle time, or shortly after Play settles so first frames stay smooth */
+    if (btn) btn.addEventListener('click', function () {
+      setTimeout(loadDeferred, 2500);
+    }, { once: true });
     if (window.requestIdleCallback)
-      requestIdleCallback(loadDeferred, { timeout: 4000 });
-    else setTimeout(loadDeferred, 4000);
+      requestIdleCallback(loadDeferred, { timeout: 6000 });
+    else setTimeout(loadDeferred, 6000);
   }
   function fetchJSON(url) {
     var ctl = ('AbortController' in window) ? new AbortController() : null;

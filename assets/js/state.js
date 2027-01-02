@@ -407,15 +407,15 @@ function startGame(){
   if(window.__syncDynamicColliders)window.__syncDynamicColliders();
   if(window.__assertSpawnNoOverlap)window.__assertSpawnNoOverlap();
   initAudio();
-  /* Pre-warm GPU shaders once on transition tick and defer particle allocation
-     so tapping Play responds instantly with zero hard freeze/snap. */
+  /* Do NOT call synchronous renderer.compile(scene, camera) here: on laptops
+     (ANGLE/D3D11) compiling every shader in the entire 2.56km scene in one
+     blocking call freezes the tab for ~10s right after clicking Play. Visible
+     shaders are already compiled during the loading screen, and off-screen
+     materials compile lazily as you approach them. */
   setTimeout(function(){
     if(window.AETHERIA_WATER&&window.AETHERIA_WATER.ensureParticles)
       window.AETHERIA_WATER.ensureParticles('play');
   },220);
-  setTimeout(function(){
-    try{if(renderer&&renderer.compile)renderer.compile(scene,camera);}catch(e){}
-  },80);
   if(window.AETHERIA_AUDIO){
     window.AETHERIA_AUDIO.setState('menu',{fade:0.15});
     window.AETHERIA_AUDIO.setState('frontier',{manual:true,holdMs:1800});

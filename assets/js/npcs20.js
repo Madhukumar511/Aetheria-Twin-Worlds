@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var V = window.AETHERIA_ASSET_V || '?v=20270102i';
+  var V = window.AETHERIA_ASSET_V || '?v=20270102j';
 
   /* 4 NPC Workplace Buildings — exact dimensions & -Z front orientation from docs/npc-buildings.md.
      Three.js Y-rotation of local -Z front:
